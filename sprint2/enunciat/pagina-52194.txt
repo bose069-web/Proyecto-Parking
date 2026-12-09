@@ -1,0 +1,218 @@
+ASIX2_0379_PA: SPRINT 1 (Projecte1) | Moodle ViB
+Ves al contingut principal
+Panell lateral
+Inici
+Tauler
+Els meus cursos
+Tancar sessió Google
+Més
+0
+Notificacions
+No teniu cap notificació
+Mostra-ho tot
+Perfil
+Qualificacions
+Calendari
+Preferències
+Surt
+Inici
+Tauler
+Els meus cursos
+Tancar sessió Google
+ASIX2 0379. Projecte d'administració de sistemes informàtics en xarxa (Tarda)
+Expandeix-ho tot
+Contreu-ho tot
+Obre l'índex del curs
+ASIX2_0379_PA
+PROJECTE 1 - Curs 26-27
+SPRINT 1 (Projecte1)
+SPRINT 1 (Projecte1)
+Oberta el dilluns, 14 de setembre 2026, 00:00
+Venciment: divendres, 2 d’octubre 2026, 23:59
+TASQUES A REALITZAR:
+Esquema funcional de l'aplicatiu (Diagrama de casos d'ús i/o de flux)
+Tant de la part de l'usuari com de la part d'administració.
+En aquest apartat cal explicar les parts que tindrà l'aplicació i com funcionarà (Els passos que seguirà l'usuari)
+Model E/R de la base de dades.
+PLANIFICACIÓ del projecte:
+Podeu utilitzar un diagrama de GANTT, o també eines / aplicacions de planificació com Trello, Jira, etc...
+Identificar les tasques a realitzar
+Donar prioritat i ordre a les tasques
+Distribució de tasques i assignació de rols dels membres dels grup
+Ordenar les tasques (seqüenciació)
+Exposició oral explicant el procés de l'explicatiu i també el model E/R ambles seves relacions.
+Cal fer una exposició oral, explicant l'esquema del funcionament de l'aplicatiu i el procés que realitzarà aquest, explicar la Base de dades amb les seves relacions, i també la planificació del projecte.
+Temps (entre 5 i 10min)
+DOCUMENTS A ENTREGAR:
+- Esquema funcional / Diagrama de casos d'ús
+- Model E/R
+- Planificació del projecte
+- Document de presentació
+Afegeix la tramesa
+Estat de la tramesa
+Estat de la tramesa
+Estat de la tramesa |
+Encara no s'ha fet cap tramesa |
+Estat de la qualificació |
+Qualificada |
+Temps restant |
+La tasca ha vençut fa: 25 dies 17 hores |
+Darrera modificació |
+- |
+Comentaris de la tramesa |
+___picture______name___ - ___time___
+___content___
+Mostra comentarisComentaris (0)
+Comentari
+Desa el comentari | Cancel·la
+|
+Criteris de qualificació
+RúbricaEsquema funcional de l'aplicatiu + les parts que tindrà l'aplicació + explicació del funcionament de l'aplicatiu (passos que seguirà l'usuari)
+| Molt deficient o no fet
+0 punts
+| Deficient
+1 punts
+| Fet just, falten apartats i/o errors greus
+2 punts
+| Fet però conté errors
+3 punts
+| Fet correcte, pot incloure petits errors
+4 punts
+| Molt ben fet
+5 punts
+| Excel·lent, va més enllà del que s'ha demanat
+5.5 punts
+|
+|
+Model E/R de la base de dades + claus foranies + relacions, etc..
+Explicació de la base de dades | Molt deficient o no fet
+0 punts
+| Deficient
+1 punts
+| Fet just, falten apartats i/o errors greus
+2 punts
+| Fet però conté errors
+3 punts
+| Fet correcte, pot incloure petits errors
+4 punts
+| Molt ben fet
+5 punts
+| Excel·lent, va més enllà del que s'ha demanat
+5.5 punts
+|
+|
+PLANIFICACIÓ DEL PROJECTE
+Identificar les tasques a realitzar i subtasques
+Utilitza una eina de gestió de tasques
+Donar prioritat i ordre a les tasques
+Distribució de tasques i assignació de rols dels membres dels grup
+Ordenar les tasques (seqüenciació)
+Explicació de les tasques | Molt deficient o no fet
+0 punts
+| Deficient
+1 punts
+| Fet just, falten apartats i/o errors greus
+2 punts
+| Fet però conté errors
+3 punts
+| Fet correcte, pot incloure petits errors
+4 punts
+| Molt ben fet
+5 punts
+| Excel·lent, va més enllà del que s'ha demanat
+5.5 punts
+|
+|
+Valoració tècnica general de l'exposició oral i feta en el temps establert | No feta o molt deficient
+0 punts
+| Deficient
+1 punts
+| Satisfactori
+2 punts
+| Notable
+3 punts
+| Excel·lent
+4 punts
+|
+|
+Retroacció
+Retroacció
+Qualificació |
+78,0 / 100,0 |
+Qualificat el |
+dimecres, 7 d’octubre 2026, 17:55 |
+Qualificat per |
+DAVID SENTÍS ARAGONÈS |
+Desglossament de la qualificació
+RúbricaEsquema funcional de l'aplicatiu + les parts que tindrà l'aplicació + explicació del funcionament de l'aplicatiu (passos que seguirà l'usuari)
+| Molt deficient o no fet
+0 punts
+| Deficient
+1 punts
+| Fet just, falten apartats i/o errors greus
+2 punts
+| Fet però conté errors
+3 punts
+| Fet correcte, pot incloure petits errors
+4 punts
+| Molt ben fet
+5 punts
+| Excel·lent, va més enllà del que s'ha demanat
+5.5 punts
+|
+| |
+Model E/R de la base de dades + claus foranies + relacions, etc..
+Explicació de la base de dades | Molt deficient o no fet
+0 punts
+| Deficient
+1 punts
+| Fet just, falten apartats i/o errors greus
+2 punts
+| Fet però conté errors
+3 punts
+| Fet correcte, pot incloure petits errors
+4 punts
+| Molt ben fet
+5 punts
+| Excel·lent, va més enllà del que s'ha demanat
+5.5 punts
+|
+| |
+PLANIFICACIÓ DEL PROJECTE
+Identificar les tasques a realitzar i subtasques
+Utilitza una eina de gestió de tasques
+Donar prioritat i ordre a les tasques
+Distribució de tasques i assignació de rols dels membres dels grup
+Ordenar les tasques (seqüenciació)
+Explicació de les tasques | Molt deficient o no fet
+0 punts
+| Deficient
+1 punts
+| Fet just, falten apartats i/o errors greus
+2 punts
+| Fet però conté errors
+3 punts
+| Fet correcte, pot incloure petits errors
+4 punts
+| Molt ben fet
+5 punts
+| Excel·lent, va més enllà del que s'ha demanat
+5.5 punts
+|
+| |
+Valoració tècnica general de l'exposició oral i feta en el temps establert | No feta o molt deficient
+0 punts
+| Deficient
+1 punts
+| Satisfactori
+2 punts
+| Notable
+3 punts
+| Excel·lent
+4 punts
+|
+| |
+Heu iniciat sessió com a Pere Brau Martínez (Surt)
+Resum de retenció de dades
+Instal·leu l’aplicació mòbil
+Funciona amb Moodle

@@ -1,0 +1,84 @@
+digraph infra_par_h {
+  graph [rankdir=LR, nodesep=0.13, ranksep=0.4, fontname="DejaVu Sans", fontsize=17, bgcolor=transparent, splines=polyline, newrank=true, compound=true];
+  node [shape=plaintext, fontname="DejaVu Sans", fontsize=16, margin="0.10,0.06"];
+  edge [fontname="DejaVu Sans", fontsize=15, color="#40566E", fontcolor="#40566E", arrowsize=0.7, penwidth=1.1];
+  labelloc="t"; label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="6">
+    <TR><TD ALIGN="LEFT"><FONT POINT-SIZE="18" COLOR="#12365C"><B>Los tres aparcamientos</B></FONT></TD><TD ALIGN="RIGHT"><FONT POINT-SIZE="16" COLOR="#5D6D7E">210 + 150 + 320 plazas · 2 + 1 + 3 vías · switch propio por sede</FONT></TD></TR>
+    <TR><TD COLSPAN="2"><TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#B8C2CC" BGCOLOR="#FBFCFD"><TR><TD ALIGN="LEFT" CELLPADDING="4"><FONT COLOR="#1A2332" POINT-SIZE="16"><FONT COLOR="#A04000">&#9632;</FONT> Fibra y enlaces de red</FONT></TD><TD ALIGN="LEFT" CELLPADDING="4"><FONT COLOR="#1A2332" POINT-SIZE="16"><FONT COLOR="#117864">&#9632;</FONT> Aparcamientos (control de acceso)</FONT></TD><TD ALIGN="LEFT" CELLPADDING="4"><FONT COLOR="#1A2332" POINT-SIZE="16"><FONT COLOR="#B9770E">&#9632;</FONT> Perimetral y energía</FONT></TD></TR></TABLE></TD></TR></TABLE>>;
+  subgraph cluster_p1 {
+    label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD ALIGN="LEFT"><FONT COLOR="#117864" POINT-SIZE="16"><B>Parking 1 · Plaza de la Merced</B></FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT COLOR="#5D6D7E" POINT-SIZE="16">210 plazas · 2 vías</FONT></TD></TR></TABLE>>;
+    color="#7FD1BC"; fillcolor="#F4FCFA"; style="rounded"; penwidth=1.6; margin=8;
+    sw_p1 [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6" COLOR="#117864" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="16"><B>Switch gestionado</B></FONT></TD></TR>
+    <TR><TD ALIGN="CENTER" BALIGN="CENTER" CELLPADDING="2"><FONT COLOR="#5D6D7E" POINT-SIZE="14">8 puertos · PoE</FONT></TD></TR>
+  </TABLE>>];
+    cam_p1 [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6" COLOR="#117864" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="16"><B>Cámaras ANPR (2 uds)</B></FONT></TD></TR>
+    <TR><TD ALIGN="CENTER" BALIGN="CENTER" CELLPADDING="2"><FONT COLOR="#5D6D7E" POINT-SIZE="14">4 MP · PoE · IP66 · WDR</FONT></TD></TR>
+  </TABLE>>];
+    ctrl_p1 [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6" COLOR="#117864" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="16"><B>Controlador de barreras</B></FONT></TD></TR>
+    <TR><TD ALIGN="CENTER" BALIGN="CENTER" CELLPADDING="2"><FONT COLOR="#5D6D7E" POINT-SIZE="14">2 salidas · relé</FONT></TD></TR>
+  </TABLE>>];
+    sw_p1 -> cam_p1 [label="PoE", color="#A04000"];
+    cam_p1 -> ctrl_p1 [label="ONVIF", color="#A04000"];
+    ttp_p1 [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6" COLOR="#117864" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="16"><B>Terminal de pago</B></FONT></TD></TR>
+    <TR><TD ALIGN="CENTER" BALIGN="CENTER" CELLPADDING="2"><FONT COLOR="#5D6D7E" POINT-SIZE="14">NFC + tarjeta</FONT></TD></TR>
+  </TABLE>>];
+    sen_p1 [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6" COLOR="#117864" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="16"><B>Espirales inductivas</B></FONT></TD></TR>
+    <TR><TD ALIGN="CENTER" BALIGN="CENTER" CELLPADDING="2"><FONT COLOR="#5D6D7E" POINT-SIZE="14">Presencia y galibo</FONT></TD></TR>
+  </TABLE>>];
+    ttp_p1 -> ctrl_p1 [label="RS-232", color="#A04000"];
+    sen_p1 -> ctrl_p1 [label="1-Wire", color="#A04000"];
+    { rank=same; sw_p1; sen_p1; ttp_p1; cam_p1; ctrl_p1; }
+  }
+  subgraph cluster_p2 {
+    label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD ALIGN="LEFT"><FONT COLOR="#117864" POINT-SIZE="16"><B>Parking 2 · Rambla Nova</B></FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT COLOR="#5D6D7E" POINT-SIZE="16">150 plazas · 1 vía</FONT></TD></TR></TABLE>>;
+    color="#7FD1BC"; fillcolor="#F4FCFA"; style="rounded"; penwidth=1.6; margin=8;
+    sw_p2 [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6" COLOR="#117864" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="16"><B>Switch gestionado</B></FONT></TD></TR>
+    <TR><TD ALIGN="CENTER" BALIGN="CENTER" CELLPADDING="2"><FONT COLOR="#5D6D7E" POINT-SIZE="14">8 puertos · PoE</FONT></TD></TR>
+  </TABLE>>];
+    cam_p2 [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6" COLOR="#117864" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="16"><B>Cámaras ANPR</B></FONT></TD></TR>
+    <TR><TD ALIGN="CENTER" BALIGN="CENTER" CELLPADDING="2"><FONT COLOR="#5D6D7E" POINT-SIZE="14">4 MP · PoE · IP66 · WDR</FONT></TD></TR>
+  </TABLE>>];
+    ctrl_p2 [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6" COLOR="#117864" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="16"><B>Controlador de barreras</B></FONT></TD></TR>
+    <TR><TD ALIGN="CENTER" BALIGN="CENTER" CELLPADDING="2"><FONT COLOR="#5D6D7E" POINT-SIZE="14">2 salidas · relé</FONT></TD></TR>
+  </TABLE>>];
+    sw_p2 -> cam_p2 [label="PoE", color="#A04000"];
+    cam_p2 -> ctrl_p2 [label="ONVIF", color="#A04000"];
+    { rank=same; sw_p2; cam_p2; ctrl_p2; }
+  }
+  subgraph cluster_p3 {
+    label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD ALIGN="LEFT"><FONT COLOR="#117864" POINT-SIZE="16"><B>Parking 3 · Estación Central</B></FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT COLOR="#5D6D7E" POINT-SIZE="16">320 plazas · 3 vías</FONT></TD></TR></TABLE>>;
+    color="#7FD1BC"; fillcolor="#F4FCFA"; style="rounded"; penwidth=1.6; margin=8;
+    sw_p3 [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6" COLOR="#117864" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="16"><B>Switch gestionado</B></FONT></TD></TR>
+    <TR><TD ALIGN="CENTER" BALIGN="CENTER" CELLPADDING="2"><FONT COLOR="#5D6D7E" POINT-SIZE="14">8 puertos · PoE</FONT></TD></TR>
+  </TABLE>>];
+    cam_p3 [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6" COLOR="#117864" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="16"><B>Cámaras ANPR</B></FONT></TD></TR>
+    <TR><TD ALIGN="CENTER" BALIGN="CENTER" CELLPADDING="2"><FONT COLOR="#5D6D7E" POINT-SIZE="14">4 MP · PoE · IP66 · WDR</FONT></TD></TR>
+  </TABLE>>];
+    ctrl_p3 [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6" COLOR="#117864" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="16"><B>Controlador de barreras</B></FONT></TD></TR>
+    <TR><TD ALIGN="CENTER" BALIGN="CENTER" CELLPADDING="2"><FONT COLOR="#5D6D7E" POINT-SIZE="14">2 salidas · relé</FONT></TD></TR>
+  </TABLE>>];
+    sw_p3 -> cam_p3 [label="PoE", color="#A04000"];
+    cam_p3 -> ctrl_p3 [label="ONVIF", color="#A04000"];
+    { rank=same; sw_p3; cam_p3; ctrl_p3; }
+  }
+  entrada [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6" COLOR="#8E6C1F" BGCOLOR="#FDF3E3" STYLE="ROUNDED">
+    <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="16"><B>VLAN 30 desde el switch núcleo</B></FONT></TD></TR>
+    <TR><TD ALIGN="CENTER" BALIGN="CENTER" CELLPADDING="2"><FONT COLOR="#5D6D7E" POINT-SIZE="14">del centro de datos a cada sede</FONT></TD></TR>
+  </TABLE>>];
+  { rank=same; entrada; }
+  entrada -> sw_p1 [label="VLAN 30", color="#A04000", penwidth=1.4];
+  entrada -> sw_p2 [label="VLAN 30", color="#A04000", penwidth=1.4];
+  entrada -> sw_p3 [label="VLAN 30", color="#A04000", penwidth=1.4];
+  sw_p1 -> sw_p2 -> sw_p3 [style=invis, weight=30];
+}

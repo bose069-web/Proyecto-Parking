@@ -1,0 +1,58 @@
+digraph casos_us_acceso {
+  graph [rankdir=LR, nodesep=0.14, ranksep=0.3, fontname="DejaVu Sans", fontsize=15, bgcolor=transparent, splines=ortho, newrank=true, compound=true];
+  node [shape=plaintext, fontname="DejaVu Sans", fontsize=16, margin="0.12,0.08"];
+  edge [fontname="DejaVu Sans", fontsize=16, color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  labelloc="t"; label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="6"><TR><TD><FONT POINT-SIZE="18" COLOR="#117864"><B>Casos de uso · área de control de acceso</B></FONT></TD></TR></TABLE>>;
+  A_sistema [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#E8F1FB" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="17">Sistema de control de acceso</FONT></TD></TR>
+  </TABLE>>];
+  A_pasarela [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#E8F1FB" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="17">Pasarela de pago</FONT></TD></TR>
+  </TABLE>>];
+  { rank=same; A_sistema; A_pasarela; }
+  subgraph cluster_acceso {
+  label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="6"><TR><TD><FONT POINT-SIZE="17" COLOR="#117864"><B>ÁREA DE CONTROL DE ACCESO</B></FONT></TD></TR></TABLE>>;
+    color="#48C9B0"; fillcolor="#F4FCFA"; style="rounded"; penwidth=1.6; margin=12;
+    s_lleg [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="16">Leer matrícula</FONT></TD></TR>
+  </TABLE>>];
+    s_id [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="16">Identificar vehículo</FONT></TD></TR>
+  </TABLE>>];
+    s_val [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="16">Validar reserva activa</FONT></TD></TR>
+  </TABLE>>];
+    s_bar [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="16">Abrir barrera</FONT></TD></TR>
+  </TABLE>>];
+    s_reg [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="16">Registrar entrada / salida</FONT></TD></TR>
+  </TABLE>>];
+    s_exc [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="16">Detectar exceso de tiempo</FONT></TD></TR>
+  </TABLE>>];
+    s_cob [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="16">Cobrar importe adicional</FONT></TD></TR>
+  </TABLE>>];
+      s_id -> s_lleg [label="«include»", color="#7F8C8D", fontcolor="#7F8C8D", style=dashed, arrowsize=0.6, fontsize=16, fontname="DejaVu Sans"];
+      s_val -> s_id [label="«include»", color="#7F8C8D", fontcolor="#7F8C8D", style=dashed, arrowsize=0.6, fontsize=16, fontname="DejaVu Sans"];
+      s_bar -> s_val [label="«include»", color="#7F8C8D", fontcolor="#7F8C8D", style=dashed, arrowsize=0.6, fontsize=16, fontname="DejaVu Sans"];
+      s_reg -> s_val [label="«include»", color="#7F8C8D", fontcolor="#7F8C8D", style=dashed, arrowsize=0.6, fontsize=16, fontname="DejaVu Sans"];
+      s_cob -> s_exc [label="«include»", color="#7F8C8D", fontcolor="#7F8C8D", style=dashed, arrowsize=0.6, fontsize=16, fontname="DejaVu Sans"];
+      s_exc -> s_reg [label="«extend»", color="#B9770E", fontcolor="#B9770E", style=dashed, arrowsize=0.6, fontsize=16, fontname="DejaVu Sans"];
+    { rank=same; s_lleg; s_id; s_val; }
+    { rank=same; s_bar; s_reg; }
+    { rank=same; s_exc; s_cob; }
+    s_lleg -> s_bar [style=invis, weight=20];
+    s_bar -> s_exc [style=invis, weight=20];
+  }
+  A_sistema -> s_lleg [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  A_sistema -> s_id [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  A_sistema -> s_val [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  A_sistema -> s_bar [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  A_sistema -> s_reg [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  A_sistema -> s_exc [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  A_sistema -> s_cob [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  A_pasarela -> s_cob [label="cobro del exceso", color="#B9770E", fontcolor="#B9770E", arrowsize=0.6, fontsize=16, fontname="DejaVu Sans"];
+  s_val -> s_exc [label="salida", color="#B9770E", fontcolor="#B9770E", arrowsize=0.6, fontsize=16, fontname="DejaVu Sans"];
+}

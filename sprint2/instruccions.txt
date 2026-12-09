@@ -1,0 +1,193 @@
+# GUÍA PARA AGENTE IA - SPRINT 2 TARRACO PARKINGS
+# Proyecto: CFGS ASIX - Sistema de reservas de parkings (Tarragona)
+# Contexto: SOLO SOFTWARE. Sin hardware, sin VirtualBox, sin RAID.
+# Plazo: 22 noviembre 2026
+# Equipo: 3 alumnos (A1-Backend, A2-Frontend, A3-Infraestructura/Docs)
+
+=== CONTEXTO MÍNIMO ===
+- Aplicación web PHP 8.2 + MariaDB 10.11 + Apache2
+- Despliegue con Docker Compose (NO máquinas virtuales)
+- Monitorización con Prometheus + Grafana (contenedores separados)
+- SSL con certificados autofirmados (mkcert o openssl)
+- Frontend: HTML5 + CSS3 + JS vanilla (sin frameworks pesados)
+- Arquitectura MVC simplificada (sin framework PHP)
+
+=== ESTRUCTURA DE ARCHIVOS OBLIGATORIA ===
+tarraco-parkings/
+├── docker-compose.yml
+├── docker-compose.monitor.yml
+├── .env
+├── .gitignore
+├── README.md
+├── certs/                    (tarraco.crt, tarraco.key)
+├── db/
+│   └── init.sql              (DDL completo + datos semilla)
+├── app/
+│   ├── Dockerfile            (FROM php:8.2-apache)
+│   ├── config/
+│   │   ├── database.php
+│   │   └── config.php
+│   ├── public/               (document root Apache)
+│   │   ├── index.php
+│   │   ├── .htaccess         (rewrite a HTTPS)
+│   │   ├── login.php
+│   │   ├── register.php
+│   │   ├── logout.php
+│   │   ├── dashboard.php
+│   │   ├── profile.php
+│   │   ├── vehicles.php
+│   │   ├── reservation.php
+│   │   ├── my-reservations.php
+│   │   ├── access-control.php (simulación entrada/salida)
+│   │   ├── admin/            (index.php, parkings.php, reservations.php, users.php)
+│   │   ├── css/style.css
+│   │   ├── js/app.js
+│   │   └── uploads/          (PDFs reservas)
+│   ├── src/
+│   │   ├── Database.php      (singleton PDO)
+│   │   ├── Auth.php          (sesiones + password_hash/verify)
+│   │   ├── User.php
+│   │   ├── Vehicle.php
+│   │   ├── Parking.php
+│   │   ├── Reservation.php
+│   │   ├── Payment.php       (cálculo: horas*tarifa + 10% gestión)
+│   │   └── AccessControl.php (entrada/salida matrícula)
+│   └── templates/
+│       ├── header.php
+│       ├── footer.php
+│       └── nav.php
+├── monitor/
+│   ├── prometheus/prometheus.yml
+│   └── grafana/provisioning/
+└── docs/
+    ├── MANUAL_USUARIO.md
+    ├── MANUAL_TECNICO.md
+    └── PRESENTACION.md
+
+=== MODELO E/R (TABLAS SQL) ===
+Usar EXACTAMENTE estas entidades del Sprint 1 ya aprobado:
+- CLIENT (id_client PK, nom, cognoms, email UNIQUE, telefon, nif, password_hash, data_registre, actiu)
+- VEHICLE (id_vehicle PK, id_client FK, matricula UNIQUE, marca, model, color, tipus_vehicle, actiu)
+- PARKING (id_parking PK, nom, adreca, ciutat, descripcio, capacitat_total, horari, actiu)
+- PLACA (id_placa PK, id_parking FK, codi_placa, planta, tipus_placa, estat)
+- TARIFA (id_tarifa PK, id_parking FK, tipus_placa, preu_hora DECIMAL(10,2), percent_gestio DEFAULT 0.10, data_inici, data_fi, activa)
+- RESERVA (id_reserva PK, id_client FK, id_vehicle FK, id_parking FK, id_placa FK NULL, id_tarifa FK, data_hora_entrada_prevista DATETIME, data_hora_sortida_prevista DATETIME, data_hora_entrada_real DATETIME NULL, data_hora_sortida_real DATETIME NULL, estat ENUM('PENDENT_PAGAMENT','ACTIVA','EN_CURS','FINALITZADA','AMB_EXCES','CANCEL_LADA','NO_PRESENTADA'), import_base, import_gestio, import_total, observacions, data_creacio TIMESTAMP)
+- METODE_PAGAMENT (id_metode_pagament PK, id_client FK, tipus, descripcio, dades_tokenitzades, per_defecte, actiu)
+- PAGAMENT (id_pagament PK, id_reserva FK, id_metode_pagament FK, tipus_pagament ENUM('RESERVA','EXCES','PENALITZACIO'), import, estat, data_hora, referencia_transaccio)
+- REGISTRE_ACCES (id_acces PK, id_parking FK, id_vehicle FK, id_reserva FK NULL, matricula_llegida, tipus_moviment ENUM('ENTRADA','SORTIDA'), data_hora, autoritzat, barrera_oberta, motiu)
+- ADMINISTRADOR (id_admin PK, nom, email UNIQUE, password_hash, rol, actiu)
+- REGISTRE_AUDITORIA (id_auditoria PK, id_admin FK, taula_afectada, registre_id, accio, data_hora, detalls)
+
+CRÍTICO: las reservas NUNCA se borran físicamente, solo cambio de estado.
+
+=== PLANTILLAS DEL SSD EXTREME PRO ===
+Usar estas plantillas como base (NO reescribir desde cero):
+- Plantilla PHP-MVC-base → para /src/*.php y /public/*.php
+- Plantilla Docker-LAMP → para docker-compose.yml y Dockerfile
+- Plantilla Bootstrap-5-min → para /public/css/style.css y layout
+- Plantilla Prom-Grafana-Stack → para /monitor/
+- Plantilla SQL-ddl-standard → para db/init.sql
+- Plantilla README-template → para README.md y docs/
+
+=== ORDEN DE EJECUCIÓN (FASES) ===
+FASE 1 - SETUP (día 1-2):
+  1. Cargar plantillas del SSD Extreme Pro
+  2. Generar docker-compose.yml con servicios: app, db, phpmyadmin
+  3. Generar certificados autofirmados con openssl (tarraco.local)
+  4. Configurar Apache VirtualHost con SSL en Dockerfile
+  5. docker-compose up -d y verificar acceso HTTPS
+
+FASE 2 - BASE DE DATOS (día 2-3):
+  1. Generar db/init.sql con DDL completo (10 tablas + FKs + índices)
+  2. Incluir datos semilla: 3 parkings de Tarragona, 5 tarifas, 2 admins, 5 clientes, 10 vehículos, 20 reservas de prueba
+  3. Mapear init.sql como volumen en /docker-entrypoint-initdb.d/
+
+FASE 3 - BACKEND CORE (día 3-10):
+  1. Database.php: singleton PDO con prepared statements
+  2. Auth.php: login (password_verify), logout (session_destroy), middleware checkAuth(), checkAdmin()
+  3. User.php: register (password_hash PASSWORD_BCRYPT), update profile
+  4. Vehicle.php: CRUD con validación matrícula UNIQUE
+  5. Parking.php: listar, create, update
+  6. Reservation.php: create (calcular preu_hora * horas + 10%), update estado, cancel (no delete)
+  7. Payment.php: calcularImport(), registrarPago(), cobrarExces()
+  8. AccessControl.php: registrarEntrada(matricula), registrarSortida(matricula), calcularExceso()
+
+FASE 4 - FRONTEND (día 10-20):
+  1. Layout base: header.php + footer.php + nav.php (Bootstrap 5)
+  2. Auth pages: login, register (con validación JS)
+  3. Dashboard usuario: resumen reservas activas, vehículos
+  4. Reservation form: select parking, datetime-local entrada/salida, cálculo PRECIO EN TIEMPO REAL con fetch API + JS
+  5. My-reservations: tabla con estados con colores
+  6. Admin panel: tablas con DataTables-style, filtros, botones modificar/cancelar
+  7. Access control page: formulario matrícula + botones entrada/salida
+
+FASE 5 - MONITORIZACIÓN (día 20-25):
+  1. docker-compose.monitor.yml con prometheus, grafana, node-exporter, cAdvisor
+  2. prometheus.yml scrapeando targets: app:80, node-exporter:9100, cadvisor:8080
+  3. Grafana dashboard importado (ID 1860 para node-exporter)
+  4. Panel custom: reservas activas, peticiones HTTP, errores 5xx
+
+FASE 6 - PRUEBAS Y DOCS (día 25-35):
+  1. Probar todos los flujos del Sprint 1 (casos de uso UC-01 a UC-22)
+  2. Generar MANUAL_USUARIO.md con screenshots
+  3. Generar MANUAL_TECNICO.md con comandos docker-compose
+  4. Script de backup (cron + mysqldump + rsync a /backups)
+
+FASE 7 - ENTREGA (día 35-43):
+  1. git tag v1.0.0
+  2. Exportar BD (mysqldump > backup_final.sql)
+  3. Preparar presentación (máx 15 slides)
+  4. Verificar criterios aceptación Sprint 2
+
+=== CRITERIOS DE ACEPTACIÓN SPRINT 2 ===
+[ ] docker-compose up -d levanta todo sin errores
+[ ] https://tarraco.local responde con SSL válido (self-signed)
+[ ] Usuario puede registrarse, login, gestionar vehículos
+[ ] Usuario puede reservar plaza con cálculo automático precio + 10%
+[ ] Admin puede ver/modificar/cancelar reservas (no borrar)
+[ ] Simulación entrada/salida por matrícula funciona
+[ ] Detección y cálculo de exceso de tiempo funcional
+[ ] Prometheus scrapea métricas y Grafana muestra dashboard
+[ ] phpMyAdmin accesible en puerto 8080
+[ ] Código comentado y estructurado (PHPDoc básico)
+[ ] README.md con instrucciones completas
+[ ] Manuales usuario y técnico redactados
+
+=== REGLAS DE EFICIENCIA (MINIMIZAR TOKENS) ===
+- NO generar código repetitivo. Reusar templates del SSD.
+- Usar heredoc/nowdoc PHP para HTML estático largo.
+- Agrupar SQL en UN solo archivo init.sql (no múltiples migraciones).
+- CSS: un solo style.css con utility-first (no SCSS).
+- JS: un solo app.js con módulos por IIFE.
+- Docker: UNA sola imagen custom para app (no multi-stage innecesario).
+- Comentarios: solo en lógica compleja, NO comentar getters/setters obvios.
+- Si usas IA para generar código, pedirle bloques completos, no línea por línea.
+
+=== COMANDOS CLAVE A DOCUMENTAR ===
+docker-compose up -d --build
+docker-compose logs -f app
+docker-compose exec db mysql -u root -p
+openssl req -x509 -nodes -days 365 -newkey rsa:2048 -keyout certs/tarraco.key -out certs/tarraco.crt
+mysqldump -u root -p tarraco_parkings > backup_$(date +%Y%m%d).sql
+docker-compose -f docker-compose.monitor.yml up -d
+
+=== ENTREGABLES FINALES (checklist Moodle) ===
+[ ] Código fuente completo (ZIP o repo Git)
+[ ] docker-compose.yml funcional
+[ ] init.sql con esquema + datos
+[ ] MANUAL_USUARIO.md
+[ ] MANUAL_TECNICO.md (incluye instalación y configuración)
+[ ] Modelo E/R (imagen del Sprint 1 reutilizada)
+[ ] Documento presentación
+[ ] Video demo 5-10 min (opcional pero recomendado)
+[ ] Capturas Grafana dashboard funcionando
+
+=== INSTRUCCIÓN FINAL ===
+Prioriza FUNCIONALIDAD sobre perfección. Mejor un CRUD feo que funciona que un diseño bonito sin lógica. El tribunal valora:
+1. Que docker-compose up funcione a la primera
+2. Que los flujos de reserva y control acceso sean completos
+3. Que haya evidencia de monitorización real (no screenshots fake)
+4. Código limpio y comentado mínimamente
+5. Documentación clara y reproducible
+
+Empieza por FASE 1 y avanza secuencialmente. No paralelices fases hasta tener la anterior estable.

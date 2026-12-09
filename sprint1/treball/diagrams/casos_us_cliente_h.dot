@@ -1,0 +1,97 @@
+digraph casos_us_cliente {
+  graph [rankdir=LR, nodesep=0.14, ranksep=0.3, fontname="DejaVu Sans", fontsize=15, bgcolor=transparent, splines=ortho, newrank=true, compound=true];
+  node [shape=plaintext, fontname="DejaVu Sans", fontsize=16, margin="0.12,0.08"];
+  edge [fontname="DejaVu Sans", fontsize=16, color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  labelloc="t"; label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="6"><TR><TD><FONT POINT-SIZE="18" COLOR="#1A4E89"><B>Casos de uso · área de cliente</B></FONT></TD></TR></TABLE>>;
+  A_visitante [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#DCE9F8" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="17">Visitante no registrado</FONT></TD></TR>
+  </TABLE>>];
+  A_cliente [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#DCE9F8" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="17">Cliente / Usuario registrado</FONT></TD></TR>
+  </TABLE>>];
+  A_admin [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#DCE9F8" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="17">Administrador</FONT></TD></TR>
+  </TABLE>>];
+  A_pasarela [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#E8F1FB" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="17">Pasarela de pago</FONT></TD></TR>
+  </TABLE>>];
+  { rank=same; A_visitante; A_cliente; A_admin; A_pasarela; }
+  subgraph cluster_cliente {
+  label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="6"><TR><TD><FONT POINT-SIZE="17" COLOR="#1A4E89"><B>ÁREA CLIENTE</B></FONT></TD></TR></TABLE>>;
+    color="#5D8AC9"; fillcolor="#F5F9FF"; style="rounded"; penwidth=1.6; margin=12;
+    u_reg [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="16">Registrarse</FONT></TD></TR>
+  </TABLE>>];
+    u_log [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="16">Iniciar sesión</FONT></TD></TR>
+  </TABLE>>];
+    u_out [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="16">Cerrar sesión</FONT></TD></TR>
+  </TABLE>>];
+    u_rec [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="16">Recuperar contraseña</FONT></TD></TR>
+  </TABLE>>];
+    u_prof [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="16">Modificar datos personales</FONT></TD></TR>
+  </TABLE>>];
+    u_veh [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="16">Gestionar vehículos</FONT></TD></TR>
+  </TABLE>>];
+    u_pay [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="16">Gestionar métodos de pago</FONT></TD></TR>
+  </TABLE>>];
+    u_cons [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="16">Consultar aparcamientos y disponibilidad</FONT></TD></TR>
+  </TABLE>>];
+    u_crea [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="16">Seleccionar horario y consultar precio</FONT></TD></TR>
+  </TABLE>>];
+    u_conf [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="16">Confirmar reserva y pagar</FONT></TD></TR>
+  </TABLE>>];
+    u_pdf [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="16">Descargar PDF de la reserva</FONT></TD></TR>
+  </TABLE>>];
+    u_misl [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="16">Consultar mis reservas</FONT></TD></TR>
+  </TABLE>>];
+    u_canc [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="16">Cancelar reserva</FONT></TD></TR>
+  </TABLE>>];
+      u_prof -> u_log [label="«include»", color="#7F8C8D", fontcolor="#7F8C8D", style=dashed, arrowsize=0.6, fontsize=16, fontname="DejaVu Sans"];
+      u_veh -> u_prof [label="«include»", color="#7F8C8D", fontcolor="#7F8C8D", style=dashed, arrowsize=0.6, fontsize=16, fontname="DejaVu Sans"];
+      u_pay -> u_prof [label="«include»", color="#7F8C8D", fontcolor="#7F8C8D", style=dashed, arrowsize=0.6, fontsize=16, fontname="DejaVu Sans"];
+      u_crea -> u_cons [label="«include»", color="#7F8C8D", fontcolor="#7F8C8D", style=dashed, arrowsize=0.6, fontsize=16, fontname="DejaVu Sans"];
+      u_conf -> u_crea [label="«include»", color="#7F8C8D", fontcolor="#7F8C8D", style=dashed, arrowsize=0.6, fontsize=16, fontname="DejaVu Sans"];
+      u_pdf -> u_conf [label="«include»", color="#7F8C8D", fontcolor="#7F8C8D", style=dashed, arrowsize=0.6, fontsize=16, fontname="DejaVu Sans"];
+      u_misl -> u_prof [label="«include»", color="#7F8C8D", fontcolor="#7F8C8D", style=dashed, arrowsize=0.6, fontsize=16, fontname="DejaVu Sans"];
+      u_canc -> u_misl [label="«extend»", color="#B9770E", fontcolor="#B9770E", style=dashed, arrowsize=0.6, fontsize=16, fontname="DejaVu Sans"];
+    { rank=same; u_reg; u_log; u_out; u_rec; }
+    { rank=same; u_misl; u_prof; u_veh; u_pay; }
+    { rank=same; u_cons; u_crea; }
+    { rank=same; u_canc; u_conf; }
+    { rank=same; u_pdf; }
+    u_reg -> u_misl [style=invis, weight=20];
+    u_misl -> u_cons [style=invis, weight=20];
+    u_cons -> u_canc [style=invis, weight=20];
+    u_canc -> u_pdf [style=invis, weight=20];
+  }
+  A_visitante -> u_reg [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  A_visitante -> u_log [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  A_cliente -> u_log [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  A_admin -> u_log [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  A_cliente -> u_out [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  A_admin -> u_out [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  A_visitante -> u_rec [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  A_cliente -> u_prof [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  A_cliente -> u_veh [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  A_cliente -> u_pay [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  A_cliente -> u_cons [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  A_visitante -> u_cons [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  A_cliente -> u_crea [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  A_cliente -> u_conf [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  A_cliente -> u_pdf [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  A_cliente -> u_misl [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  A_cliente -> u_canc [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  A_pasarela -> u_conf [label="confirmar pago", color="#B9770E", fontcolor="#B9770E", arrowsize=0.6, fontsize=16, fontname="DejaVu Sans"];
+}

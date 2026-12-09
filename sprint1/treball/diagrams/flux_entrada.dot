@@ -1,0 +1,58 @@
+digraph G {
+  graph [rankdir=TB, nodesep=0.22, ranksep=0.34, fontname="DejaVu Sans", fontsize=10, bgcolor=transparent, splines=ortho];
+  node [fontname="DejaVu Sans", fontsize=9, margin="0.16,0.10"];
+  edge [fontname="DejaVu Sans", fontsize=8, color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.7, penwidth=1.1];
+  node [shape=plaintext];
+  t0 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="4"><TR><TD><FONT POINT-SIZE="13" COLOR="#1A4E89"><B>Flujo de entrada al aparcamiento</B></FONT></TD></TR></TABLE>>];
+  fin [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#1E8449" BGCOLOR="#D5F0DC">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="9">Fin del flujo</FONT></TD></TR>
+</TABLE>>];
+  n0 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#2C3E50" BGCOLOR="#D6EAF8">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="9">El vehículo llega a la vía de entrada</FONT></TD></TR>
+</TABLE>>];
+  n1 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#2C3E50" BGCOLOR="#E8F1FB">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="9">El lector óptico lee la matrícula</FONT></TD></TR>
+</TABLE>>];
+  n2 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#566573" BGCOLOR="#D5DBDB">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="9">El sistema busca la matrícula en la base de datos</FONT></TD></TR>
+</TABLE>>];
+  n3 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#B9770E" BGCOLOR="#FEF9E7">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="9">¿La matrícula existe?</FONT></TD></TR>
+</TABLE>>];
+  n4 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#943126" BGCOLOR="#FADBD8">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="9">NO: se deniega el acceso y se registra incidencia</FONT></TD></TR>
+</TABLE>>];
+  n5 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#2C3E50" BGCOLOR="#E8F1FB">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="9">Se identifica el vehículo y el cliente</FONT></TD></TR>
+</TABLE>>];
+  n6 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#B9770E" BGCOLOR="#FEF9E7">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="9">¿El vehículo tiene reserva activa y vigente?</FONT></TD></TR>
+</TABLE>>];
+  n7 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#943126" BGCOLOR="#FADBD8">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="9">NO: se deniega el acceso (política A)</FONT></TD></TR>
+</TABLE>>];
+  n8 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#2C3E50" BGCOLOR="#E8F1FB">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="9">SÍ: se comprueba la hora de entrada prevista</FONT></TD></TR>
+</TABLE>>];
+  n9 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#2C3E50" BGCOLOR="#E8F1FB">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="9">Se registra la entrada real</FONT></TD></TR>
+</TABLE>>];
+  n10 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#2C3E50" BGCOLOR="#E8F1FB">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="9">Se abre la barrera</FONT></TD></TR>
+</TABLE>>];
+  n11 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#2C3E50" BGCOLOR="#D6EAF8">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="9">El cliente recibe confirmación en el móvil</FONT></TD></TR>
+</TABLE>>];
+  n0 -> n1;
+  n1 -> n2;
+  n2 -> n3;
+  n3 -> n4 [label="no", fontcolor="#7B241C", fontsize=8];
+  n3 -> n5 [label="sí", fontcolor="#7B241C", fontsize=8];
+  n5 -> n6;
+  n6 -> n7 [label="no", fontcolor="#7B241C", fontsize=8];
+  n6 -> n8 [label="sí", fontcolor="#7B241C", fontsize=8];
+  n8 -> n9;
+  n9 -> n10;
+  n10 -> n11;
+  n11 -> fin [style=dashed, color="#1E8449", color2="#1E8449", fontcolor="#1E8449"];
+}

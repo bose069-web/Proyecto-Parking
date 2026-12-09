@@ -1,0 +1,44 @@
+digraph CHEN {
+  graph [rankdir=TB, nodesep=0.34, ranksep=0.62, fontname="DejaVu Sans", fontsize=12, bgcolor=transparent, splines=spline, newrank=true];
+  node [fontname="DejaVu Sans", margin="0.10,0.06", penwidth=1.3];
+  edge [fontname="DejaVu Sans", fontsize=11, color="#40566E", fontcolor="#40566E", dir=none, arrowsize=0.7, penwidth=1.2];
+  VEHICULO [shape=box, style=filled, label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" COLOR="#1A4E89" BGCOLOR="#EAF1F8">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#12365C" POINT-SIZE="13"><B>VEHICULO</B></FONT></TD></TR>
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#B03A2E" POINT-SIZE="10"><U>id_vehiculo</U></FONT></TD></TR>
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#6C3483" POINT-SIZE="10"><I>id_cliente</I></FONT></TD></TR>
+</TABLE>>, fillcolor="#EAF1F8", color="#1A4E89"];
+  PARKING [shape=box, style=filled, label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" COLOR="#1A4E89" BGCOLOR="#EAF1F8">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#12365C" POINT-SIZE="13"><B>PARKING</B></FONT></TD></TR>
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#B03A2E" POINT-SIZE="10"><U>id_parking</U></FONT></TD></TR>
+</TABLE>>, fillcolor="#EAF1F8", color="#1A4E89"];
+  REGISTRO_ACCESO [shape=box, style=filled, label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" COLOR="#1A4E89" BGCOLOR="#EAF1F8">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#12365C" POINT-SIZE="13"><B>REGISTRO_ACCESO</B></FONT></TD></TR>
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#B03A2E" POINT-SIZE="10"><U>id_registro_acceso</U></FONT></TD></TR>
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#6C3483" POINT-SIZE="10"><I>id_reserva</I></FONT></TD></TR>
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#6C3483" POINT-SIZE="10"><I>id_vehiculo</I></FONT></TD></TR>
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#6C3483" POINT-SIZE="10"><I>id_dispositivo</I></FONT></TD></TR>
+</TABLE>>, fillcolor="#EAF1F8", color="#1A4E89"];
+  DISPOSITIVO [shape=box, style=filled, label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="7" COLOR="#117864" BGCOLOR="#EAF4F0">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#0E4B3B" POINT-SIZE="13"><B>DISPOSITIVO</B></FONT></TD></TR>
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#B03A2E" POINT-SIZE="10"><U>id_dispositivo</U></FONT></TD></TR>
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#6C3483" POINT-SIZE="10"><I>id_parking</I></FONT></TD></TR>
+</TABLE>>, fillcolor="#EAF4F0", color="#117864"];
+  r_VEHICULO_REGISTRO_ACCESO_genera [shape="diamond", style="filled", fillcolor="#FDF3E3", color="#B9770E", fontcolor="#7E5109", fontname="DejaVu Sans", fontsize="11", margin="0.22,0.06", label="genera"];
+  VEHICULO -> r_VEHICULO_REGISTRO_ACCESO_genera [taillabel="1"];
+  r_VEHICULO_REGISTRO_ACCESO_genera -> REGISTRO_ACCESO [headlabel="0..*"];
+  r_PARKING_DISPOSITIVO_instala_en [shape="diamond", style="filled", fillcolor="#FDF3E3", color="#B9770E", fontcolor="#7E5109", fontname="DejaVu Sans", fontsize="11", margin="0.22,0.06", label="instala"];
+  PARKING -> r_PARKING_DISPOSITIVO_instala_en [taillabel="1"];
+  r_PARKING_DISPOSITIVO_instala_en -> DISPOSITIVO [headlabel="0..*"];
+  r_DISPOSITIVO_REGISTRO_ACCESO_realiza_la_lectura [shape="diamond", style="filled", fillcolor="#FDF3E3", color="#B9770E", fontcolor="#7E5109", fontname="DejaVu Sans", fontsize="11", margin="0.22,0.06", label="lee"];
+  DISPOSITIVO -> r_DISPOSITIVO_REGISTRO_ACCESO_realiza_la_lectura [taillabel="0..1"];
+  r_DISPOSITIVO_REGISTRO_ACCESO_realiza_la_lectura -> REGISTRO_ACCESO [headlabel="1"];
+  at_VEHICULO [shape="oval", style="filled", fillcolor="#FFFFFF", color="#5D6D7E", fontcolor="#1A2332", fontname="DejaVu Sans", fontsize="11", margin="0.16,0.04", label="matrícula"];
+  VEHICULO -> at_VEHICULO [color="#5D6D7E"];
+  at_PARKING [shape="oval", style="filled", fillcolor="#FFFFFF", color="#5D6D7E", fontcolor="#1A2332", fontname="DejaVu Sans", fontsize="11", margin="0.16,0.04", label="dirección"];
+  PARKING -> at_PARKING [color="#5D6D7E"];
+  at_REGISTRO_ACCESO [shape="oval", style="filled", fillcolor="#FFFFFF", color="#5D6D7E", fontcolor="#1A2332", fontname="DejaVu Sans", fontsize="11", margin="0.16,0.04", label="matrícula leída"];
+  REGISTRO_ACCESO -> at_REGISTRO_ACCESO [color="#5D6D7E"];
+  at_DISPOSITIVO [shape="oval", style="filled", fillcolor="#FFFFFF", color="#117864", fontcolor="#0E4B3B", fontname="DejaVu Sans", fontsize="11", margin="0.16,0.04", label="num_serie"];
+  DISPOSITIVO -> at_DISPOSITIVO [color="#117864"];
+  { rank=sink; at_VEHICULO; at_PARKING; at_REGISTRO_ACCESO; at_DISPOSITIVO; }
+}

@@ -1,0 +1,80 @@
+ASIX2_0379_PA: SPRINT 2 (Implementació) | Moodle ViB
+Ves al contingut principal
+Panell lateral
+Inici
+Tauler
+Els meus cursos
+Tancar sessió Google
+Més
+0
+Notificacions
+No teniu cap notificació
+Mostra-ho tot
+Perfil
+Qualificacions
+Calendari
+Preferències
+Surt
+Inici
+Tauler
+Els meus cursos
+Tancar sessió Google
+ASIX2 0379. Projecte d'administració de sistemes informàtics en xarxa (Tarda)
+Expandeix-ho tot
+Contreu-ho tot
+Obre l'índex del curs
+ASIX2_0379_PA
+PROJECTE 1 - Curs 26-27
+SPRINT 2 (Implementació)
+SPRINT 2 (Implementació)
+Oberta el divendres, 9 d’octubre 2026, 00:00
+Venciment: diumenge, 22 de novembre 2026, 00:00
+Implementació:
+1.Instal·lació del servidor web i base de dades:
+Configurar un servidor web Apache2 amb PHP.
+Instal·lar MySQL o MariaDB, i phpMyAdmin o MySQL Workbench per gestionar la base de dades.
+Configuració d’un certificat SSL per a seguretat.
+Aplicació que monitoritzi el funcionament del servidor en tot moment (Zaabbix, Nagios, Prometheus, Graphite, Datadog, etc…) es recomana en un servidor a part.
+2. Disseny i implementació de la pàgina web (HA DE FUNCIONAR):
+Pàgina d’inici amb informació sobre els pàrquings i un formulari de reserva.
+Formulari per introduir dades del client i del vehicle.
+Càlcul automàtic del preu
+Gestió per part dels administradors i altres "rols" d'usuaris.
+3. Control d’accés a l’aplicatiu:
+El client es tindrà que registrar a la página web per poder realitzar totes les accions demanades anteriorment.
+4. Planificació del projecte (ACTUALITZADA)
+5. MANUAL D'USUARI de l'aplicatiu amb el realitzat fins el moment.
+6. Documentació tècnica (Ha d'incloure les tecnologies utilitzades i el codi)
+PRESENTACIÓ
+- Mostrar el funcionament de l'aplicació amb els diferents "rols d'usuari"
+- Explicar les característiques tècniques importants de l'aplicació.
+- Explicació dels serveis, servidors, còpies de seguretat, monitorització, etc... )
+- Planificació del projecte i distribució de les tasques entre els membres del grup (Diagrama de GANNT)
+- Model E/R actualitzat
+- Bibliografia
+ENTREGA
+- PRESENTACIÓ + Document de presentació
+- Documentació tècnica.
+- Enllaç o IP per provar l'aplicació.
+Afegeix la tramesa
+Estat de la tramesa
+Estat de la tramesa
+Estat de la tramesa |
+Encara no s'ha fet cap tramesa |
+Estat de la qualificació |
+Sense qualificació |
+Temps restant |
+Manquen 24 dies 7 hores |
+Darrera modificació |
+- |
+Comentaris de la tramesa |
+___picture______name___ - ___time___
+___content___
+Mostra comentarisComentaris (0)
+Comentari
+Desa el comentari | Cancel·la
+|
+Heu iniciat sessió com a Pere Brau Martínez (Surt)
+Resum de retenció de dades
+Instal·leu l’aplicació mòbil
+Funciona amb Moodle

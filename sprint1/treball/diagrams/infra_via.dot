@@ -1,0 +1,77 @@
+digraph infra_via {
+  graph [rankdir=TB, nodesep=0.2, ranksep=0.62, fontname="DejaVu Sans", fontsize=10, bgcolor=transparent, splines=polyline, newrank=true, compound=true];
+  node [shape=plaintext, fontname="DejaVu Sans", fontsize=9, margin="0.10,0.06"];
+  edge [fontname="DejaVu Sans", fontsize=8, color="#40566E", fontcolor="#40566E", arrowsize=0.7, penwidth=1.1];
+  labelloc="t"; label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="6"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="14" COLOR="#0E4B3B"><B>Equipamiento de una vía de acceso por matrícula</B></FONT></TD><TD ALIGN="RIGHT"><FONT POINT-SIZE="9" COLOR="#5D6D7E">Del vehículo a la orden de abrir la barrera</FONT></TD></TR></TABLE>>;
+  subgraph cluster_via {
+    label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD ALIGN="LEFT"><FONT COLOR="#117864" POINT-SIZE="12"><B>INSTALADO EN LA VÍA (campo)</B></FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT COLOR="#5D6D7E" POINT-SIZE="9">alimentado por el switch del recinto</FONT></TD></TR></TABLE>>;
+    color="#7FD1BC"; fillcolor="#F4FCFA"; style="rounded"; penwidth=1.6; margin=10;
+    esp [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6" COLOR="#117864" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="10"><B>Espiral inductiva</B></FONT></TD></TR>
+    <TR><TD ALIGN="CENTER" BALIGN="CENTER" CELLPADDING="2"><FONT COLOR="#5D6D7E" POINT-SIZE="8">Dispara la captura</FONT></TD></TR>
+  </TABLE>>];
+    cam [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6" COLOR="#117864" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="10"><B>Cámara ANPR</B></FONT></TD></TR>
+    <TR><TD ALIGN="CENTER" BALIGN="CENTER" CELLPADDING="2"><FONT COLOR="#5D6D7E" POINT-SIZE="8">4 MP · IR nocturno</FONT></TD></TR>
+  </TABLE>>];
+    sen [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6" COLOR="#117864" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="10"><B>Sensores auxiliares</B></FONT></TD></TR>
+    <TR><TD ALIGN="CENTER" BALIGN="CENTER" CELLPADDING="2"><FONT COLOR="#5D6D7E" POINT-SIZE="8">Presencia del vehículo</FONT></TD></TR>
+  </TABLE>>];
+    ttp [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6" COLOR="#117864" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="10"><B>Terminal de pago</B></FONT></TD></TR>
+    <TR><TD ALIGN="CENTER" BALIGN="CENTER" CELLPADDING="2"><FONT COLOR="#5D6D7E" POINT-SIZE="8">NFC · ticket</FONT></TD></TR>
+  </TABLE>>];
+    ctrl [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6" COLOR="#117864" BGCOLOR="#E8F6F1" STYLE="ROUNDED">
+    <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="10"><B>Controlador de vía</B></FONT></TD></TR>
+    <TR><TD ALIGN="CENTER" BALIGN="CENTER" CELLPADDING="2"><FONT COLOR="#5D6D7E" POINT-SIZE="8">CPU industrial · Linux</FONT></TD></TR>
+  </TABLE>>];
+    esp -> cam [label="dispara", color="#4A5D73"];
+    cam -> ctrl [label="ONVIF", color="#A04000"];
+    sen -> ctrl [label="1-Wire", color="#A04000"];
+    ttp -> ctrl [label="RS-232", color="#A04000"];
+    { rank=same; esp; sen; ttp; }
+    cam -> esp [style=invis];
+    cam -> sen [style=invis];
+    cam -> ttp [style=invis];
+  }
+  subgraph cluster_sw {
+    label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="5"><TR><TD ALIGN="LEFT"><FONT COLOR="#1A4E89" POINT-SIZE="12"><B>LÓGICA DE ACCESO (servidor de aplicación)</B></FONT></TD></TR></TABLE>>;
+    color="#7FA8D4"; fillcolor="#F5F9FF"; style="rounded"; penwidth=1.6; margin=10;
+    srv [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6" COLOR="#1A4E89" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="10"><B>Consulta la reserva</B></FONT></TD></TR>
+    <TR><TD ALIGN="CENTER" BALIGN="CENTER" CELLPADDING="2"><FONT COLOR="#5D6D7E" POINT-SIZE="8">3 condiciones encadenadas</FONT></TD></TR>
+  </TABLE>>];
+    dec [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6" COLOR="#B9770E" BGCOLOR="#FEF9E7" STYLE="ROUNDED">
+    <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="10"><B>Decision</B></FONT></TD></TR>
+    <TR><TD ALIGN="CENTER" BALIGN="CENTER" CELLPADDING="2"><FONT COLOR="#5D6D7E" POINT-SIZE="8">reserva activa + franja</FONT></TD></TR>
+  </TABLE>>];
+    ok [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6" COLOR="#1E8449" BGCOLOR="#D5F0DC" STYLE="ROUNDED">
+    <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="10"><B>Orden de abrir</B></FONT></TD></TR>
+    <TR><TD ALIGN="CENTER" BALIGN="CENTER" CELLPADDING="2"><FONT COLOR="#5D6D7E" POINT-SIZE="8">orden firmada</FONT></TD></TR>
+  </TABLE>>];
+    ko [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6" COLOR="#943126" BGCOLOR="#FADBD8" STYLE="ROUNDED">
+    <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="10"><B>Denegar + incidencia</B></FONT></TD></TR>
+    <TR><TD ALIGN="CENTER" BALIGN="CENTER" CELLPADDING="2"><FONT COLOR="#5D6D7E" POINT-SIZE="8">Motivo en REGISTRO_ACCESO</FONT></TD></TR>
+  </TABLE>>];
+    srv -> dec;
+    dec -> ok;
+    dec -> ko [color="#943126"];
+    { rank=same; ok; ko; }
+  }
+  bar [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6" COLOR="#117864" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="10"><B>Motor + brazo de barrera</B></FONT></TD></TR>
+    <TR><TD ALIGN="CENTER" BALIGN="CENTER" CELLPADDING="2"><FONT COLOR="#5D6D7E" POINT-SIZE="8">con apertura manual</FONT></TD></TR>
+  </TABLE>>];
+  salida [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#943126" BGCOLOR="#FDEDEC">
+    <TR><TD><FONT COLOR="#7E5109" POINT-SIZE="9">A la SALIDA el mismo circuito calcula el exceso y cobra con el método de pago de la reserva</FONT></TD></TR>
+  </TABLE>>];
+  manual [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#B9770E" BGCOLOR="#FEF9E7">
+    <TR><TD><FONT COLOR="#7E5109" POINT-SIZE="9">Modo sin red: el operador valida la matrícula y se deja constancia</FONT></TD></TR>
+  </TABLE>>];
+  ctrl -> srv [label="HTTPS / MQTT
+TLS 1.3", color="#A04000", penwidth=1.4];
+  ok -> bar [label="ejecuta", color="#1E8449", style=dashed, penwidth=1.4];
+  ko -> manual [label="degradado", color="#B9770E", style=dashed];
+  bar -> salida [color="#943126", penwidth=1.4];
+}

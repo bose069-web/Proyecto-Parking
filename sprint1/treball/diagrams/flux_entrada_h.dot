@@ -1,0 +1,64 @@
+digraph G {
+  graph [rankdir=LR, nodesep=0.3, ranksep=0.5, fontname="DejaVu Sans", fontsize=21, bgcolor=transparent, splines=ortho];
+  node [fontname="DejaVu Sans", fontsize=20, margin="0.16,0.10"];
+  edge [fontname="DejaVu Sans", fontsize=19, color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.7, penwidth=1.1];
+  node [shape=plaintext];
+  fin [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="10" COLOR="#1E8449" BGCOLOR="#D5F0DC">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="20">Fin del flujo</FONT></TD></TR>
+</TABLE>>];
+  n0 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="10" COLOR="#2C3E50" BGCOLOR="#D6EAF8">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="20">El vehículo llega a la vía de entrada</FONT></TD></TR>
+</TABLE>>];
+  n1 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="10" COLOR="#2C3E50" BGCOLOR="#E8F1FB">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="20">El lector óptico lee la matrícula</FONT></TD></TR>
+</TABLE>>];
+  n2 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="10" COLOR="#566573" BGCOLOR="#D5DBDB">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="20">El sistema busca la matrícula en la base de datos</FONT></TD></TR>
+</TABLE>>];
+  n3 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="10" COLOR="#B9770E" BGCOLOR="#FEF9E7">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="20">¿La matrícula existe?</FONT></TD></TR>
+</TABLE>>];
+  n4 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="10" COLOR="#943126" BGCOLOR="#FADBD8">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="20">NO: se deniega el acceso y se registra incidencia</FONT></TD></TR>
+</TABLE>>];
+  n5 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="10" COLOR="#2C3E50" BGCOLOR="#E8F1FB">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="20">Se identifica el vehículo y el cliente</FONT></TD></TR>
+</TABLE>>];
+  n6 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="10" COLOR="#B9770E" BGCOLOR="#FEF9E7">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="20">¿El vehículo tiene reserva activa y vigente?</FONT></TD></TR>
+</TABLE>>];
+  n7 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="10" COLOR="#943126" BGCOLOR="#FADBD8">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="20">NO: se deniega el acceso (política A)</FONT></TD></TR>
+</TABLE>>];
+  n8 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="10" COLOR="#2C3E50" BGCOLOR="#E8F1FB">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="20">SÍ: se comprueba la hora de entrada prevista</FONT></TD></TR>
+</TABLE>>];
+  n9 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="10" COLOR="#2C3E50" BGCOLOR="#E8F1FB">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="20">Se registra la entrada real</FONT></TD></TR>
+</TABLE>>];
+  n10 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="10" COLOR="#2C3E50" BGCOLOR="#E8F1FB">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="20">Se abre la barrera</FONT></TD></TR>
+</TABLE>>];
+  n11 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="10" COLOR="#2C3E50" BGCOLOR="#D6EAF8">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="20">El cliente recibe confirmación en el móvil</FONT></TD></TR>
+</TABLE>>];
+  n0 -> n1;
+  n1 -> n2;
+  n2 -> n3;
+  n3 -> n4 [label="no", fontcolor="#7B241C", fontsize=20];
+  n3 -> n5 [label="sí", fontcolor="#7B241C", fontsize=20];
+  n5 -> n6;
+  n6 -> n7 [label="no", fontcolor="#7B241C", fontsize=20];
+  n6 -> n8 [label="sí", fontcolor="#7B241C", fontsize=20];
+  n8 -> n9;
+  n9 -> n10;
+  n10 -> n11;
+  n11 -> fin [style=dashed, color="#1E8449", color2="#1E8449", fontcolor="#1E8449"];
+  { rank=same; n0; n1; n2; n3; n4; }
+  { rank=same; n5; n6; n7; }
+  { rank=same; n8; n9; }
+  { rank=same; n10; n11; }
+  n0 -> n5 [style=invis, weight=40];
+  n5 -> n8 [style=invis, weight=40];
+  n8 -> n10 [style=invis, weight=40];
+}

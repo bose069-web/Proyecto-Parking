@@ -1,0 +1,148 @@
+@startuml
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam defaultFontName "DejaVu Sans"
+skinparam nodesep 40
+skinparam ranksep 50
+skinparam entity {
+  BackgroundColor #F5F7FA
+  BorderColor #2C3E50
+  FontColor #1A2332
+}
+
+entity "CLIENTE" as CLIENTE {
+  * id_cliente : INT <<PK,NN>>
+  nombre : VARCHAR(50) <<NN>>
+  apellidos : VARCHAR(100) <<NN>>
+  email : VARCHAR(120) <<UQ>>
+  password_hash : VARCHAR(255) <<NN>>
+  documento_ident : VARCHAR(20) <<UQ>>
+  telefono : VARCHAR(15)
+  fecha_registro : DATETIME <<NN>>
+  estado : ENUM(activo, inactivo) <<NN>>
+}
+
+entity "VEHICULO" as VEHICULO {
+  * id_vehiculo : INT <<PK,NN>>
+  id_cliente : INT <<NN,FK>>
+  matricula : VARCHAR(9) <<UQ>>
+  marca : VARCHAR(50)
+  modelo : VARCHAR(50)
+  color : VARCHAR(30)
+  tipo_vehiculo : ENUM(coche, moto, adaptado, carga)
+  activo : BOOLEAN <<NN>>
+}
+
+entity "PARKING" as PARKING {
+  * id_parking : INT <<PK,NN>>
+  nombre : VARCHAR(80) <<NN>>
+  direccion : VARCHAR(150)
+  ciudad : VARCHAR(50) <<NN>>
+  horario : VARCHAR(80)
+  num_total_plazas : INT
+  latitud : DECIMAL(10,7)
+  longitud : DECIMAL(10,7)
+  estado : ENUM(operativo, mantenimiento) <<NN>>
+}
+
+entity "PLAZA" as PLAZA {
+  * id_plaza : INT <<PK,NN>>
+  id_parking : INT <<NN,FK>>
+  codigo_plaza : VARCHAR(10) <<NN>>
+  planta : INT
+  tipo_plaza : ENUM(estandar, adaptada, electrica, carga, moto)
+  estado : ENUM(libre, ocupada, reservada, fuera_servicio) <<NN>>
+}
+
+entity "RESERVA" as RESERVA {
+  * id_reserva : INT <<PK,NN>>
+  id_cliente : INT <<NN,FK>>
+  id_vehiculo : INT <<NN,FK>>
+  id_parking : INT <<NN,FK>>
+  id_plaza : INT <<NN,FK>>
+  id_metodo_pago : INT <<NN,FK>>
+  codigo_reserva : VARCHAR(12) <<UQ>>
+  fecha_hora_entrada_prevista : DATETIME <<NN>>
+  fecha_hora_salida_prevista : DATETIME <<NN>>
+  fecha_hora_entrada_real : DATETIME
+  fecha_hora_salida_real : DATETIME
+  estado : ENUM(pendiente, activa, cancelada, finalizada, expirada, con_exceso) <<NN>>
+  importe_base : DECIMAL(8,2)
+  importe_gestion : DECIMAL(8,2)
+  importe_total : DECIMAL(8,2)
+  importe_exceso : DECIMAL(8,2) <<NN,DEF 0>>
+  fecha_creacion : DATETIME <<NN>>
+}
+
+entity "METODO_PAGO" as METODO_PAGO {
+  * id_metodo_pago : INT <<PK,NN>>
+  id_cliente : INT <<NN,FK>>
+  tipo : ENUM(tarjeta, transferencia, paypal, bitcoin) <<NN>>
+  descripcion : VARCHAR(60)
+  token : VARCHAR(255)
+  por_defecto : BOOLEAN <<NN>>
+  activo : BOOLEAN <<NN>>
+}
+
+entity "PAGO" as PAGO {
+  * id_pago : INT <<PK,NN>>
+  id_reserva : INT <<NN,FK>>
+  importe : DECIMAL(8,2) <<NN>>
+  fecha_hora : DATETIME <<NN>>
+  estado : ENUM(pendiente, confirmado, fallido, reembolsado) <<NN>>
+  tipo_pago : ENUM(reserva, exceso, penalizacion) <<NN>>
+  referencia_externa : VARCHAR(64)
+}
+
+entity "REGISTRO_ACCESO" as REGISTRO_ACCESO {
+  * id_registro_acceso : INT <<PK,NN>>
+  id_reserva : INT <<FK>>
+  id_vehiculo : INT <<FK>>
+  id_dispositivo : INT <<FK>>
+  tipo_movimiento : ENUM(entrada, salida) <<NN>>
+  fecha_hora : DATETIME <<NN>>
+  matricula_leida : VARCHAR(9) <<NN>>
+  autorizado : BOOLEAN <<NN>>
+  motivo_denegacion : VARCHAR(120)
+  observaciones : VARCHAR(255)
+}
+
+entity "TARIFA" as TARIFA {
+  * id_tarifa : INT <<PK,NN>>
+  id_parking : INT <<NN,FK>>
+  descripcion : VARCHAR(80)
+  precio_hora : DECIMAL(8,2) <<NN>>
+  porcentaje_gestion : DECIMAL(5,2) <<NN>>
+  fecha_inicio_vigencia : DATE <<NN>>
+  fecha_fin_vigencia : DATE
+}
+
+entity "DISPOSITIVO" as DISPOSITIVO {
+  * id_dispositivo : INT <<PK,NN>>
+  id_parking : INT <<NN,FK>>
+  tipo : ENUM(lector_matricula, controlador_barrera, terminal_pago, switch) <<NN>>
+  marca : VARCHAR(50) <<NN>>
+  modelo : VARCHAR(50) <<NN>>
+  num_serie : VARCHAR(60) <<UQ>>
+  ubicacion : VARCHAR(80)
+  estado : ENUM(instalado, averiado, fuera_servicio) <<NN>>
+}
+
+CLIENTE "1" -- "0..*" VEHICULO : "tiene"
+CLIENTE "1" -- "0..*" RESERVA : "realiza"
+CLIENTE "1" -- "0..*" METODO_PAGO : "registra"
+VEHICULO "1" -- "0..*" RESERVA : "participa en"
+VEHICULO "1" -- "0..*" REGISTRO_ACCESO : "genera"
+PARKING "1" -- "0..*" PLAZA : "contiene"
+PARKING "1" -- "0..*" RESERVA : "recibe"
+PARKING "1" -- "0..*" TARIFA : "aplica"
+RESERVA "0..1" -- "1" PLAZA : "asignada a"
+RESERVA "1" -- "0..*" PAGO : "genera"
+RESERVA "1" -- "0..*" REGISTRO_ACCESO : "registra"
+RESERVA "0..1" -- "1" METODO_PAGO : "paga con"
+TARIFA "1" ..> "0..*" RESERVA : "precio calculado con"
+PARKING "1" -- "0..*" DISPOSITIVO : "instala en"
+DISPOSITIVO "0..1" -- "1" REGISTRO_ACCESO : "realiza la lectura"
+
+@enduml

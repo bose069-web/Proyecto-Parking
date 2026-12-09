@@ -1,0 +1,98 @@
+FASE 1: Sistema de Reserves de Places de Pàrquing per a la ciutat de Tarragona
+Descripció del projecte:
+L’empresa Tarraco Parkings, encarregada de la gestió de pàrquings municipals a la ciutat de Tarragona, ha sol·licitat el desenvolupament d’un sistema que permeti gestionar les reserves de places de pàrquing en línia. Aquest sistema haurà de permetre als usuaris reservar una plaça de pàrquing, gestionar l’ocupació de les places, controlar l’accés als pàrquings a través de lectors de matrícules i fer el pagament. Aquest aplicatiu tindrà dues interfícies, la des usuaris finals i la part de gestió.
+Objectius:
+Crear un sistema de reserves en línia que permeti als usuaris reservar una plaça de pàrquing
+Els usuaris han de poder:
+Seleccionar un pàrquing i fer una reserva (hores i dates de la reserva).
+Tenir un perfil d'usuari amb les seves dades personals.
+Tenir vehicles.
+Mètodes de pagament.
+Gestionar l’entrada i sortida dels vehicles.
+Garantir la seguretat de les dades dels usuaris i del sistema.
+Facilitar la gestió per part dels administradors, permetent la visualització i modificació de reserves.
+Especificacions tècniques:
+1. Infraestructura:
+Servidor GNU/Linux:
+Sistema de còpies de seguretat
+: Implementar còpies de seguretat incrementals i completes de la base de dades.
+RAID
+Seguretat en el sistema (Ciber)
+Monitoratge
+Redundancia del servidor i balanseig de càrrega (opcional)
+Servidor web Apache2 + PHP
+: per gestionar la pàgina web i les sol·licituds.
+Servidor de base de dades
+: MySQL/MariaDB, amb un gestor per facilitar l'administració.
+Alta disponibilitat
+Certificat SSL
+: Per assegurar que les comunicacions entre l’usuari i el servidor siguin segures.
+2. Seguretat i alta disponibilitat:
+Còpies de seguretat
+: Regularment programades.
+Anonimització/Encriptació de dades sensibles
+: Les dades dels clients seran protegides d’acord amb la normativa de seguretat de dades.
+Securització del servidor
+: Mitjançant tallafocs i polítiques de seguretat per protegir els accessos no autoritzats.
+Permisos en els sistemes de fitxers i accessos als usuaris.
+Configurar un RAID (redundància de dades)
+Monitoratge (saber en tot moment si el servidor està actiu…)
+Redundància del servidor i balanceig de càrrega (opcional)
+Especificacions funcionals:
+1. Pàgina web per a usuaris finals:
+Formulari per a reservar plaça de pàrquing: Selecció de pàrquing, data, hora d’entrada i sortida, amb càlcul automàtic del preu (incloent un 10% de despeses de gestió).
+Introducció de dades personals i del vehicle i modificació d'aquests: Marca, model, matrícula, etc.
+Acceptació de condicions abans de confirmar la reserva.
+Generació de número de reserva i un PDF de la reserva per accedir al pàrquing.
+2. Control d’accés als pàrquings:
+Buscardor de matrícules: Detectarà l’entrada i sortida del vehicle, comprovant si la matrícula té una reserva activa o si hi ha places disponibles.
+Aquesta es realitzarà automaticament llegint la matricula i obrirà la barrera del pàrking.
+Registre de temps d’entrada i sortida: Control automàtic de si el client ha superat el temps reservat , l'aplicatiu calcularà la diferència i cobrarà la cobrarà al client amb el mateix mitjà de pagament que ha fet la reserva.
+3. Gestió per part dels administradors:
+Introducció de parkings amb les seves plaçes reservables.
+Visualització de totes les reserves, amb possibilitat de modificar-les o canviar-ne l’estat (excepte eliminar-les, només es podran marcar com a cancel·lades).
+Accés segur a les dades de les reserves, incloent la possibilitat de fer recerques i visualitzacions avançades.
+4. Tarifa de preus:
+Base de dades:
+1. Taules principals:
+(us caldrà posar-ne més)
+Clients
+: Per emmagatzemar les dades dels usuaris registrats (amb protecció de dades sensibles).
+Vehicles
+: Per emmagatzemar informació sobre els vehicles (matrícula, marca, model, etc.).
+Pàrquings
+: Informació sobre els pàrquings municipals i el nombre de places disponibles.
+Reserves
+: Dades de les reserves, amb l’estat de cada reserva (activa, cancel·lada, etc.).
+2. Relacions mínimes entre taules:
+Un client pot tenir múltiples reserves.
+Un client pot tenir diversos vechicles.
+Cada reserva està associada a un pàrquing i a un vehicle.
+Implementació:
+1.Instal·lació del servidor web i base de dades:
+Configurar un servidor web Apache2 amb PHP.
+Instal·lar MySQL o MariaDB, i phpMyAdmin o MySQL Workbench per gestionar la base de dades.
+Configuració d’un certificat SSL per a seguretat.
+Aplicació que monitoritzi el funcionament del servidor en tot moment (Zaabbix, Nagios, Prometheus, Graphite, Datadog, etc…) es recomana en un servidor a part.
+2. Disseny i implementació de la pàgina web:
+Pàgina d’inici amb informació sobre els pàrquings i un formulari de reserva.
+Formulari per introduir dades del client i del vehicle.
+Càlcul automàtic del preu
+3. Control d’accés a l’aplicatiu:
+El client es tindrà que registrar a la página web per poder realitzar totes les accions demanades anteriorment.
+Entrega:
+Planificació de la gestió del temps i de les tasques.
+Documentació tècnica del procés d’instal·lació i configuració.
+Model relacional de la base de dades.
+Codi de l’aplicació (PHP, HTML, CSS, JS) completament comentat i estructurat.
+El producte (Ha de funcionar)
+Manual d’usuari.
+Presentació pública del projecte
+Document de presentació.
+Presentació del projecte
+Caldrà exposar el projecte (properament es definirà com haurà de ser la presentació)
+Bibliografia:
+Cal citar les fonts utilitzades
+En cas d'utilitzar IA, utilitzeu-la com una eina de suport, no perquè us faci la feina.
+Cal indicar les IA utilitzades, les parts realitzades amb IA i els promps utilitzats.
+NOTA: Aquest projecte té una 2na fase d'implementació.

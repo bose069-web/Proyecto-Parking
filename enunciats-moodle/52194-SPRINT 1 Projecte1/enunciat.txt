@@ -1,0 +1,20 @@
+TASQUES A REALITZAR:
+Esquema funcional de l'aplicatiu (Diagrama de casos d'ús i/o de flux)
+Tant de la part de l'usuari com de la part d'administració.
+En aquest apartat cal explicar les parts que tindrà l'aplicació i com funcionarà (Els passos que seguirà l'usuari)
+Model E/R de la base de dades.
+PLANIFICACIÓ del projecte:
+Podeu utilitzar un diagrama de GANTT, o també eines / aplicacions de planificació com Trello, Jira, etc...
+Identificar les tasques a realitzar
+Donar prioritat i ordre a les tasques
+Distribució de tasques i assignació de rols dels membres dels grup
+Ordenar les tasques  (seqüenciació)
+Exposició oral
+explicant el procés de l'explicatiu i també el model E/R ambles seves relacions.
+Cal fer una exposició oral, explicant l'esquema del funcionament de l'aplicatiu i el procés que realitzarà aquest, explicar la Base de dades amb les seves relacions, i també la planificació del projecte.
+Temps (entre 5 i 10min)
+DOCUMENTS A ENTREGAR:
+- Esquema funcional / Diagrama de casos d'ús
+- Model E/R
+- Planificació del projecte
+- Document de presentació

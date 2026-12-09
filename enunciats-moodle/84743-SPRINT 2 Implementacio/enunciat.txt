@@ -1,0 +1,27 @@
+Implementació:
+1.Instal·lació del servidor web i base de dades:
+Configurar un servidor web Apache2 amb PHP.
+Instal·lar MySQL o MariaDB, i phpMyAdmin o MySQL Workbench per gestionar la base de dades.
+Configuració d’un certificat SSL per a seguretat.
+Aplicació que monitoritzi el funcionament del servidor en tot moment (Zaabbix, Nagios, Prometheus, Graphite, Datadog, etc…) es recomana en un servidor a part.
+2. Disseny i implementació de la pàgina web (HA DE FUNCIONAR):
+Pàgina d’inici amb informació sobre els pàrquings i un formulari de reserva.
+Formulari per introduir dades del client i del vehicle.
+Càlcul automàtic del preu
+Gestió per part dels administradors i altres "rols" d'usuaris.
+3. Control d’accés a l’aplicatiu:
+El client es tindrà que registrar a la página web per poder realitzar totes les accions demanades anteriorment.
+4. Planificació del projecte (ACTUALITZADA)
+5. MANUAL D'USUARI de l'aplicatiu amb el realitzat fins el moment.
+6. Documentació tècnica (Ha d'incloure les tecnologies utilitzades i el codi)
+PRESENTACIÓ
+- Mostrar el funcionament de l'aplicació amb els diferents "rols d'usuari"
+- Explicar les característiques tècniques importants de l'aplicació.
+- Explicació dels serveis, servidors, còpies de seguretat, monitorització, etc... )
+- Planificació del projecte i distribució de les tasques entre els membres del grup (Diagrama de GANNT)
+- Model E/R actualitzat
+- Bibliografia
+ENTREGA
+- PRESENTACIÓ + Document de presentació
+- Documentació tècnica.
+- Enllaç o IP per provar l'aplicació.

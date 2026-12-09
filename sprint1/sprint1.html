@@ -1,0 +1,1480 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Sprint 1 · Sistema de Reservas de Parking para Tarragona</title>
+<style>:root {
+  --navy: #1a4e89;
+  --navy-dark: #12365c;
+  --ink: #1a2332;
+  --muted: #5d6d7e;
+  --line: #d5dbe2;
+  --bg-soft: #f5f7fa;
+  --accent: #2e86c1;
+  --client: #1a4e89;
+  --admin: #6c3483;
+  --access: #117864;
+  --pay: #b9770e;
+}
+
+@page { size: A4; margin: 22mm 18mm 20mm 18mm; }
+/* Pagina apaisada para los diagramas que en vertical salen ilegibles: el
+   E/R completo con los atributos de las 12 tablas necesita los 265 mm de
+   ancho que da lahorizontal, y no los 174 mm del formato vertical. */
+@page apaisado { size: A4 landscape; margin: 14mm 16mm 16mm 16mm; }
+
+* { box-sizing: border-box; }
+
+body {
+  font-family: "DejaVu Sans", "Liberation Sans", sans-serif;
+  font-size: 10.5pt;
+  line-height: 1.55;
+  color: var(--ink);
+  margin: 0;
+  padding: 0;
+  counter-reset: fig tab;
+}
+
+/* ---------- PORTADA ---------- */
+.cover {
+  height: 247mm;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  page-break-after: always;
+  border-top: 6mm solid var(--navy);
+  padding-top: 14mm;
+}
+.cover-institution {
+  font-size: 10pt;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.cover-institution strong { color: var(--navy); letter-spacing: .06em; }
+.cover h1 {
+  font-size: 27pt;
+  line-height: 1.22;
+  margin: 26mm 0 6mm;
+  color: var(--navy-dark);
+  font-weight: 700;
+}
+.cover h2 {
+  font-size: 13pt;
+  font-weight: 400;
+  color: var(--muted);
+  margin: 0 0 18mm;
+  line-height: 1.5;
+}
+.cover-rule { height: 2.4mm; background: var(--accent); width: 42%; margin: 0 0 14mm; }
+.cover-meta { display: flex; gap: 14mm; font-size: 10pt; }
+.cover-meta div { flex: 1; }
+.cover-meta dt {
+  font-size: 8pt; text-transform: uppercase; letter-spacing: .1em;
+  color: var(--muted); margin: 0 0 1.5mm;
+}
+.cover-meta dd { margin: 0 0 5mm; font-weight: 600; }
+.cover-foot {
+  border-top: .4mm solid var(--line);
+  padding-top: 5mm;
+  font-size: 9pt;
+  color: var(--muted);
+  display: flex;
+  justify-content: space-between;
+}
+
+/* ---------- ÍNDICE ---------- */
+.toc { page-break-after: always; }
+.toc h2 {
+  font-size: 17pt; color: var(--navy-dark);
+  border-bottom: .8mm solid var(--accent);
+  padding-bottom: 2.5mm; margin: 0 0 8mm;
+}
+.toc ol { list-style: none; padding: 0; margin: 0; counter-reset: toc; }
+.toc > ol > li { margin: 0 0 3.4mm; }
+.toc ol ol { margin: 1.5mm 0 0 8mm; }
+.toc li a {
+  text-decoration: none; color: var(--ink);
+  display: flex; align-items: baseline; gap: 2mm;
+}
+.toc li a::after {
+  content: ""; flex: 1;
+  border-bottom: .3mm dotted var(--muted);
+  transform: translateY(-1mm);
+}
+.toc > ol > li > a { font-weight: 600; font-size: 11pt; }
+.toc ol ol li a { font-size: 10pt; color: #34495e; }
+.toc .num {
+  display: inline-block; min-width: 9mm;
+  color: var(--navy); font-weight: 700;
+}
+
+/* ---------- ENCABEZADOS ---------- */
+h1.section {
+  font-size: 17pt; color: var(--navy-dark);
+  border-bottom: .8mm solid var(--accent);
+  padding-bottom: 2.5mm;
+  margin: 0 0 6mm;
+  page-break-before: always;
+}
+h1.section.nobreak { page-break-before: avoid; }
+h2 {
+  font-size: 12.5pt; color: var(--navy);
+  margin: 8mm 0 3mm;
+  padding-left: 3mm;
+  border-left: 1.2mm solid var(--accent);
+  page-break-after: avoid;
+}
+h3 {
+  font-size: 11pt; color: #34495e;
+  margin: 5.5mm 0 2mm;
+  page-break-after: avoid;
+}
+h4 { font-size: 10.5pt; color: var(--muted); margin: 4mm 0 1.5mm; page-break-after: avoid; }
+p { margin: 0 0 3mm; text-align: justify; }
+ul, ol { margin: 0 0 3mm; padding-left: 6mm; }
+li { margin-bottom: 1.2mm; }
+strong { color: #10233a; }
+code, .mono {
+  font-family: "DejaVu Sans Mono", monospace;
+  font-size: 9pt;
+  background: var(--bg-soft);
+  padding: .4mm 1mm;
+  border-radius: 1mm;
+}
+
+/* ---------- FIGURAS ---------- */
+figure {
+  margin: 5mm 0;
+  text-align: center;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+figure.er img, figure.us img { border: none; }
+/* Diagramas grandes: occupies the full width without leaving blank pages */
+figure.wide {
+  page-break-inside: avoid;
+  page-break-after: avoid;
+  margin: 0;
+}
+figure.wide img { width: 100%; max-height: 228mm; object-fit: contain; }
+figure.apaisado { page: apaisado; break-before: page; break-after: page; }
+/* 142 mm y no 172: la caja util de la pagina apaisada son 180 mm y el pie de
+   la figura 3.1 ocupa 33 mm. Con 148 mm el bloque entero medía 183 mm y el pie
+   se iba a una segunda pagina apaisada, dejando una hoja medio vacía. */
+figure.apaisado img { width: 100%; max-height: 142mm; object-fit: contain; }
+figure.wide figcaption { margin-top: 4mm; }
+/* Diagramas de casos de uso: sin limite de alto, casos_us_acceso mide 260 mm
+   y no cabe en los 255 mm del area de texto de A4, de modo que Chrome lo parte
+   entre dos paginas (el cuerpo en una y el pie en la siguiente). A 205 mm la
+   figura entra con su pie y deja de partirse. */
+figure.us img {
+  max-height: 205mm;
+  max-width: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto;
+}
+/* Flujos: se limitan por alto para que no se corten entre paginas y
+   no se deformen. Van de uno en uno: en tres columnas el texto queda
+   ilegible en papel. El limite queda por debajo de los 255 mm del area de
+   texto para que la figura entre entera con su pie. */
+figure.flow img {
+  max-height: 200mm;
+  max-width: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto;
+}
+/* Diagramas de hardware: son casi cuadrados, asi que sin limite de alto
+   secomerian la pagina entera. */
+figure.hw img {
+  max-height: 195mm;
+  max-width: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto;
+}
+
+
+/* Listas densas (reglas de negocio): sin tanta separacion vertical */
+ul.dense, ul.dense li { margin-bottom: .3mm; }
+ul.dense { margin: 0 0 2.5mm; }
+h3 + ul.dense { margin-top: 0; }
+h3.tight { margin: 4mm 0 1.5mm; }
+
+/* Tabla compacta para listados largos (catalogo de casos, relaciones) */
+/* Tablas que pueden partirse entre paginas (listas largas). El thead se
+   repite automaticamente en la pagina de continuacion y ninguna fila se
+   parte por la mitad. Sin esto, una tabla de 9 filas deja medio pagina en
+   blanco porque no cabe entera y se va entera a la siguiente. */
+table.data.fluida,
+table.data.compact.fluida { page-break-inside: auto; }
+table.data tr { page-break-inside: avoid; break-inside: avoid; }
+table.data.compact { font-size: 8pt; }
+table.data.compact th { padding: 1.4mm 1.6mm; }
+table.data.compact td { padding: 1.2mm 1.6mm; }
+figcaption {
+  font-size: 9pt; color: var(--muted);
+  margin-top: 2mm; text-align: left;
+}
+figcaption b { color: var(--navy); }
+
+/* ---------- TABLAS ---------- */
+table.data {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 9pt;
+  margin: 4mm 0;
+  page-break-inside: avoid;
+}
+table.data th {
+  background: var(--navy);
+  color: #fff;
+  text-align: left;
+  padding: 2mm 2.2mm;
+  font-weight: 600;
+  border: .25mm solid var(--navy-dark);
+}
+table.data td {
+  padding: 1.8mm 2.2mm;
+  border: .25mm solid var(--line);
+  vertical-align: top;
+}
+table.data tbody tr:nth-child(even) { background: #f8fafc; }
+table.data td.pk { color: #b03a2e; font-weight: 700; }
+table.data td.fk { color: #7d3c98; font-weight: 600; }
+table.data td.uq { color: #b9770e; font-weight: 600; }
+table.data td.nn { color: #5d6d7e; font-weight: 600; }
+table.data td.num, table.data th.num { text-align: center; width: 9mm; }
+
+/* ---------- CAJAS ---------- */
+.note {
+  border-left: 1.2mm solid var(--accent);
+  background: #f0f6fc;
+  padding: 3mm 4mm;
+  margin: 4mm 0;
+  font-size: 9.5pt;
+  page-break-inside: avoid;
+}
+.note.warn { border-left-color: #b9770e; background: #fdf6e9; }
+.note.info { border-left-color: var(--muted); background: #f2f4f6; }
+.note b { color: var(--navy-dark); }
+.note.warn b { color: #7e5109; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 3mm 6mm; margin: 3mm 0; font-size: 9pt; }
+.legend span { display: flex; align-items: center; gap: 1.5mm; }
+.legend i { width: 5mm; height: 3mm; border-radius: .6mm; display: inline-block; }
+
+/* ---------- ACTORES ---------- */
+.actor-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4mm;
+  margin: 4mm 0;
+  page-break-inside: avoid;
+}
+.actor-card.admin { border-top-color: var(--admin); }
+.actor-card.access { border-top-color: var(--access); }
+.actor-card.pay { border-top-color: var(--pay); }
+.actor-card h4 { margin: 0 0 1.5mm; font-size: 10pt; color: var(--ink); }
+.actor-card p { margin: 0; text-align: left; }
+
+/* ---------- GANTT ---------- */
+table.gantt {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 8.5pt;
+  margin: 4mm 0;
+}
+table.gantt th {
+  background: var(--navy); color: #fff;
+  padding: 1.6mm; text-align: left;
+  font-size: 8.5pt; border: .25mm solid var(--navy-dark);
+}
+table.gantt th.chart { padding: 0; }
+table.gantt .weeks { display: grid; grid-template-columns: repeat(5, 1fr); }
+table.gantt .weeks span {
+  padding: 1.6mm .5mm; text-align: center;
+  border-right: .25mm solid var(--navy-dark);
+  font-weight: 400;
+}
+table.gantt .weeks span:last-child { border-right: none; }
+table.gantt td { padding: 1.3mm 1.6mm; border-bottom: .2mm solid var(--line); vertical-align: middle; }
+table.gantt td.num { color: var(--navy); font-weight: 700; width: 8mm; text-align: center; }
+table.gantt td.name { width: 52%; }
+table.gantt td.prio { width: 10mm; text-align: center; color: var(--muted); }
+table.gantt td.role { width: 12mm; text-align: center; }
+table.gantt tr.group td { background: #eef2f7; font-weight: 600; }
+table.gantt tr.task td { background: #fff; }
+table.gantt tr.task:hover td { background: #f8fafc; }
+table.gantt td.chart {
+  position: relative;
+  height: 7mm;
+  padding: 0;
+  background-image: repeating-linear-gradient(
+    to right,
+    transparent 0, transparent 19.9%,
+    #e2e8f0 19.9%, #e2e8f0 20%
+  );
+}
+table.gantt .bar {
+  position: absolute; top: 1.4mm; height: 4.2mm;
+  border-radius: 1mm;
+}
+table.gantt .chip {
+  display: inline-block;
+  color: #fff; font-size: 7.5pt; font-weight: 700;
+  padding: .3mm 1.4mm; border-radius: .8mm;
+}
+.phase {
+  font-size: 7.5pt; color: var(--muted); font-weight: 400;
+  font-style: italic; margin-left: 1.5mm;
+}
+
+/* ---------- TABLA DE TAREAS ---------- */
+.prio-p1 { border-left: 1mm solid #c0392b; }
+.prio-p2 { border-left: 1mm solid #d68910; }
+.prio-p3 { border-left: 1mm solid #7f8c8d; }
+tr.prio-p1 td:first-child { border-left: 1mm solid #c0392b; }
+tr.prio-p2 td:first-child { border-left: 1mm solid #d68910; }
+tr.prio-p3 td:first-child { border-left: 1mm solid #7f8c8d; }
+
+/* ---------- MÁQUINA DE ESTADOS ---------- */
+.sm {
+  width: 100%; border-collapse: collapse; font-size: 8.5pt;
+  margin: 4mm 0; text-align: center;
+}
+.sm th { background: var(--navy); color: #fff; padding: 1.8mm; border: .25mm solid var(--navy-dark); }
+.sm td { padding: 1.6mm; border: .25mm solid var(--line); }
+.sm td.from { background: var(--bg-soft); font-weight: 600; text-align: left; }
+.sm td.to { font-weight: 600; color: var(--navy); }
+.sm td.ev { font-size: 8pt; color: var(--muted); }
+.sm tr:nth-child(even) td { background: #f8fafc; }
+
+/* ---------- FIRMAS ---------- */
+.signs { display: flex; gap: 12mm; margin-top: 14mm; page-break-inside: avoid; }
+.signs div { flex: 1; text-align: center; font-size: 9pt; }
+.signs .line { border-top: .3mm solid var(--ink); margin-bottom: 2mm; padding-top: 1.5mm; }
+.signs .name { font-weight: 600; }
+
+/* ---------- CRÉDITOS IA ---------- */
+.credits td { font-size: 8.5pt; }
+
+.actor-card {
+  border: .35mm solid var(--line);
+  border-top: 1.4mm solid var(--client);
+  border-radius: 0 0 1.5mm 1.5mm;
+  padding: 3mm 3.4mm;
+  font-size: 9pt;
+}
+</style>
+</head>
+<body>
+
+
+<div class="cover">
+  <div>
+    <div class="cover-institution"><strong>Institut Vidal i Barraquer</strong> &nbsp;·&nbsp; ASIX2 0379</div>
+    <h1>Sistema de Reservas<br>de Parking para Tarragona</h1>
+    <div class="cover-rule"></div>
+    <h2>Sprint 1 &mdash; Esquema funcional, modelo E/R, equipamiento y planificación del proyecto<br>Proyecto 1 &mdash; FASE 1 · Aplicación web de reserva de plazas</h2>
+  </div>
+
+  <dl class="cover-meta">
+    <div><dt>Asignatura</dt><dd>Proyecto de administración de sistemas informáticos en red</dd></div>
+    <div><dt>Grupo</dt><dd>Grupo 6</dd></div>
+    <div><dt>Entrega</dt><dd>SPRINT 1 (Proyecto1)</dd></div>
+  </dl>
+
+  <dl class="cover-meta">
+    <div><dt>Arquitecto / Analista</dt><dd>Pere Brau Martínez <span style="color:#5d6d7e;font-weight:400">(PB)</span></dd></div>
+    <div><dt>Virtuoso / Explorador</dt><dd>Mehta, Dhruva Pankajkumar <span style="color:#5d6d7e;font-weight:400">(DM)</span></dd></div>
+    <div><dt>Artista / Diplomático</dt><dd>Seck, Boubacar <span style="color:#5d6d7e;font-weight:400">(BS)</span></dd></div>
+  </dl>
+
+  <div class="cover-foot">
+    <span>Proyecto 1 &mdash; Fase 1</span>
+    <span>Sprint 1 &middot; Grupo 6</span>
+  </div>
+</div>
+
+<div class="toc">
+  <h2>Índice</h2>
+  <ol>
+    <li><a href="#s1"><span class="num">1</span>Introducción y alcance</a><ol><li><a href="#s1.1"><span class="num">1.1</span>Contexto del proyecto</a></li><li><a href="#s1.2"><span class="num">1.2</span>Alcance del Sprint 1</a></li><li><a href="#s1.3"><span class="num">1.3</span>Decisiones de diseño que condicionan el modelo</a></li><li><a href="#s1.4"><span class="num">1.4</span>El proyecto y las asignaturas del curso</a></li></ol></li>
+    <li><a href="#s2"><span class="num">2</span>Esquema funcional de la aplicación</a><ol><li><a href="#s2.1"><span class="num">2.1</span>Partes de la aplicación y actores del sistema</a></li><li><a href="#s2.2"><span class="num">2.2</span>Esquema funcional del sistema</a></li><li><a href="#s2.3"><span class="num">2.3</span>Casos de uso por área</a></li><li><a href="#s2.4"><span class="num">2.4</span>Catálogo de casos de uso</a></li><li><a href="#s2.5"><span class="num">2.5</span>Flujos funcionales</a></li><li><a href="#s2.6"><span class="num">2.6</span>Máquina de estados de la reserva</a></li></ol></li>
+    <li><a href="#s3"><span class="num">3</span>Modelo Entidad/Relación de la base de datos</a><ol><li><a href="#s3.1"><span class="num">3.1</span>Diagrama E/R</a></li><li><a href="#s3.2"><span class="num">3.2</span>El equipamiento instalado en el modelo</a></li><li><a href="#s3.3"><span class="num">3.3</span>Entidades y atributos</a></li><li><a href="#s3.4"><span class="num">3.4</span>Relaciones y cardinalidades</a></li><li><a href="#s3.5"><span class="num">3.5</span>Reglas de negocio</a></li></ol></li>
+    <li><a href="#s4"><span class="num">4</span>Equipamiento del proyecto</a><ol><li><a href="#s4.1"><span class="num">4.1</span>Criterios de selección y dimensionado</a></li><li><a href="#s4.2"><span class="num">4.2</span>El servidor y el RAID</a></li><li><a href="#s4.3"><span class="num">4.3</span>Elementos de red</a></li><li><a href="#s4.4"><span class="num">4.4</span>Equipos de los puestos de oficina</a></li><li><a href="#s4.5"><span class="num">4.5</span>Dispositivos de control de acceso</a></li><li><a href="#s4.6"><span class="num">4.6</span>Monitorización y mantenimiento</a></li></ol></li>
+    <li><a href="#s5"><span class="num">5</span>Planificación del proyecto</a><ol><li><a href="#s5.1"><span class="num">5.1</span>Metodología y herramientas de gestión de tareas</a></li><li><a href="#s5.2"><span class="num">5.2</span>Identificación de tareas y subtareas</a></li><li><a href="#s5.3"><span class="num">5.3</span>Priorización y secuenciación</a></li><li><a href="#s5.4"><span class="num">5.4</span>Diagrama de Gantt</a></li><li><a href="#s5.5"><span class="num">5.5</span>Asignación de tareas y roles del grupo</a></li><li><a href="#s5.6"><span class="num">5.6</span>Hitos y criterios de aceptación</a></li><li><a href="#s5.7"><span class="num">5.7</span>Trazabilidad entre tareas y asignaturas</a></li></ol></li>
+    <li><a href="#s6"><span class="num">6</span>Conclusión y trabajo futuro</a><ol><li><a href="#s6.1"><span class="num">6.1</span>Resultados alcanzados</a></li><li><a href="#s6.2"><span class="num">6.2</span>Riesgos identificados y mitigaciones</a></li><li><a href="#s6.3"><span class="num">6.3</span>Continuidad en el Sprint 2</a></li></ol></li>
+    <li><a href="#sAnexoA"><span class="num">Anexo A</span>Agentes de herramientas de IA empleados y prompts utilizados</a></li>
+    <li><a href="#sAnexoB"><span class="num">Anexo B</span>Fuentes consultadas</a></li>
+    <li><a href="#sAnexoC"><span class="num">Anexo C</span>Herramientas de gestión de tareas</a></li>
+  </ol>
+</div>
+
+<h1 class="section" id="s1">1. Introducción y alcance</h1>
+
+<h2 id="s1.1">1.1 Contexto del proyecto</h2>
+<p>Tarraco Parkings es la empresa encargada de la gestión de los aparcamientos municipales de la ciudad de Tarragona. El proyecto consiste en el desarrollo de una aplicación web que permita a la ciudadanía reservar una plaza de parking en línea, controlando su ocupación, validando el acceso al recinto mediante lectores ópticos de matrícula y gestionando el pago.</p>
+<p>La aplicación consta de tres frentes de interacción que convergen en una entidad central, la <strong>reserva</strong>: la parte de usuarios finales, la parte de gestión y el control de acceso al parking. En torno a esta entidad giran el cálculo del precio, el pago, la generación del PDF de la reserva, la entrada y salida por matrícula y la liquidación de posibles excesos de tiempo.</p>
+
+<h2 id="s1.2">1.2 Alcance del Sprint 1</h2>
+<p>Este sprint <strong>no implementa el sistema</strong>: establece la base conceptual y el plan de trabajo. Se entregan cuatro cosas:</p>
+<ol>
+  <li><strong>Un documento</strong> que describe qué vamos a hacer: el esquema funcional de la aplicación y el modelo de datos.</li>
+  <li><strong>El equipamiento</strong> que sostiene la solución: servidor, elementos de red, dispositivos de acceso y equipos de oficina, con su cableado y su plan de mantenimiento.</li>
+  <li><strong>El plan</strong> del proyecto: tareas, prioridades, reparto de roles e hitos.</li>
+  <li><strong>Una presentación</strong> para la exposición oral, que explica el proceso seguido.</li>
+</ol>
+
+<h2 id="s1.3">1.3 Decisiones de diseño que condicionan el modelo</h2>
+<p>Del enunciado se derivan <strong>seis decisiones</strong> que condicionan el resto del proyecto. Las dejamos documentadas porque son las que justifican la estructura del modelo.</p>
+<table class="data compact">
+  <thead><tr><th class="num">#</th><th>Decisión</th><th>Justificación y efecto en el modelo</th></tr></thead>
+  <tbody>
+    <tr>
+      <td class="num">1</td>
+      <td><strong>Política de entrada: solo con reserva activa</strong></td>
+      <td>Se adopta la opción A: únicamente acceden vehículos con reserva previa activa y vigente. Es la opción coherente con la naturaleza de un sistema de reservas y evita la sobreocupación. Un vehículo sin reserva se registra como incidencia y el paso se autoriza solo de forma manual por un administrador.</td>
+    </tr>
+    <tr>
+      <td class="num">2</td>
+      <td><strong>Entidad <code>TARIFA</code> separada</strong></td>
+      <td>El precio se modela con una entidad propia y con vigencia temporal, en lugar de incrustar <code>precio_hora</code> y <code>porcentaje_gestion</code> en <code>PARKING</code>. Así se puede historizar el precio y aplicar tarifas por tipo de plaza sin tocar la estructura.</td>
+    </tr>
+    <tr>
+      <td class="num">3</td>
+      <td><strong>Plaza asignada a la reserva</strong></td>
+      <td>La reserva ocupa siempre una plaza concreta (<code>id_plaza</code> es obligatoria), lo que permite garantizar el sitio reservado y detectar ocupaciones indebidas.</td>
+    </tr>
+    <tr>
+      <td class="num">4</td>
+      <td><strong>No se eliminan reservas</strong></td>
+      <td>Según el enunciado, las reservas nunca se borran: como máximo se marcan como <code>cancelada</code>. La regla se refleja en las claves foráneas con <code>ON DELETE RESTRICT</code>.</td>
+    </tr>
+    <tr>
+      <td class="num">5</td>
+      <td><strong>Datos de pago tokenizados</strong></td>
+      <td>No se almacenan datos de tarjeta. El campo <code>token</code> de <code>METODO_PAGO</code> solo contiene la referencia opaca que devuelve la pasarela de pago.</td>
+    </tr>
+    <tr>
+      <td class="num">6</td>
+      <td><strong>El equipamiento instalado se modela</strong></td>
+      <td>Los lectores de matrícula y controladores de cada vía se modelan como la entidad <code>DISPOSITIVO</code>. Sin ella no se puede auditar una lectura: si una matrícula se lee mal, hay que poder saber qué cámara la leyó.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2 id="s1.4">1.4 El proyecto y las asignaturas del curso</h2>
+<p>El proyecto se ha construido para que <strong>implique varias asignaturas del curso</strong>, y no solo esta. Cada una aporta una parte que ninguna otra puede dar, y todas convergen en el mismo sistema. La tabla siguiente relaciona cada asignatura con lo que aporta; el detalle de en qué tareas concretas se trabaja está en el apartado 5.7.</p>
+<table class="data compact">
+  <thead><tr><th style="width:62mm">Asignatura</th><th style="width:74mm">Qué aporta al proyecto</th><th>Dónde se trabaja</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><strong>ASIX1 0371 · Fonaments de Maquinari</strong><br/><span style="color:#5d6d7e;font-size:8.5pt">la parte de equipamiento del proyecto</span></td>
+      <td>Selección del equipamiento con criterios técnicos: el servidor y su RAID, los elementos de red, los dispositivos de control de acceso y los equipos de los puestos de oficina, con su cableado y su mantenimiento.</td>
+      <td>Capítulo 4 completo y tareas 2.1 a 2.7 en el Gantt.</td>
+    </tr>
+    <tr>
+      <td><strong>ASIX2 0374 · Administración de Sistemas Operativos</strong></td>
+      <td>Servidor GNU/Linux, servicios (Apache, MariaDB, SSH), usuarios y permisos del sistema de ficheros, automatización de las copias de seguridad y monitorización del servidor.</td>
+      <td>Tareas 2.2, 4.3 y 9 en el Gantt.</td>
+    </tr>
+    <tr>
+      <td><strong>ASIX2 0375 · Servicios de Red e Internet</strong></td>
+      <td>Topología en estrella, segmentación en VLAN, enrutamiento entre VLAN, cortafuegos perimetral, DNS y DHCP, cableado estructurado y monitorización de red con SNMP.</td>
+      <td>Apartados 4.3 y 4.6, y tareas 2.3, 2.6 y 9.</td>
+    </tr>
+    <tr>
+      <td><strong>ASIX2 0378 · Seguridad y Alta disponibilidad</strong></td>
+      <td>Certificado SSL, cifrado de los datos sensibles, copias de seguridad incrementales y completas, RAID, redundancia de fuentes y de red, SAI y reglas de integridad referencial del modelo.</td>
+      <td>Apartados 4.2 y 4.6, capítulo 3 y tarea 9.</td>
+    </tr>
+    <tr>
+      <td><strong>ASIX2 0379 · Proyecto de ASIX en red</strong></td>
+      <td>Coordinación de todo lo anterior: el modelo de datos, la aplicación web, la planificación y la integración de las partes.</td>
+      <td>Todo el documento; es el eje que une las demás asignaturas.</td>
+    </tr>
+  </tbody>
+</table>
+<div class="note info">
+  <b>Por qué el equipamiento ocupa un capítulo entero.</b> Porque en este sistema el software no se sostiene solo: el acceso al aparcamiento lo ejecuta un dispositivo físico, la validación depende de la red y la disponibilidad depende del RAID y de la alimentación del servidor. Diseñar la aplicación sin definir el equipamiento que la sostiene es diseñar la mitad del problema, y la asignatura de Fonaments de Maquinari cubre precisamente esa otra mitad.
+</div>
+
+<h1 class="section" id="s2">2. Esquema funcional de la aplicación</h1>
+
+<h2 id="s2.1">2.1 Partes de la aplicación y actores del sistema</h2>
+<p>La aplicación se divide en tres áreas funcionales, cada una con sus actores y sus responsabilidades, más un actor externo que interviene en el cobro.</p>
+
+<div class="actor-grid">
+  <div class="actor-card">
+    <h4>Cliente / Usuario registrado</h4>
+    <p>Se registra, inicia sesión y gestiona su perfil. Puede añadir vehículos y métodos de pago, consultar la disponibilidad de los aparcamientos, reservar plazas, pagar, descargar el PDF de la reserva y consultar o cancelar sus propias reservas.</p>
+  </div>
+  <div class="actor-card admin">
+    <h4>Administrador</h4>
+    <p>Gestiona el catálogo de aparcamientos, plazas y tarifas. Visualiza y busca todas las reservas, puede modificarlas y cancelarlas, consulta los registros de acceso y las plazas ocupadas, genera informes básicos y administra las cuentas de otros administradores.</p>
+  </div>
+  <div class="actor-card access">
+    <h4>Sistema de control de acceso</h4>
+    <p>Compone el lector óptico de matrícula y el controlador de la barrera. Lee la matrícula, identifica el vehículo, valida que tenga una reserva activa, abre o bloquea la barrera y registra los movimientos de entrada y salida.</p>
+  </div>
+  <div class="actor-card pay">
+    <h4>Pasarela de pago</h4>
+    <p>Sistema externo que procesa los cobros. Recibe el pago de la reserva y el cobro adicional por exceso de tiempo, y devuelve la confirmación o el fracaso de la operación.</p>
+  </div>
+</div>
+
+<p>Aparte de estos actores existe un <strong>visitante no registrado</strong>, que puede consultar la información pública de los aparcamientos pero no puede completar ninguna reserva sin crear una cuenta.</p>
+
+<p>El <strong>personal de mantenimiento</strong> —el técnico que revisa cámaras, barreras y switches— no tiene una interfaz propia: gestiona su trabajo desde el área de administración, con los casos de uso <code>CU-30</code> y <code>CU-31</code> del inventario de hardware. Su efecto en el sistema es directo, porque un dispositivo en estado <code>averiado</code> obliga a poner la vía en modo manual y a dejar constancia de ello.</p>
+
+<h2 id="s2.2">2.2 Esquema funcional del sistema</h2>
+<p>La figura 2.1 resume la arquitectura funcional: qué actor actúa sobre qué área y qué casos de uso contiene cada una. El detalle de los casos de uso de cada área se desarrolla en las tres figuras siguientes.</p>
+
+<figure class="us">
+  <img src="assets/casos_us.svg" alt="Diagrama casos_us">
+  <figcaption><b>Figura 2.1.</b> Esquema funcional del sistema. Cada actor se relaciona con el área que gobierna; las líneas discontinuas naranjas son las relaciones entre áreas que pasan por la pasarela de pago y por el control de salida.</figcaption>
+</figure>
+
+<h2 id="s2.3">2.3 Casos de uso por área</h2>
+<p>El enunciado pide un diagrama de casos de uso «tanto de la parte del usuario como de la parte de administración». En lugar de un único diagrama con los 31 casos, que resulta ilegible al proyectarlo, se entrega <strong>un diagrama por área</strong>. La notación es la estándar UML:</p>
+<ul>
+  <li><strong>Asociación</strong> (línea continua): une un actor con los casos de uso que puede ejecutar directamente.</li>
+  <li><strong>Relación «include»</strong> (discontinua): el caso base incluye obligatoriamente el caso incluido. Por ejemplo, <em>Confirmar reserva y pagar</em> incluye siempre <em>Seleccionar horario y consultar precio</em>.</li>
+  <li><strong>Relación «extend»</strong> (discontinua, naranja): el caso base puede ampliarse opcionalmente. <em>Cancelar reserva</em> extiende <em>Consultar mis reservas</em>.</li>
+</ul>
+
+<figure class="us">
+  <img src="assets/casos_us_cliente.svg" alt="Diagrama casos_us_cliente">
+  <figcaption><b>Figura 2.2.</b> Casos de uso del área de cliente. El visitante sin registrar solo puede consultar, registrarse o iniciar sesión; el resto de casos exigen sesión iniciada.</figcaption>
+</figure>
+
+<figure class="us">
+  <img src="assets/casos_us_admin.svg" alt="Diagrama casos_us_admin">
+  <figcaption><b>Figura 2.3.</b> Casos de uso del área de administración. La última fila recoge el inventario y el estado de los dispositivos instalados en los aparcamientos. De acuerdo con el enunciado, el administrador puede <em>modificar</em> y <em>cancelar</em> reservas, pero nunca eliminarlas: esa restricción se traslada al modelo de datos como integridad referencial.</figcaption>
+</figure>
+
+<figure class="us">
+  <img src="assets/casos_us_acceso.svg" alt="Diagrama casos_us_acceso">
+  <figcaption><b>Figura 2.4.</b> Casos de uso del área de control de acceso. Es la única área sin actor humano: el lector óptico dispara el proceso y la pasarela de pago interviene al cobrar el exceso.</figcaption>
+</figure>
+
+<h2 id="s2.4">2.4 Catálogo de casos de uso</h2>
+<p>Los 31 casos de uso se priorizan con MoSCoW: <strong>Alta</strong> (obligatorio para el funcionamiento), <strong>Básica</strong> (importante pero no imprescindible) y <strong>Opcional</strong> (ampliable si hay tiempo).</p>
+<table class="data compact">
+  <thead><tr><th class="num">Código</th><th>Caso de uso</th><th>Actor</th><th>Descripción</th><th>Prio.</th></tr></thead>
+  <tbody>
+    <tr><td class="num">CU-01</td><td><strong>Registrarse</strong></td><td>Cliente / Visitante</td><td>Alta de cuenta con correo, documento de identidad y contraseña. El sistema valida el correo y el documento, calcula el hash de la contraseña y activa la cuenta.</td><td>Alta</td></tr>
+    <tr><td class="num">CU-02</td><td><strong>Iniciar sesión</strong></td><td>Cliente / Administrador</td><td>Autenticación mediante correo y contraseña. Incluye la gestión de la sesión y del token.</td><td>Alta</td></tr>
+    <tr><td class="num">CU-03</td><td><strong>Cerrar sesión</strong></td><td>Cliente / Administrador</td><td>Invalidación de la sesión activa y del token asociado.</td><td>Básica</td></tr>
+    <tr><td class="num">CU-04</td><td><strong>Recuperar contraseña</strong></td><td>Cliente / Visitante</td><td>Generación de un enlace de restablecimiento con caducidad temporal.</td><td>Básica</td></tr>
+    <tr><td class="num">CU-05</td><td><strong>Modificar datos personales</strong></td><td>Cliente</td><td>Edición del nombre, apellidos, correo, teléfono y documento. Requiere sesión iniciada.</td><td>Alta</td></tr>
+    <tr><td class="num">CU-06</td><td><strong>Gestionar vehículos</strong></td><td>Cliente</td><td>Alta, edición, baja lógica y listado de los vehículos asociados. La matrícula es única.</td><td>Alta</td></tr>
+    <tr><td class="num">CU-07</td><td><strong>Gestionar métodos de pago</strong></td><td>Cliente</td><td>Alta, edición, desactivación y designación del método por defecto. Solo se guarda el token.</td><td>Alta</td></tr>
+    <tr><td class="num">CU-08</td><td><strong>Consultar aparcamientos y disponibilidad</strong></td><td>Cliente / Visitante</td><td>Lista de aparcamientos operativos con tarifa vigente y plazas disponibles por franja.</td><td>Alta</td></tr>
+    <tr><td class="num">CU-09</td><td><strong>Seleccionar horario y consultar precio</strong></td><td>Cliente</td><td>Comprobación de disponibilidad y cálculo del precio: base + 10% de gastos de gestión.</td><td>Alta</td></tr>
+    <tr><td class="num">CU-10</td><td><strong>Confirmar reserva y pagar</strong></td><td>Cliente</td><td>Pago con la pasarela y generación de la reserva en estado ACTIVA con asignación de plaza.</td><td>Alta</td></tr>
+    <tr><td class="num">CU-11</td><td><strong>Descargar PDF de la reserva</strong></td><td>Cliente</td><td>Generación y descarga del documento con los datos de la reserva.</td><td>Básica</td></tr>
+    <tr><td class="num">CU-12</td><td><strong>Consultar mis reservas</strong></td><td>Cliente</td><td>Historial de reservas con estado, importe y fechas.</td><td>Básica</td></tr>
+    <tr><td class="num">CU-13</td><td><strong>Cancelar reserva</strong></td><td>Cliente</td><td>Cancelación de una reserva activa o pendiente, liberando la plaza.</td><td>Opcional</td></tr>
+    <tr><td class="num">CU-14</td><td><strong>Gestionar aparcamientos</strong></td><td>Administrador</td><td>Alta, modificación y baja de aparcamientos municipales.</td><td>Alta</td></tr>
+    <tr><td class="num">CU-15</td><td><strong>Gestionar plazas y tipos de plaza</strong></td><td>Administrador</td><td>Definición de plazas, tipos (estándar, adaptadas, eléctricas, de carga, moto) y estado.</td><td>Alta</td></tr>
+    <tr><td class="num">CU-16</td><td><strong>Configurar tarifas</strong></td><td>Administrador</td><td>Alta de tarifas con precio por hora, porcentaje de gestión y periodo de vigencia.</td><td>Alta</td></tr>
+    <tr><td class="num">CU-17</td><td><strong>Visualizar y buscar reservas</strong></td><td>Administrador</td><td>Consulta global con filtros por aparcamiento, estado, cliente o rango de fechas.</td><td>Alta</td></tr>
+    <tr><td class="num">CU-18</td><td><strong>Modificar reserva</strong></td><td>Administrador</td><td>Edición de fechas o vehículo. No permite eliminar la reserva.</td><td>Básica</td></tr>
+    <tr><td class="num">CU-19</td><td><strong>Cancelar reserva</strong></td><td>Administrador</td><td>Cambio de estado a cancelada con liberación de la plaza.</td><td>Básica</td></tr>
+    <tr><td class="num">CU-20</td><td><strong>Consultar entradas y salidas</strong></td><td>Administrador</td><td>Consulta de los registros de acceso con matrícula, hora y autorización.</td><td>Básica</td></tr>
+    <tr><td class="num">CU-21</td><td><strong>Consultar plazas ocupadas</strong></td><td>Administrador</td><td>Estado en tiempo real de las plazas de cada aparcamiento.</td><td>Básica</td></tr>
+    <tr><td class="num">CU-22</td><td><strong>Generar informes básicos</strong></td><td>Administrador</td><td>Indicadores de ocupación, ingresos e incidencias.</td><td>Opcional</td></tr>
+    <tr><td class="num">CU-23</td><td><strong>Gestionar administradores</strong></td><td>Administrador</td><td>Alta y baja de cuentas de administración.</td><td>Opcional</td></tr>
+    <tr><td class="num">CU-24</td><td><strong>Leer matrícula</strong></td><td>Sistema de control</td><td>Captura de la matrícula por parte del lector óptico.</td><td>Alta</td></tr>
+    <tr><td class="num">CU-25</td><td><strong>Validar reserva activa</strong></td><td>Sistema de control</td><td>Comprobación de reserva activa y vigente para el vehículo.</td><td>Alta</td></tr>
+    <tr><td class="num">CU-26</td><td><strong>Abrir barrera</strong></td><td>Sistema de control</td><td>Autorización del paso tras una validación correcta.</td><td>Alta</td></tr>
+    <tr><td class="num">CU-27</td><td><strong>Registrar entrada / salida</strong></td><td>Sistema de control</td><td>Persistencia del movimiento con hora real y matrícula leída.</td><td>Alta</td></tr>
+    <tr><td class="num">CU-28</td><td><strong>Detectar exceso de tiempo</strong></td><td>Sistema de control</td><td>Comparación entre la hora prevista y la real de salida.</td><td>Alta</td></tr>
+    <tr><td class="num">CU-29</td><td><strong>Cobrar importe adicional</strong></td><td>Sistema de control</td><td>Generación de un pago de tipo EXCESO con el método de la reserva.</td><td>Básica</td></tr>
+    <tr><td class="num">CU-30</td><td><strong>Gestionar inventario de hardware</strong></td><td>Administrador</td><td>Alta y baja de los dispositivos instalados en cada aparcamiento, con tipo, marca, modelo y número de serie. El número de serie es único.</td><td>Alta</td></tr>
+    <tr><td class="num">CU-31</td><td><strong>Consultar estado de los dispositivos</strong></td><td>Administrador</td><td>Estado en línea de cada dispositivo y aviso cuando alguno pasa a averiado, que es lo que obliga a poner la vía en modo manual.</td><td>Básica</td></tr>
+  </tbody>
+</table>
+
+<h2 id="s2.5">2.5 Flujos funcionales</h2>
+<p>Los flujos muestran los puntos de decisión internos, que el diagrama de casos de uso no expresa. Se han elaborado los tres procesos más críticos del sistema.</p>
+
+<figure class="flow">
+  <img src="assets/flux_reserva.svg" alt="Diagrama flux_reserva">
+  <figcaption><b>Figura 2.5.</b> <b>Proceso de reserva.</b> El precio aplica un 10% de gastos de gestión sobre el importe base. La reserva solo pasa a ACTIVA si el pago se confirma; si falla, queda en PENDIENTE y el cliente puede reintentar sin perder los datos.</figcaption>
+</figure>
+
+<figure class="flow">
+  <img src="assets/flux_entrada.svg" alt="Diagrama flux_entrada">
+  <figcaption><b>Figura 2.6.</b> <b>Proceso de entrada.</b> Se aplica la política A: sin reserva activa y vigente el acceso se deniega y se registra la incidencia con su motivo.</figcaption>
+</figure>
+
+<figure class="flow">
+  <img src="assets/flux_sortida.svg" alt="Diagrama flux_sortida">
+  <figcaption><b>Figura 2.7.</b> <b>Proceso de salida.</b> Se compara la estancia real con la prevista y, si hay exceso, se cobra un segundo pago de tipo EXCESO con el mismo método.</figcaption>
+</figure>
+
+<p>En la reserva se producen cinco validaciones: disponibilidad de plaza, corrección de las fechas, existencia del vehículo y del método de pago, aceptación de las condiciones y confirmación efectiva del pago.</p>
+<p>En el control de acceso la cadena también es estricta: la matrícula debe existir, el vehículo debe tener una reserva <code>ACTIVA</code> y la fecha actual debe caer dentro de la franja reservada. Cualquier fallo bloquea la barrera y deja traza para el administrador.</p>
+<p>Al salir se compara la estancia real con la prevista y, si hay exceso, se genera un pago independiente. Separar el pago de la reserva del cobro de la penalización permite auditarlos por separado, y la reserva queda en <code>CON_EXCESO</code> en lugar de <code>FINALIZADA</code>.</p>
+
+<h2 id="s2.6">2.6 Máquina de estados de la reserva</h2>
+<p>La reserva es la entidad central del modelo y su ciclo de vida condiciona la lógica de acceso y de cobro. Se definen seis estados posibles.</p>
+<table class="sm">
+  <thead><tr><th style="width:20%">Estado inicial</th><th style="width:20%">Evento</th><th style="width:20%">Estado final</th><th>Descripción</th></tr></thead>
+  <tbody>
+    <tr><td class="from">PENDIENTE</td><td class="ev">Pago confirmado</td><td class="to">ACTIVA</td><td>La reserva se crea en estado pendiente; si el pago se acepta, pasa a activa y se asigna la plaza.</td></tr>
+    <tr><td class="from">PENDIENTE</td><td class="ev">Pago fallido o caducado</td><td class="to">EXPIRADA</td><td>El pago no se completa en el plazo establecido; la plaza se libera automáticamente.</td></tr>
+    <tr><td class="from">ACTIVA</td><td class="ev">Entrada registrada</td><td class="to">ACTIVA</td><td>El vehículo ha accedido al parking. Se guarda la hora real de entrada.</td></tr>
+    <tr><td class="from">ACTIVA</td><td class="ev">Salida sin exceso</td><td class="to">FINALIZADA</td><td>Salida dentro del horario previsto. Se genera el PDF final.</td></tr>
+    <tr><td class="from">ACTIVA</td><td class="ev">Salida con exceso</td><td class="to">CON_EXCESO</td><td>Salida posterior a la hora prevista; se cobra el importe adicional.</td></tr>
+    <tr><td class="from">ACTIVA</td><td class="ev">Cancelación (usuario o admin)</td><td class="to">CANCELADA</td><td>La reserva se anula y la plaza queda libre. No se permite la transición de vuelta.</td></tr>
+    <tr><td class="from">CANCELADA</td><td class="ev">—</td><td class="to">—</td><td>Estado terminal. Se conserva por auditoría pero no se puede reactivar.</td></tr>
+    <tr><td class="from">FINALIZADA</td><td class="ev">—</td><td class="to">—</td><td>Estado terminal. El ciclo de vida de la reserva concluye correctamente.</td></tr>
+  </tbody>
+</table>
+<div class="note info">
+  <b>Regla de transición.</b> Solo se permite pasar de <code>ACTIVA</code> a <code>CANCELADA</code> si no se ha registrado ninguna entrada real. Un vehículo que ya ha entrado en el parking no puede cancelar la reserva, porque existe una ocupación real que debería gestionarse con un movimiento de ajuste.
+</div>
+
+<h1 class="section" id="s3">3. Modelo Entidad/Relación de la base de datos</h1>
+
+<h2 id="s3.1">3.1 Diagrama E/R</h2>
+<p>La figura 3.1 presenta el modelo de datos completo en <strong>notación Chen</strong> (Peter Chen, 1976): cada entidad es un <strong>rectángulo</strong>, cada relación un <strong>rombo</strong> y cada atributo un <strong>óvalo</strong>, con las cardinalidades indicadas en las líneas. En total son <strong>10 entidades, 15 relaciones y 14 claves foráneas</strong>, cinco de ellas en RESERVA. El modelo cubre la totalidad de los 31 casos de uso del apartado 2.</p>
+
+<figure class="er wide apaisado">
+  <img src="assets/er_chen.svg" alt="Diagrama er_chen">
+  <figcaption><b>Figura 3.1.</b> Modelo Entidad/Relación en notación Chen, en página apaisada para que se lean las claves de cada entidad. En el rectángulo de cada entidad aparece su nombre, la clave primaria <u>subrayada</u> y las claves foráneas <i>en cursiva</i>; el óvalo de debajo es un atributo característico y el resto de atributos están en la tabla del apartado 3.3. RESERVA, en el centro, es el núcleo del modelo: concentra las cinco claves foráneas que la conectan con el cliente, el vehículo, el aparcamiento, la plaza y el método de pago. La relación con TARIFA va en trazo discontinuo porque no hay clave foránea física: el precio se calcula al crear la reserva y se congela en sus campos de importe.</figcaption>
+</figure>
+
+<div class="legend">
+  <span><i style="background:#1a4e89"></i> Rectángulo — entidad</span>
+  <span><i style="background:#b9770e"></i> Rombo — relación</span>
+  <span><i style="background:#5d6d7e"></i> Óvalo — atributo</span>
+  <span><i style="background:#b03a2e"></i> <u>Subrayado</u> — clave primaria</span>
+  <span><i style="background:#6c3483"></i> <i>Cursiva</i> — clave foránea</span>
+  <span><i style="background:#8e9aaf"></i> Trazo discontinuo — relación sin clave foránea</span>
+</div>
+
+<h2 id="s3.2">3.2 El equipamiento instalado en el modelo</h2>
+<p>El control de acceso del enunciado no es solo software: detrás de cada lectura de matrícula hay una cámara concreta, instalada en una vía concreta. Si una matrícula se lee mal, la primera pregunta no es «¿por qué falló el sistema?», sino «<strong>¿qué cámara lo leyó?</strong>».</p>
+<p>Por eso modelamos el equipamiento instalado con una entidad, <code>DISPOSITIVO</code>, que guarda lo mínimo imprescindible para responder a esa pregunta: qué equipo es, dónde está y en qué estado está.</p>
+<figure class="us">
+  <img src="assets/er_dispositivo.svg" alt="Diagrama er_dispositivo">
+  <figcaption><b>Figura 3.2.</b> El equipamiento y de dónde sale cada lectura. Un <code>DISPOSITIVO</code> pertenece a un <code>PARKING</code> y es el que <em>realiza la lectura</em> que queda registrada en <code>REGISTRO_ACCESO</code>. La matrícula, además, se guarda dos veces: la del vehículo (<code>VEHICULO</code>) y la tal como la leyó el equipo, para poder compararlas.</figcaption>
+</figure>
+<table class="data compacta fluida">
+  <thead><tr><th style="width:62mm">Necesidad real del negocio</th><th>Cómo la resuelve el modelo</th></tr></thead>
+  <tbody>
+    <tr><td>Saber qué equipo está instalado en cada vía y en qué estado</td><td>Una fila de <code>DISPOSITIVO</code> por equipo, con <code>id_parking</code>, <code>ubicacion</code> y <code>estado</code>. El estado <code>averiado</code> es lo que obliga a la vía a trabajar en modo manual.</td></tr>
+    <tr><td>Saber qué cámara hizo cada lectura</td><td><code>REGISTRO_ACCESO.id_dispositivo</code>. Sin esta clave foránea, una matrícula mal leída no se puede depurar.</td></tr>
+    <tr><td>Saber quién es el fabricante de cada equipo cuando se rompe</td><td><code>marca</code>, <code>modelo</code> y <code>num_serie</code>, con el número de serie único.</td></tr>
+    <tr><td>Que el inventario no se pueda falsear</td><td>El número de serie es único en toda la tabla: el mismo equipo no puede aparecer en dos aparcamientos.</td></tr>
+  </tbody>
+</table>
+<div class="note info">
+  <b>Por qué una sola entidad y no más.</b> En una primera versión modelamos también las incidencias y el plan de mantenimiento de cada equipo. Las quitamos: es información que vive en el sistema de la empresa de mantenimiento, no en la base de datos de las reservas, y meterla aquí añadiría tablas que la aplicación no usa. La entidad <code>DISPOSITIVO</code> se queda porque sí la usa: cada registro de acceso apunta al equipo que hizo la lectura.
+</div>
+
+<h2 id="s3.3">3.3 Entidades y atributos</h2>
+<p>Las diez entidades se agrupan en tres bloques funcionales:</p>
+<ul>
+  <li><strong>Identificación y cuenta</strong>: CLIENTE, VEHICULO, METODO_PAGO.</li>
+  <li><strong>Infraestructura del servicio</strong>: PARKING, PLAZA, TARIFA.</li>
+  <li><strong>Operación</strong>: RESERVA, PAGO, REGISTRO_ACCESO, DISPOSITIVO.</li>
+</ul>
+<table class="data compact">
+  <thead><tr><th>Entidad</th><th class="num">Atr.</th><th>Finalidad y atributos clave</th></tr></thead>
+  <tbody>
+    <tr><td><strong>CLIENTE</strong></td><td class="num">9</td><td>Personas registradas, tanto clientes finales como administradores. El campo <code>password_hash</code> almacena el resultado de <code>password_hash()</code> de PHP y nunca el texto en claro; <code>documento_ident</code> permite validar que la reserva es a nombre del usuario real.<br/><span style="color:#5d6d7e;font-size:8.5pt"><code>email</code> y <code>documento_ident</code> únicos; <code>password_hash</code> con hash y <i>salt</i>.</span></td></tr>
+    <tr><td><strong>VEHICULO</strong></td><td class="num">8</td><td>Cada cliente puede tener uno o varios vehículos. La matrícula es la clave natural del vehículo y es lo que lee el lector óptico. Un vehículo se da de baja con <code>activo = FALSE</code> para no perder su historial de reservas.<br/><span style="color:#5d6d7e;font-size:8.5pt"><code>matricula</code> única, es la que lee el lector óptico.</span></td></tr>
+    <tr><td><strong>PARKING</strong></td><td class="num">9</td><td>Aparcamientos municipales gestionados por la empresa. Incluye la capacidad total y las coordenadas para que el cliente vea la ubicación. El estado distingue un aparcamiento operativo de uno en mantenimiento, que no acepta reservas nuevas.<br/><span style="color:#5d6d7e;font-size:8.5pt"><code>num_total_plazas</code> como capacidad declarada y control por <code>estado</code>.</span></td></tr>
+    <tr><td><strong>PLAZA</strong></td><td class="num">6</td><td>Plazas de cada aparcamiento; la combinación de <code>id_parking</code> y <code>codigo_plaza</code> es única. El estado se deriva de las reservas asociadas pero se mantiene materializado para las consultas de disponibilidad en tiempo real.<br/><span style="color:#5d6d7e;font-size:8.5pt"><code>id_parking</code> + <code>codigo_plaza</code> identifican la plaza de forma única.</span></td></tr>
+    <tr><td><strong>RESERVA</strong></td><td class="num">17</td><td>Entidad central del sistema. Vincula un cliente, un vehículo, un aparcamiento y una plaza concreta durante una franja horaria. Descompone el precio en importe base, gastos de gestión y total, y separa las horas previstas de las reales, lo que permite detectar excesos. El <code>codigo_reserva</code> es el código legible que recibe el cliente (p. ej. <code>RSV-2026-0042</code>).<br/><span style="color:#5d6d7e;font-size:8.5pt">Fechas previstas y reales por separado; <code>importe_base</code>, <code>importe_gestion</code>, <code>importe_total</code> y <code>importe_exceso</code> congelados.</span></td></tr>
+    <tr><td><strong>METODO_PAGO</strong></td><td class="num">7</td><td>Métodos de pago de cada cliente. Solo se guarda un <code>token</code> opaco devuelto por la pasarela: nunca números de tarjeta. Puede haber un único método por defecto por cliente.<br/><span style="color:#5d6d7e;font-size:8.5pt"><code>token</code> opaco en lugar de datos de tarjeta; un solo <code>por_defecto</code> por cliente.</span></td></tr>
+    <tr><td><strong>PAGO</strong></td><td class="num">7</td><td>Registro inmutable de cada transacción. Una reserva puede generar dos (el pago inicial y el cobro por exceso), de ahí el campo <code>tipo_pago</code>. <code>referencia_externa</code> guarda el identificador de la pasarela para conciliar.<br/><span style="color:#5d6d7e;font-size:8.5pt"><code>tipo_pago</code> distingue el pago de la reserva del cobro por exceso.</span></td></tr>
+    <tr><td><strong>REGISTRO_ACCESO</strong></td><td class="num">10</td><td>Auditoría de los movimientos en las vías de entrada y salida, tanto autorizados como denegados, con su <code>motivo_denegacion</code>. La matrícula se guarda tal como la leyó el dispositivo, para detectar lecturas con errores.<br/><span style="color:#5d6d7e;font-size:8.5pt">Tabla de solo inserción: los registros no se actualizan ni se borran, para conservar la traza de auditoría.</span></td></tr>
+    <tr><td><strong>TARIFA</strong></td><td class="num">7</td><td>Precio por hora de un aparcamiento, con el porcentaje de gastos de gestión y su vigencia. Modelarlo aparte permite conservar el historial de precios y aplicar tarifas de campaña sin alterar el modelo.<br/><span style="color:#5d6d7e;font-size:8.5pt"><code>precio_hora</code> y <code>porcentaje_gestion</code> con <code>fecha_inicio_vigencia</code> y <code>fecha_fin_vigencia</code>.</span></td></tr>
+    <tr><td><strong>DISPOSITIVO</strong></td><td class="num">8</td><td>Equipamiento instalado en cada aparcamiento: lector de matrícula, controlador de vía, terminal de pago y switch del recinto. Se guardan la marca, el modelo y el número de serie, que es único, y el estado, que decide si la vía puede trabajar en modo automático o tiene que pasar a manual.<br/><span style="color:#5d6d7e;font-size:8.5pt"><code>num_serie</code> único; <code>estado</code> y <code>ubicacion</code> para saber qué equipo hay en cada vía y en qué condiciones.</span></td></tr>
+  </tbody>
+</table>
+
+<h2 id="s3.4">3.4 Relaciones y cardinalidades</h2>
+<p>La tabla siguiente recoge las quince relaciones con su cardinalidad (notación mínima:máxima de Chen), la clave foránea que la materializa y su explicación funcional.</p>
+<table class="data compact">
+  <thead><tr><th>Relación</th><th>Card.</th><th>Clave foránea</th><th>Explicación</th></tr></thead>
+  <tbody>
+    <tr><td><strong>CLIENTE</strong> tiene <strong>VEHICULO</strong></td><td class="num">1 : 0..*</td><td><code>id_cliente</code></td><td>Un cliente puede tener entre 0 y muchos vehículos. Cada vehículo pertenece a un único cliente.</td></tr>
+    <tr><td><strong>CLIENTE</strong> realiza <strong>RESERVA</strong></td><td class="num">1 : 0..*</td><td><code>id_cliente</code></td><td>Un cliente puede hacer muchas reservas a lo largo del tiempo. Una reserva pertenece a un único cliente, titular de los importes.</td></tr>
+    <tr><td><strong>CLIENTE</strong> registra <strong>METODO_PAGO</strong></td><td class="num">1 : 0..*</td><td><code>id_cliente</code></td><td>Un cliente puede tener varios métodos de pago. El método por defecto debe pertenecer al cliente de la reserva.</td></tr>
+    <tr><td><strong>VEHICULO</strong> participa en <strong>RESERVA</strong></td><td class="num">1 : 0..*</td><td><code>id_vehiculo</code></td><td>Un vehículo puede figurar en muchas reservas sucesivas. Solo puede haber una reserva activa por vehículo y aparcamiento a la vez.</td></tr>
+    <tr><td><strong>VEHICULO</strong> genera <strong>REGISTRO_ACCESO</strong></td><td class="num">1 : 0..*</td><td><code>id_vehiculo</code></td><td>Cada movimiento queda asociado al vehículo leído. La matrícula leída se guarda aparte para auditoría.</td></tr>
+    <tr><td><strong>PARKING</strong> contiene <strong>PLAZA</strong></td><td class="num">1 : 0..*</td><td><code>id_parking</code></td><td>Un aparcamiento se compone de muchas plazas; la suma no debe superar <code>num_total_plazas</code>.</td></tr>
+    <tr><td><strong>PARKING</strong> recibe <strong>RESERVA</strong></td><td class="num">1 : 0..*</td><td><code>id_parking</code></td><td>Un aparcamiento recibe muchas reservas. En estado <code>mantenimiento</code> no admite reservas nuevas.</td></tr>
+    <tr><td><strong>PARKING</strong> aplica <strong>TARIFA</strong></td><td class="num">1 : 0..*</td><td><code>id_parking</code></td><td>Un aparcamiento puede tener varias tarifas sucesivas, una por periodo de vigencia.</td></tr>
+    <tr><td><strong>RESERVA</strong> asignada a <strong>PLAZA</strong></td><td class="num">0..1 : 1</td><td><code>id_plaza</code></td><td>Una plaza puede ser reservada sucesivamente por clientes distintos, pero solo por una reserva activa a la vez.</td></tr>
+    <tr><td><strong>RESERVA</strong> genera <strong>PAGO</strong></td><td class="num">1 : 0..*</td><td><code>id_reserva</code></td><td>Una reserva genera un pago inicial y, si procede, un segundo por exceso. Es 1:N porque hay casos con dos pagos.</td></tr>
+    <tr><td><strong>RESERVA</strong> registra <strong>REGISTRO_ACCESO</strong></td><td class="num">1 : 0..*</td><td><code>id_reserva</code></td><td>Una reserva genera exactamente dos registros: entrada y salida. Es 1:N porque los accesos denegados también se registran.</td></tr>
+    <tr><td><strong>RESERVA</strong> paga con <strong>METODO_PAGO</strong></td><td class="num">0..1 : 1</td><td><code>id_metodo_pago</code></td><td>Una reserva se paga con como mucho un método, que se reutiliza para el cobro del exceso.</td></tr>
+    <tr><td><strong>TARIFA</strong> precio calculado con <strong>RESERVA</strong></td><td class="num">1 : 0..*</td><td><span style="color:#7f8c8d">— (lógica)</span></td><td>El precio se calcula con la tarifa vigente en la creación y se congela en la reserva, para que una actualización de precios no altere importes ya facturados.</td></tr>
+    <tr><td><strong>PARKING</strong> instala <strong>DISPOSITIVO</strong></td><td class="num">1 : 0..*</td><td><code>id_parking</code></td><td>Un aparcamiento tiene muchos dispositivos: al menos un lector de matrícula y una barrera por vía.</td></tr>
+    <tr><td><strong>DISPOSITIVO</strong> realiza la lectura <strong>REGISTRO_ACCESO</strong></td><td class="num">0..1 : 1</td><td><code>id_dispositivo</code></td><td>Cada registro de acceso guarda qué equipo hizo la lectura. Sin esta clave no se puede auditar una matrícula mal leída.</td></tr>
+  </tbody>
+</table>
+
+<div class="note">
+  <b>Cardinalidades que merecen atención.</b> La relación <code>PLAZA &mdash; RESERVA</code> es 1:N porque una misma plaza puede reservarse sucesivamente por clientes distintos, pero el modelo restringe que solo haya una reserva <em>activa</em> por plaza y franja horaria. La relación <code>RESERVA &mdash; METODO_PAGO</code> es N:1 con cardinalidad 0..1 en el lado de la reserva, porque se permite crear una reserva sin método asociado mientras se completa el pago.
+</div>
+
+<div class="note info">
+  <b>Integridad y concurrencia.</b> Todas las claves foráneas se definen con <code>ON DELETE RESTRICT</code> y <code>ON UPDATE CASCADE</code>: ninguna tabla dependiente puede perder registros silenciosamente, que es la forma que cobra la regla de no eliminar reservas —y, por el mismo motivo, la de no borrar hardware ya retirado. La confirmación de una reserva se ejecuta en una transacción con <code>SELECT … FOR UPDATE</code> sobre la fila de la plaza, de modo que dos clientes no puedan reservar la misma plaza para la misma franja a la vez. <code>REGISTRO_ACCESO</code> es de solo inserción para conservar la evidencia de auditoría.
+</div>
+
+<h2 id="s3.5">3.5 Reglas de negocio</h2>
+<p>Las reglas de negocio traducen las condiciones del enunciado —y las decisiones de diseño de los capítulos 3 y 4— en restricciones verificables sobre el modelo y la lógica de la aplicación. Al estar escritas de forma comprobable, en el Sprint 2 se convierten directamente en casos de prueba de aceptación.</p>
+<table class="data compact fluida">
+  <thead><tr><th style="width:13mm">Código</th><th style="width:38mm">Ámbito</th><th>Regla</th></tr></thead>
+  <tbody>
+    <tr><td class="num" rowspan="5"><strong>RN-01</strong><br/>a <strong>RN-05</strong></td><td rowspan="5">Cuenta y datos personales</td><td>La contraseña nunca se almacena en texto plano; se guarda el hash generado por <code>password_hash()</code> con su <i>salt</i> incluido.</td></tr>
+    <tr><td>El correo electrónico es obligatorio, único y se normaliza a minúsculas antes de compararlo.</td></tr>
+    <tr><td>Un cliente no puede tener dos métodos de pago marcados como por defecto. Se aplica con una restricción única parcial sobre (<code>id_cliente</code>, <code>por_defecto</code>).</td></tr>
+    <tr><td>No se guardan ni se rellenan nunca datos bancarios completos. El campo <code>token</code> solo contiene la referencia opaca de la pasarela.</td></tr>
+    <tr><td>Un vehículo no puede utilizarse en una reserva si <code>activo = FALSE</code>.</td></tr>
+    <tr><td class="num" rowspan="6"><strong>RN-06</strong><br/>a <strong>RN-11</strong></td><td rowspan="6">Reserva</td><td>La fecha y hora de salida prevista debe ser posterior a la de entrada prevista, y la duración mínima reservable es de 30 minutos.</td></tr>
+    <tr><td>Un vehículo no puede tener dos reservas activas que se solapen en el tiempo para el mismo aparcamiento.</td></tr>
+    <tr><td>Una plaza puede tener como mucho una reserva activa por franja horaria. La comprobación se hace al confirmar la reserva, dentro de una transacción de base de datos.</td></tr>
+    <tr><td>Las reservas no se eliminan. La cancelación implica cambiar el estado a <code>cancelada</code> y liberar la plaza.</td></tr>
+    <tr><td>Una reserva no se puede cancelar si ya se ha registrado la entrada efectiva del vehículo.</td></tr>
+    <tr><td>El código de reserva es único y sigue el patrón <code>RSV-AAAA-NNNN</code>, que evita exponer autoincrementos al cliente.</td></tr>
+    <tr><td class="num" rowspan="5"><strong>RN-12</strong><br/>a <strong>RN-16</strong></td><td rowspan="5">Cálculo económico</td><td><code>importe_base = horas × precio_hora</code>, redondeando a dos decimales.</td></tr>
+    <tr><td><code>importe_gestion = 10% × importe_base</code>, según el enunciado.</td></tr>
+    <tr><td><code>importe_total = importe_base + importe_gestion</code>.</td></tr>
+    <tr><td>El exceso de tiempo se calcula sobre la tarifa vigente en la salida y genera un pago independiente de tipo <code>EXCESO</code> asociado a la misma reserva.</td></tr>
+    <tr><td>Los importes se conservan tal como se calcularon. Un cambio posterior de tarifa no altera reservas ya creadas.</td></tr>
+    <tr><td class="num" rowspan="4"><strong>RN-17</strong><br/>a <strong>RN-20</strong></td><td rowspan="4">Acceso y control de entrada</td><td>Solo accede al aparcamiento un vehículo con reserva <code>ACTIVA</code> y dentro de su franja horaria. En caso contrario se deniega el acceso y se registra el motivo.</td></tr>
+    <tr><td>Toda lectura de matrícula genera un registro en <code>REGISTRO_ACCESO</code>, tanto si el paso se autoriza como si se deniega.</td></tr>
+    <tr><td>Un vehículo no puede registrar una salida sin haber registrado previamente la entrada correspondiente a la misma reserva.</td></tr>
+    <tr><td>La hora de entrada real no puede ser anterior a la prevista menos el tiempo de tolerancia de 15 minutos.</td></tr>
+    <tr><td class="num" rowspan="4"><strong>RN-21</strong><br/>a <strong>RN-24</strong></td><td rowspan="4">Administración</td><td>Un aparcamiento en estado <code>mantenimiento</code> no admite reservas nuevas, aunque conserve plazas libres.</td></tr>
+    <tr><td>Un administrador puede modificar y cancelar reservas, pero nunca eliminarlas.</td></tr>
+    <tr><td>El número de plazas creadas no puede superar <code>num_total_plazas</code> del aparcamiento correspondiente.</td></tr>
+    <tr><td>Las tarifas no pueden solaparse: una tarifa nueva para el mismo aparcamiento debe empezar cuando termine la anterior.</td></tr>
+    <tr><td class="num" rowspan="4"><strong>RN-25</strong><br/>a <strong>RN-28</strong></td><td rowspan="4">Equipamiento</td><td>El <code>num_serie</code> de un dispositivo es único: el mismo equipo no puede darse de alta dos veces.</td></tr>
+    <tr><td>Un aparcamiento no pasa a estado <code>operativo</code> si no tiene, como mínimo, un lector de matrícula y una barrera por vía.</td></tr>
+    <tr><td>Un dispositivo en estado <code>averiado</code> no genera lecturas válidas: la vía queda en modo manual y el sistema lo notifica al administrador.</td></tr>
+    <tr><td>Los dispositivos de una vía se alimentan por PoE desde el switch del recinto, y la suma de su consumo no puede superar el presupuesto de alimentación del switch.</td></tr>
+  </tbody>
+</table>
+
+<h1 class="section" id="s4">4. Equipamiento del proyecto</h1>
+
+<p>Una aplicación web no se sostiene sola: hace falta un servidor que la aloje, una red que la conecte y, en este caso, unos dispositivos que abran la barrera del aparcamiento. Este capítulo define <strong>qué equipamiento se necesita y por qué se elige este y no otro</strong>. El alcance es el que el enunciado exige y el que un equipo de ASIX puede defender: servidores, elementos de red, equipos de usuario y los dispositivos de control de acceso.</p>
+
+<p>Lo que aquí <strong>no</strong> se hace es inventar datos. Los precios concretos, los consumos eléctricos y los acuerdos de mantenimiento se piden a los proveedores cuando se cierre la compra, y por eso no se dan como cifras cerradas: se indica el equipamiento y el criterio con el que se compararán las ofertas.</p>
+
+<h2 id="s4.1">4.1 Criterios de selección y dimensionado</h2>
+<p>La elección no se hace por catálogo. Los cuatro criterios se aplican en el mismo orden a todos los equipos, y el criterio que más pesa es que el sistema siga funcionando si una pieza falla.</p>
+<table class="data compacta fluida">
+  <thead><tr><th class="num" style="width:10mm">#</th><th style="width:62mm">Criterio</th><th>Qué significa aquí</th></tr></thead>
+  <tbody>
+    <tr><td class="num">C1</td><td><strong>Que cubra la carga prevista</strong></td><td>La aplicación debe atender 700 reservas y 2.400 accesos en el día punta sin degradarse.</td></tr>
+    <tr><td class="num">C2</td><td><strong>Que siga funcionando si una pieza falla</strong></td><td>El enunciado pide RAID y alta disponibilidad: nada de un único punto de fallo en el servidor.</td></tr>
+    <tr><td class="num">C3</td><td><strong>Que se pueda mantener con piezas comunes</strong></td><td>Repuestos disponibles y componentes estándar, para no depender de un único proveedor.</td></tr>
+    <tr><td class="num">C4</td><td><strong>Que sea razonable de pagar</strong></td><td>Costetotal de propiedad a cuatro años: compra, mantenimiento y consumo.</td></tr>
+  </tbody>
+</table>
+
+<p>El dimensionado sale de una estimación de carga sencilla, que es lo que permite saber qué servidor hace falta antes de pedir precios:</p>
+<table class="data compacta fluida">
+  <thead><tr><th style="width:70mm">Magnitud</th><th style="width:34mm">Valor estimado</th><th>De dónde sale</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Plazas gestionadas</strong></td><td class="num">680</td><td>210 + 150 + 320 en los tres aparcamientos municipales</td></tr>
+    <tr><td><strong>Usuarios previstos</strong></td><td class="num">1.200</td><td>Estimación sobre el área de influencia de los aparcamientos</td></tr>
+    <tr><td><strong>Reservas en el día punta</strong></td><td class="num">700</td><td>Un 12 % de los usuarios reserva el mismo día</td></tr>
+    <tr><td><strong>Accesos al día</strong></td><td class="num">2.400</td><td>Entrada y salida de los vehículos en las franjas de mayor actividad</td></tr>
+    <tr><td><strong>Espacio de base de datos a 4 años</strong></td><td class="num">18 GB</td><td>Clientes, vehículos, reservas, pagos, accesos y dispositivos</td></tr>
+    <tr><td><strong>Espacio para las copias</strong></td><td class="num">2 TB</td><td>Una copia diaria durante un mes y una semanal durante un año</td></tr>
+  </tbody>
+</table>
+<div class="note info">
+  <b>Conclusión del dimensionado.</b> Con 18 GB de base de datos y 700 reservas diarias, el <em>disco</em> no es el cuello de botella, porque el tamaño de la base de datos no depende del número de usuarios; lo que manda es la memoria. Un servidor de 64 GB con RAID 6 cubre el caso con holgura y, si en dos años el número de reservas se multiplica, se amplía con discos sin cambiar de máquina.
+</div>
+
+<h2 id="s4.2">4.2 El servidor</h2>
+<p>El servidor es la única pieza de la que depende toda la aplicación. Se han evaluado tres alternativas y se ha descartado también la más barata, porque el enunciado pide RAID y el RAID por software deja la base de datos en mal estado si el servidor se cae.</p>
+<table class="data fluida">
+  <thead><tr><th style="width:36mm">Alternativa</th><th style="width:28mm">CPU y memoria</th><th style="width:32mm">Almacenamiento</th><th class="num" style="width:12mm">Fuentes</th><th>Valoración</th><th style="width:20mm">Veredicto</th></tr></thead>
+  <tbody>
+    <tr><td><strong>PC de oficina con el RAID por software</strong></td><td>i5 de consumo · 16 GB · SSD</td><td>RAID 1 por software</td><td class="num">1</td><td>Sin garantía de servidor ni RAID por hardware. Una caída del sistema deja el volumen en un estado que hay que reconstruir a mano.</td><td><span style="color:#943126">Descartado</span></td></tr>
+    <tr><td><strong>Servidor en torre</strong></td><td>6 núcleos · 32 GB ECC</td><td>RAID 5 por hardware (3 discos)</td><td class="num">1</td><td>Entra en un armario, pero ocupa la mitad del hueco del rack y complica el mantenimiento y el cableado.</td><td><span style="color:#943126">Descartado</span></td></tr>
+    <tr><td><strong><strong>Servidor rack 2U con RAID por hardware</strong></strong></td><td>6 núcleos · <strong>64 GB ECC</strong></td><td><strong>RAID 6</strong> por hardware (4 discos)</td><td class="num"><strong>2</strong></td><td>Entra en el rack, tolera dos discos caídos, se administra en remoto y deja ranuras libres para ampliar.</td><td><strong style="color:#1E8449">Elegido</strong></td></tr>
+  </tbody>
+</table>
+
+<p>El nivel de RAID se elige con el mismo criterio, y es la decisión más discutida del capítulo:</p>
+<table class="data compacta fluida">
+  <thead><tr><th style="width:22mm">Nivel</th><th class="num" style="width:20mm">Discos que tolera</th><th class="num" style="width:20mm">Discos que pierde</th><th class="num" style="width:18mm">Útil</th><th>Por qué en este proyecto</th></tr></thead>
+  <tbody>
+    <tr><td><strong>RAID 0</strong></td><td class="num">0</td><td class="num">Ninguno</td><td class="num">100 %</td><td>Un solo fallo pierde todo. El enunciado pide RAID, no concatenación.</td></tr>
+    <tr><td><strong>RAID 1</strong></td><td class="num">1</td><td class="num">Ninguno</td><td class="num">50 %</td><td>Se queda en 2 TB útiles de los 8 TB de disco.</td></tr>
+    <tr><td><strong>RAID 5</strong></td><td class="num">1</td><td class="num">1</td><td class="num">75 %</td><td>Durante la reconstrucción, que puede tardar horas, el volumen queda sin ninguna copia.</td></tr>
+    <tr><td><strong><strong>RAID 6</strong></strong></td><td class="num"><strong>2</strong></td><td class="num"><strong>2</strong></td><td class="num">50 %</td><td><strong>Elegido:</strong> con 680 plazas en juego, un segundo fallo durante una reconstrucción no es aceptable.</td></tr>
+  </tbody>
+</table>
+<p>Con RAID 6 sobre cuatro discos de 2 TB quedan 4 TB útiles, de los 8 TB instalados. Se acepta perder la mitad del espacio a cambio de que un fallo de disco no sea una incidencia grave.</p>
+
+<table class="data compacta fluida">
+  <thead><tr><th style="width:58mm">Equipo del centro de datos</th><th class="num" style="width:12mm">Uds.</th><th style="width:18mm">Formato</th><th>Lo que tiene que cumplir</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Servidor de aplicación y base de datos</strong></td><td class="num">1</td><td>2U rack</td><td>RAID 6 por hardware · 64 GB ECC · 2 fuentes de alimentación · 2 tarjetas de red agregadas (802.3ad) · administración remota</td></tr>
+    <tr><td><strong>NAS de copias de seguridad</strong></td><td class="num">1</td><td>4U rack</td><td>RAID 6 ·Bahía para 4 discos · destino de la copia diaria y semanal</td></tr>
+    <tr><td><strong>Switch de red del centro de datos</strong></td><td class="num">1</td><td>1U rack</td><td>48 puertos GigabitEthernet + 4 puertos 10 Gbps · trunk y LACP</td></tr>
+    <tr><td><strong>Cortafuegos perimetral</strong></td><td class="num">1</td><td>1U rack</td><td>2 salidas a Internet con failover · VPN · NAT · filtrado por VLAN</td></tr>
+    <tr><td><strong>SAI (UPS)</strong></td><td class="num">1</td><td>rack</td><td>Apagado ordenado del servidor ante corte de corriente</td></tr>
+    <tr><td><strong>Patch panels y cableado CAT6A</strong></td><td class="num">1 lote</td><td>—</td><td>2 paneles de 24 puertos, etiquetados con su VLAN</td></tr>
+  </tbody>
+</table>
+
+<figure class="hw">
+  <img src="assets/infra_rack.svg" alt="Diagrama infra_rack">
+  <figcaption><b>Figura 4.1.</b> Conexionado del rack del centro de datos, de arriba abajo: cableado, red, servidor, NAS, cortafuegos y SAI. Es el único punto donde converge todo el cableado de la instalación y, por eso, el lugar desde el que se vigila el sistema y desde el que se recupera.</figcaption>
+</figure>
+
+<h2 id="s4.3">4.3 Elementos de red</h2>
+<p>La red se plantea como una estrella: todo el tráfico de las sedes pasa por el switch del centro de datos. Un switch por recinto limita el radio de impacto de una avería, que es un criterio sencillo y barato de cumplir.</p>
+<table class="data compacta fluida">
+  <thead><tr><th style="width:38mm">Elemento</th><th style="width:44mm">Dónde</th><th>Por qué y con qué criterio se elige</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Switch de red</strong></td><td>1 en el centro de datos + 1 en cada aparcamiento</td><td>Gestionado, con soporte de VLAN (802.1Q), LACP y monitorización por SNMP. Se elige uno por aparcamiento para que una avería no deje fuera más de un recinto.</td></tr>
+    <tr><td><strong>Cortafuegos perimetral</strong></td><td>1</td><td>Separa Internet de la red interna, hace la traducción de direcciones y el filtrado. Con doble WAN para que la pérdida del proveedor no tumbe el sistema.</td></tr>
+    <tr><td><strong>Punto de acceso Wi-Fi</strong></td><td>2 (oficina)</td><td>Banda dual, alimentado por el switch mediante PoE.</td></tr>
+    <tr><td><strong>Centralita IP</strong></td><td>1 (oficina)</td><td>Los teléfonos IP se registran contra ella en la VLAN de voz.</td></tr>
+  </tbody>
+</table>
+
+<p>La red se separa en VLAN según el uso. No es una medida estética: si un lector de matrícula de un aparcamiento queda comprometido, al estar en otra VLAN <strong>no tiene ruta hacia el servidor de la base de datos</strong>.</p>
+<table class="data compacta fluida">
+  <thead><tr><th class="num" style="width:12mm">VLAN</th><th style="width:32mm">Uso</th><th style="width:64mm">Qué hay conectado</th><th style="width:26mm">Rango</th><th>Regla aplicada</th></tr></thead>
+  <tbody>
+    <tr><td class="num">10</td><td><strong>Gestión</strong></td><td>Servidor, NAS, cortafuegos, switches</td><td><code>10.10.10.0/24</code></td><td>Red restringida: desde aquí se administra el resto.</td></tr>
+    <tr><td class="num">20</td><td><strong>Usuarios de oficina</strong></td><td>Puestos de trabajo e impresora</td><td><code>10.10.20.0/24</code></td><td>Acceso a la aplicación, sin acceso directo a la base de datos.</td></tr>
+    <tr><td class="num">30</td><td><strong>Control de acceso</strong></td><td>Lectores de matrícula, controladores, barreras, terminales</td><td><code>10.10.30.0/24</code></td><td>Aislada: un lector comprometido no alcanza el servidor de datos.</td></tr>
+    <tr><td class="num">40</td><td><strong>Voz</strong></td><td>Teléfonos IP</td><td><code>10.10.40.0/24</code></td><td>La voz va separada de los datos.</td></tr>
+    <tr><td class="num">50</td><td><strong>Invitados</strong></td><td>Wi-Fi de la oficina</td><td><code>10.10.50.0/24</code></td><td>Solo salida a Internet.</td></tr>
+    <tr><td class="num">60</td><td><strong>Copias de seguridad</strong></td><td>NAS y servidor</td><td><code>10.10.60.0/24</code></td><td>Red propia para que la copia no compita con el tráfico de la aplicación.</td></tr>
+    <tr><td class="num">70</td><td><strong>Monitorización</strong></td><td>Agente de monitorización (SNMP)</td><td><code>10.10.70.0/24</code></td><td>Solo se acepta tráfico de consulta.</td></tr>
+  </tbody>
+</table>
+<figure class="hw">
+  <img src="assets/infra_red.svg" alt="Diagrama infra_red">
+  <figcaption><b>Figura 4.2.</b> Topología de la instalación: salida a Internet con doble conexión, cortafuegos perimetral, el centro de datos y las sedes de trabajo —los tres aparcamientos y la oficina de gestión—. Los enlaces de la red de control de acceso llevan etiquetada su VLAN.</figcaption>
+</figure>
+
+<h2 id="s4.4">4.4 Equipos de los puestos de oficina</h2>
+<p>La oficina de gestión es donde se usan las dos interfaces de la aplicación. El dimensionado es modesto porque el trabajo es ofimático con consultas a la base de datos, no diseño ni vídeo.</p>
+<table class="data compacta fluida">
+  <thead><tr><th style="width:44mm">Equipo</th><th class="num" style="width:13mm">Uds.</th><th style="width:52mm">Configuración</th><th>Justificación</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Puesto de trabajo</strong></td><td class="num">3</td><td>i5 · 16 GB de RAM · SSD 512 GB</td><td>Es el equipo con el que se gestionan las reservas y se consulta el inventario de dispositivos.</td></tr>
+    <tr><td><strong>Monitor</strong></td><td class="num">3</td><td>24" Full HD</td><td>Con la aplicación de gestión y los informes de ocupación hace falta un tamaño cómodo.</td></tr>
+    <tr><td><strong>Teléfono IP</strong></td><td class="num">5</td><td>Alimentado por el switch (PoE)</td><td>La centralita y el teléfono se configuran por web.</td></tr>
+    <tr><td><strong>Impresora multifunción</strong></td><td class="num">1</td><td>Impresión y escaneo en red</td><td>Para los recibos de reserva y los partes de incidencias.</td></tr>
+    <tr><td><strong>Silla de trabajo</strong></td><td class="num">3</td><td>Regulable en altura</td><td>El trabajo de atención al público es de pie y sentado en turnos largos.</td></tr>
+  </tbody>
+</table>
+<div class="note info">
+  <b>Por qué no clientes ligeros.</b> Un cliente ligero abarataría la compra inicial, pero obligaría a centralizar la aplicación en el servidor y a que toda la carga de los tres puestos pasara por la red. Con tres puestos, la opción más sencilla de mantener es un equipo completo por persona.
+</div>
+
+<h2 id="s4.5">4.5 Dispositivos de control de acceso</h2>
+<p>El enunciado pide que el acceso se gestione leyendo la matrícula y abriendo la barrera automáticamente. Eso obliga a un equipamiento mínimo por vía, y son los equipos que se piden presupuesto.</p>
+<table class="data compacta fluida">
+  <thead><tr><th style="width:44mm">Elemento</th><th style="width:26mm">Cuántos</th><th>Qué hace y qué se le exige</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Lector óptico de matrícula</strong></td><td>1 por vía</td><td>Cámara con lectura de matrículas, iluminación nocturna e IP66. Sobre una columna, para poder leer la placa a la altura del parabrisas.</td></tr>
+    <tr><td><strong>Controlador de la vía</strong></td><td>1 por aparcamiento</td><td>Equipo que recibe la matrícula, pregunta al servidor si la reserva es válida y da la orden de abrir la barrera.</td></tr>
+    <tr><td><strong>Barrera</strong></td><td>1 por vía</td><td>Brazo con motor. Debe poder abrirse a mano si hay un corte de red o de corriente.</td></tr>
+    <tr><td><strong>Terminal de pago</strong></td><td>1 por aparcamiento</td><td>Para pagar el exceso o comprar plaza sin pasar por la web, y como punto de cobro cuando el acceso deniega.</td></tr>
+    <tr><td><strong>Espiral inductiva</strong></td><td>2 por vía</td><td>Una detecta el vehículo y dispara la captura; la otra confirma que sigue en la vía.</td></tr>
+  </tbody>
+</table>
+<figure class="hw">
+  <img src="assets/infra_via.svg" alt="Diagrama infra_via">
+  <figcaption><b>Figura 4.3.</b> Cadena de una vía de acceso: la espiral detecta el vehículo, la cámara lee la matrícula, el controlador pregunta al servidor si la reserva es válida y, si lo es, ejecuta la orden de abrir la barrera. La vía no decide por su cuenta; si pierde la red, la aplicación avisa y la vía queda en modo manual.</figcaption>
+</figure>
+<div class="note">
+  <b>La información mínima que hay que guardar de cada equipo.</b> Marca, modelo y <strong>número de serie</strong>. Con eso, si un lector empieza a leer mal una matrícula, se sabe qué equipo es y se puede pedir su revisión. Esa información es la entidad <code>DISPOSITIVO</code> del modelo de datos del apartado 3.2.
+</div>
+
+<h2 id="s4.6">4.6 Monitorización y mantenimiento</h2>
+<p>Un servidor sin vigilancia es un servidor que se cae sin avisar. El plan de mantenimiento es corto a propósito: se limita a lo que se puede sostener con el personal del que se dispone.</p>
+<table class="data compacta fluida">
+  <thead><tr><th style="width:36mm">Tarea</th><th style="width:24mm">Periodicidad</th><th>Qué se hace</th><th style="width:30mm">Con qué herramienta</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Monitorización</strong></td><td>Continua</td><td>Agente en el servidor y SNMP en el switch: uso de CPU y memoria, estado del RAID, temperatura, espacio en disco y disponibilidad de los lectores.</td><td>Zabbix, gratuito</td></tr>
+    <tr><td><strong>Copia de seguridad</strong></td><td>Diaria y semanal</td><td>Copia incremental diaria y completa semanal al NAS, con aviso si no se ha ejecutado.</td><td>Tarea programada (cron)</td></tr>
+    <tr><td><strong>Revisión de los lectores</strong></td><td>Trimestral</td><td>Limpieza del cristal, ajuste del ángulo de lectura y comprobación de la tasa de lecturas correctas.</td><td>Personal del parking</td></tr>
+    <tr><td><strong>Prueba de restauración</strong></td><td>Semestral</td><td>Restaurar una copia en un servidor aparte: una copia que no se ha restaurado nunca no es una copia.</td><td>Administrador</td></tr>
+    <tr><td><strong>Prueba del SAI</strong></td><td>Anual</td><td>Comprobar que avisa y que apaga el servidor de forma ordenada.</td><td>Servicio técnico</td></tr>
+  </tbody>
+</table>
+<div class="note">
+  <b>Qué se pedirá a los proveedores.</b> El coste final del equipamiento no se puede fijar sin mercado: en el Sprint 2 se pedirán presupuestos a tres proveedores el servidor, los switches, el cortafuegos y los lectores, y la comparación se hará con los cuatro criterios del apartado 4.1. Lo que sí queda fijado en este documento son las características técnicas mínimas, que es lo que permite comparar ofertas de forma objetiva.
+</div>
+
+<h1 class="section" id="s5">5. Planificación del proyecto</h1>
+
+<h2 id="s5.1">5.1 Metodología y herramientas de gestión de tareas</h2>
+<p>La planificación la hemos hecho con un enfoque ágil e incremental, aunque el proyecto está dividido en sprints por el enunciado. La metodología aplicada es una adaptación de <em>Scrum</em> con duración fija de una semana por sprint y las siguientes herramientas:</p>
+<ul>
+  <li><strong>Tablero de tareas compartido</strong> (Trello) con columnas <em>Por hacer</em>, <em>En curso</em>, <em>En revisión</em> y <em>Hecho</em>, una etiqueta de prioridad (P1, P2, P3) y <strong>un responsable por tarjeta</strong>. Las tarjetas del tablero son las mismas tareas que aparecen en el Gantt del apartado 5.4; el anexo C recoge la estructura del tablero y cómo se comparte con el profesor.</li>
+  <li><strong>Diagrama de Gantt</strong> para visualizar la secuenciación y la carga de trabajo de cada miembro a lo largo del tiempo.</li>
+  <li><strong>Diagrama E/R en Graphviz</strong> y <strong>draw.io</strong> para modelar los datos de forma versionable y colaborativa.</li>
+  <li><strong>Git</strong> como repositorio compartido, con la rama <code>main</code> para el código estable y <code>develop</code> para el trabajo en curso.</li>
+</ul>
+<p>La duración total prevista es de <strong>5 semanas</strong>, distribuidas entre la semana 3 y la semana 7 del curso, con la semana 7 reservada para la exposición oral y la entrega final. Hemos descompuesto el proyecto en <strong>11 fases</strong> y <strong>27 subtareas</strong>, de las cuales este sprint entrega las 16 primeras más la revisión final.</p>
+
+<h2 id="s5.2">5.2 Identificación de tareas y subtareas</h2>
+<p>Cada tarea tiene un único responsable, un resultado entregable verificable y unos criterios de aceptación, de modo que se puede comprobar que se ha completado. Hemos incluido en este sprint las tareas de análisis funcional (1.1 a 1.9), las siete de equipamiento (2.1 a 2.7) y la revisión final (3).</p>
+<table class="data fluida">
+  <thead><tr><th class="num" style="width:12mm">Código</th><th style="width:56mm">Tarea</th><th>Contenido</th><th class="num" style="width:12mm">Resp.</th><th style="width:56mm">Criterio de aceptación</th></tr></thead>
+  <tbody>
+    <tr class="prio-p1"><td class="num">T1</td><td><strong>1.1 Análisis de requisitos</strong></td><td>Extracción y síntesis de los requisitos funcionales y técnicos del enunciado en una lista revisable.</td><td class="num">PB</td><td>Lista de requisitos con trazabilidad al apartado del enunciado.</td></tr>
+    <tr class="prio-p2"><td class="num">T2</td><td><strong>1.2 Actores y casos de uso</strong></td><td>Determinación de los actores, sus objetivos y los casos de uso asociados, con priorización MoSCoW.</td><td class="num">DM</td><td>Catálogo de 31 casos de uso priorizados (figuras y tabla del apartado 2.3).</td></tr>
+    <tr class="prio-p1"><td class="num">T3</td><td><strong>1.3 Modelo E/R</strong></td><td>Construcción del modelo de entidades, atributos, claves y cardinalidades, y validación de que cubre todos los casos de uso.</td><td class="num">PB</td><td>Diagrama E/R en notación Chen con 10 entidades, 15 relaciones y 14 claves foráneas, del que se deriva el modelo relacional sin ambigüedades.</td></tr>
+    <tr class="prio-p2"><td class="num">T4</td><td><strong>1.4 Diccionario de datos</strong></td><td>Documentación de cada atributo con tipo, cardinalidad, clave foránea y descripción funcional.</td><td class="num">PB</td><td>Diccionario completo de las 10 tablas (apartado 3.3).</td></tr>
+    <tr class="prio-p1"><td class="num">T5</td><td><strong>1.5 Diagrama de casos de uso</strong></td><td>Representación gráfica UML con relaciones «include» y «extend» correctas.</td><td class="num">DM</td><td>Diagrama que se lee y se valida en menos de dos minutos.</td></tr>
+    <tr class="prio-p2"><td class="num">T6</td><td><strong>1.6 Diagramas de flujo</strong></td><td>Modelización de los procesos de reserva, entrada y salida con sus puntos de decisión.</td><td class="num">DM</td><td>Tres flujos documentados con la lógica de cálculo de precios y de control de exceso.</td></tr>
+    <tr class="prio-p2"><td class="num">T7</td><td><strong>1.7 Reglas de negocio</strong></td><td>Traducción de las condiciones del enunciado y de las decisiones de hardware en restricciones verificables.</td><td class="num">BS</td><td>Conjunto de reglas RN-01 a RN-28 que sirven de base para las pruebas del Sprint 2.</td></tr>
+    <tr class="prio-p2"><td class="num">T8</td><td><strong>1.8 Tablero Trello</strong></td><td>Montaje del tablero con columnas, tarjetas, etiquetas y responsables.</td><td class="num">BS</td><td>Tablero de tareas con las 38 líneas del proyecto, cada una con su responsable y su etiqueta de prioridad, compartido con el profesor mediante el enlace del curso.</td></tr>
+    <tr class="prio-p1"><td class="num">T9</td><td><strong>1.9 Gantt y secuenciación</strong></td><td>Definición de duraciones, secuencia y camino crítico del proyecto.</td><td class="num">BS</td><td>Diagrama de Gantt con las 5 semanas y el reparto de carga por miembro.</td></tr>
+    <tr class="prio-p2"><td class="num">T10</td><td><strong>2.1 Criterios y dimensionado</strong></td><td>Definir los criterios con los que se compara cualquier equipo y estimar la carga que debe cubrir el servidor.</td><td class="num">DM</td><td>Tabla de criterios y de carga estimada (apartado 4.1).</td></tr>
+    <tr class="prio-p1"><td class="num">T11</td><td><strong>2.2 Servidor y RAID</strong></td><td>Comparar tres alternativas de servidor, elegir el nivel de RAID y justificarlo con el criterio de disponibilidad.</td><td class="num">PB</td><td>Comparativa argumentada y elección de RAID 6 (apartado 4.2).</td></tr>
+    <tr class="prio-p2"><td class="num">T12</td><td><strong>2.3 Elementos de red</strong></td><td>Elegir switch, cortafuegos, punto de acceso y centralita, y definir la separación en VLAN con su rango de direcciones.</td><td class="num">BS</td><td>Tabla de elementos de red y tabla de VLAN (apartado 4.3).</td></tr>
+    <tr class="prio-p1"><td class="num">T13</td><td><strong>2.4 Dispositivos de acceso</strong></td><td>Definir el equipamiento mínimo de cada vía —lector, controlador, barrera, espirales y terminal— y qué características se exigen a cada uno.</td><td class="num">DM</td><td>Tabla de dispositivos con su cantidad por vía (apartado 4.5).</td></tr>
+    <tr class="prio-p2"><td class="num">T14</td><td><strong>2.5 Equipos de oficina</strong></td><td>Dimensionar los puestos de trabajo, monitores, teléfonos, impresora y sillas de la oficina de gestión.</td><td class="num">BS</td><td>Tabla de equipamiento de la oficina con su justificación (apartado 4.4).</td></tr>
+    <tr class="prio-p1"><td class="num">T15</td><td><strong>2.6 Cableado y rack</strong></td><td>Definir los tramos de cableado, el tipo de cable, la longitud máxima y el conexionado del rack del centro de datos.</td><td class="num">PB</td><td>Esquema del rack y tabla de tramos (apartados 4.2 y 4.3).</td></tr>
+    <tr class="prio-p2"><td class="num">T16</td><td><strong>2.7 Monitorización y mantenimiento</strong></td><td>Definir qué se vigila, con qué frecuencia y con qué herramienta: alertas, copias de seguridad, revisiones y prueba de restauración.</td><td class="num">BS</td><td>Plan de monitorización y mantenimiento (apartado 4.6).</td></tr>
+    <tr class="prio-p2"><td class="num">T17</td><td><strong>3 Revisión y unificación</strong></td><td>Revisión de cohesión entre el modelo y el hardware, corrección de incoherencias y edición del documento final.</td><td class="num">PB</td><td>Documento único coherente que cubre los cuatro criterios de la rúbrica.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="s5.3">5.3 Priorización y secuenciación</h2>
+<p>La priorización sigue la técnica MoSCoW, traducida a tres niveles concretos para el proyecto:</p>
+<div class="legend">
+  <span><i style="background:#c0392b"></i> <strong>P1 · Crítica</strong> — sin esto no se puede continuar; bloquea otras tareas.</span>
+</div>
+<div class="legend">
+  <span><i style="background:#d68910"></i> <strong>P2 · Alta</strong> — necesaria para la calidad de la entrega, pero paralelizable.</span>
+</div>
+<div class="legend">
+  <span><i style="background:#7f8c8d"></i> <strong>P3 · Media</strong> — mejora el resultado; se puede aplazar si el tiempo lo impone.</span>
+</div>
+<p>La secuenciación no es arbitraria: está gobernada por las dependencias lógicas del proyecto. El modelo E/R debe ser anterior a cualquier tarea de desarrollo, y la elección del servidor anterior a su preparación. La tabla siguiente resume la secuenciación por semanas.</p>
+<table class="data">
+  <thead><tr><th style="width:26mm">Periodo</th><th style="width:44mm">Foco</th><th>Secuenciación y justificación</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Semana 3</strong></td><td>Cimientos del modelo</td><td>T1 → T2 y T3 en paralelo. T3 arranca cuando T1 tiene la lista de requisitos, porque el modelo solo se puede construir si se sabe qué tiene que soportar el sistema.</td></tr>
+    <tr><td><strong>Semana 3</strong></td><td>Arranque del equipamiento</td><td>T10 (criterios y dimensionado) depende de T1, y de él cuelgan en paralelo T11, T12, T13 y T14: servidor, red, dispositivos de acceso y equipos de oficina son decisiones del mismo tipo y avanzan a la vez.</td></tr>
+    <tr><td><strong>Semanas 3-4</strong></td><td>Representación funcional</td><td>T5 y T6 dependen de T2 (los casos de uso determinan los flujos). T4 depende de T3. T15 depende de T12, porque el rack se monta con la red ya elegida.</td></tr>
+    <tr><td><strong>Semanas 4-5</strong></td><td>Consolidación y planificación</td><td>T7 (reglas de negocio) nace de T3 y T6, e incorpora las reglas de equipamiento que salen de T13. T8 y T9 se basan en T7. T17 cierra todas las ramas, incluida la fase 2.</td></tr>
+    <tr><td><strong>Semanas 5-7</strong></td><td>Diseño y desarrollo</td><td>La fase 4 (diseño técnico) y su subtarea 4.3 (preparación del servidor) dependen directamente de T3 y de T11: no se prepara un servidor antes de haberlo elegido.</td></tr>
+    <tr><td><strong>Semanas 6-7</strong></td><td>Módulos y validación</td><td>Las fases 5 a 10 se desarrollan en paralelo con dependencias internas. La 7.2 (inventario de dispositivos instalados) depende del modelo de datos, y la 8 (control de acceso) depende del equipamiento elegido en T13.</td></tr>
+    <tr><td><strong>Semana 7</strong></td><td>Entrega</td><td>La fase 11, que incluye la exposición oral, requiere que la fase 10 esté completa.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="s5.4">5.4 Diagrama de Gantt</h2>
+<p>El diagrama siguiente representa las 5 semanas de proyecto. Las barras azules corresponden a Pere Brau, las lilas a Dhruva Mehta y las verdes a Boubacar Seck.</p>
+<table class="gantt">
+    <thead>
+      <tr><th class="num"></th><th class="name">Tarea</th><th class="prio">Prio.</th><th class="role">Rol</th>
+      <th class="chart"><div class="weeks"><span>Semana 3</span><span>Semana 4</span><span>Semana 5</span><span>Semana 6</span><span>Semana 7</span></div></th></tr>
+    </thead>
+    <tbody><tr class="row group p1">
+      <td class="num">1</td>
+      <td class="name">Reunión inicial y definición de alcance <span class="phase">Fase 1 · Análisis funcional</span></td>
+      <td class="prio" title="Prioridad Crítica">P1</td>
+      <td class="role"><span class="chip" style="background:#1A4E89">PB</span></td>
+      <td class="chart"><div class="bar" style="left:0%;width:20%;background:#1A4E89;"></div></td>
+    </tr>
+<tr class="row task p1">
+      <td class="num">1.1</td>
+      <td class="name">Análisis de requisitos del enunciado</td>
+      <td class="prio" title="Prioridad Crítica">P1</td>
+      <td class="role"><span class="chip" style="background:#1A4E89">PB</span></td>
+      <td class="chart"><div class="bar" style="left:0%;width:40%;background:#1A4E89;opacity:.72;"></div></td>
+    </tr>
+<tr class="row task p1">
+      <td class="num">1.2</td>
+      <td class="name">Identificación de actores y casos de uso</td>
+      <td class="prio" title="Prioridad Crítica">P1</td>
+      <td class="role"><span class="chip" style="background:#7D3C98">DM</span></td>
+      <td class="chart"><div class="bar" style="left:0%;width:50%;background:#7D3C98;opacity:.72;"></div></td>
+    </tr>
+<tr class="row task p1">
+      <td class="num">1.3</td>
+      <td class="name">Modelo E/R de la base de datos</td>
+      <td class="prio" title="Prioridad Crítica">P1</td>
+      <td class="role"><span class="chip" style="background:#1A4E89">PB</span></td>
+      <td class="chart"><div class="bar" style="left:0%;width:60%;background:#1A4E89;opacity:.72;"></div></td>
+    </tr>
+<tr class="row task p2">
+      <td class="num">1.4</td>
+      <td class="name">Diccionario de datos</td>
+      <td class="prio" title="Prioridad Alta">P2</td>
+      <td class="role"><span class="chip" style="background:#1A4E89">PB</span></td>
+      <td class="chart"><div class="bar" style="left:10%;width:50%;background:#1A4E89;opacity:.72;"></div></td>
+    </tr>
+<tr class="row task p1">
+      <td class="num">1.5</td>
+      <td class="name">Diagrama de casos de uso</td>
+      <td class="prio" title="Prioridad Crítica">P1</td>
+      <td class="role"><span class="chip" style="background:#7D3C98">DM</span></td>
+      <td class="chart"><div class="bar" style="left:10%;width:60%;background:#7D3C98;opacity:.72;"></div></td>
+    </tr>
+<tr class="row task p1">
+      <td class="num">1.6</td>
+      <td class="name">Diagramas de flujo funcionales</td>
+      <td class="prio" title="Prioridad Crítica">P1</td>
+      <td class="role"><span class="chip" style="background:#7D3C98">DM</span></td>
+      <td class="chart"><div class="bar" style="left:10%;width:60%;background:#7D3C98;opacity:.72;"></div></td>
+    </tr>
+<tr class="row task p2">
+      <td class="num">1.7</td>
+      <td class="name">Definición de reglas de negocio</td>
+      <td class="prio" title="Prioridad Alta">P2</td>
+      <td class="role"><span class="chip" style="background:#117864">BS</span></td>
+      <td class="chart"><div class="bar" style="left:10%;width:40%;background:#117864;opacity:.72;"></div></td>
+    </tr>
+<tr class="row task p1">
+      <td class="num">1.8</td>
+      <td class="name">Tablero de tareas compartido (Trello)</td>
+      <td class="prio" title="Prioridad Crítica">P1</td>
+      <td class="role"><span class="chip" style="background:#117864">BS</span></td>
+      <td class="chart"><div class="bar" style="left:10%;width:60%;background:#117864;opacity:.72;"></div></td>
+    </tr>
+<tr class="row task p1">
+      <td class="num">1.9</td>
+      <td class="name">Diagrama Gantt y secuenciación de tareas</td>
+      <td class="prio" title="Prioridad Crítica">P1</td>
+      <td class="role"><span class="chip" style="background:#117864">BS</span></td>
+      <td class="chart"><div class="bar" style="left:20%;width:40%;background:#117864;opacity:.72;"></div></td>
+    </tr>
+<tr class="row group p1">
+      <td class="num">2</td>
+      <td class="name">Equipamiento del proyecto <span class="phase">Fase 2 · Equipamiento</span></td>
+      <td class="prio" title="Prioridad Crítica">P1</td>
+      <td class="role"><span class="chip" style="background:#7D3C98">DM</span></td>
+      <td class="chart"><div class="bar" style="left:0%;width:60%;background:#7D3C98;"></div></td>
+    </tr>
+<tr class="row task p1">
+      <td class="num">2.1</td>
+      <td class="name">Criterios de selección y dimensionado</td>
+      <td class="prio" title="Prioridad Crítica">P1</td>
+      <td class="role"><span class="chip" style="background:#7D3C98">DM</span></td>
+      <td class="chart"><div class="bar" style="left:0%;width:40%;background:#7D3C98;opacity:.72;"></div></td>
+    </tr>
+<tr class="row task p1">
+      <td class="num">2.2</td>
+      <td class="name">Selección del servidor y del RAID</td>
+      <td class="prio" title="Prioridad Crítica">P1</td>
+      <td class="role"><span class="chip" style="background:#1A4E89">PB</span></td>
+      <td class="chart"><div class="bar" style="left:0%;width:50%;background:#1A4E89;opacity:.72;"></div></td>
+    </tr>
+<tr class="row task p1">
+      <td class="num">2.3</td>
+      <td class="name">Selección de los elementos de red</td>
+      <td class="prio" title="Prioridad Crítica">P1</td>
+      <td class="role"><span class="chip" style="background:#117864">BS</span></td>
+      <td class="chart"><div class="bar" style="left:10%;width:40%;background:#117864;opacity:.72;"></div></td>
+    </tr>
+<tr class="row task p1">
+      <td class="num">2.4</td>
+      <td class="name">Selección de los dispositivos de acceso</td>
+      <td class="prio" title="Prioridad Crítica">P1</td>
+      <td class="role"><span class="chip" style="background:#7D3C98">DM</span></td>
+      <td class="chart"><div class="bar" style="left:0%;width:60%;background:#7D3C98;opacity:.72;"></div></td>
+    </tr>
+<tr class="row task p2">
+      <td class="num">2.5</td>
+      <td class="name">Selección de los equipos de oficina</td>
+      <td class="prio" title="Prioridad Alta">P2</td>
+      <td class="role"><span class="chip" style="background:#117864">BS</span></td>
+      <td class="chart"><div class="bar" style="left:10%;width:40%;background:#117864;opacity:.72;"></div></td>
+    </tr>
+<tr class="row task p1">
+      <td class="num">2.6</td>
+      <td class="name">Cableado estructurado y montaje del rack</td>
+      <td class="prio" title="Prioridad Crítica">P1</td>
+      <td class="role"><span class="chip" style="background:#1A4E89">PB</span></td>
+      <td class="chart"><div class="bar" style="left:10%;width:50%;background:#1A4E89;opacity:.72;"></div></td>
+    </tr>
+<tr class="row task p2">
+      <td class="num">2.7</td>
+      <td class="name">Monitorización y plan de mantenimiento</td>
+      <td class="prio" title="Prioridad Alta">P2</td>
+      <td class="role"><span class="chip" style="background:#117864">BS</span></td>
+      <td class="chart"><div class="bar" style="left:20%;width:40%;background:#117864;opacity:.72;"></div></td>
+    </tr>
+<tr class="row group p2">
+      <td class="num">3</td>
+      <td class="name">Revisión y unificación de la documentación <span class="phase">Fase 3 · Revisión</span></td>
+      <td class="prio" title="Prioridad Alta">P2</td>
+      <td class="role"><span class="chip" style="background:#1A4E89">PB</span></td>
+      <td class="chart"><div class="bar" style="left:20%;width:30%;background:#1A4E89;"></div></td>
+    </tr>
+<tr class="row task p3">
+      <td class="num">3.1</td>
+      <td class="name">Incorporación de los comentarios del profesor</td>
+      <td class="prio" title="Prioridad Media">P3</td>
+      <td class="role"><span class="chip" style="background:#7D3C98">DM</span></td>
+      <td class="chart"><div class="bar" style="left:20%;width:20%;background:#7D3C98;opacity:.72;"></div></td>
+    </tr>
+<tr class="row group p2">
+      <td class="num">4</td>
+      <td class="name">Diseño técnico de la solución <span class="phase">Fase 4 · Diseño</span></td>
+      <td class="prio" title="Prioridad Alta">P2</td>
+      <td class="role"><span class="chip" style="background:#1A4E89">PB</span></td>
+      <td class="chart"><div class="bar" style="left:30%;width:50%;background:#1A4E89;"></div></td>
+    </tr>
+<tr class="row task p2">
+      <td class="num">4.1</td>
+      <td class="name">Modelo relacional y SQL DDL</td>
+      <td class="prio" title="Prioridad Alta">P2</td>
+      <td class="role"><span class="chip" style="background:#7D3C98">DM</span></td>
+      <td class="chart"><div class="bar" style="left:30%;width:50%;background:#7D3C98;opacity:.72;"></div></td>
+    </tr>
+<tr class="row task p2">
+      <td class="num">4.2</td>
+      <td class="name">Diseño de la interfaz (bocetos)</td>
+      <td class="prio" title="Prioridad Alta">P2</td>
+      <td class="role"><span class="chip" style="background:#117864">BS</span></td>
+      <td class="chart"><div class="bar" style="left:30%;width:50%;background:#117864;opacity:.72;"></div></td>
+    </tr>
+<tr class="row task p2">
+      <td class="num">4.3</td>
+      <td class="name">Preparación del servidor (LAMP + SSL)</td>
+      <td class="prio" title="Prioridad Alta">P2</td>
+      <td class="role"><span class="chip" style="background:#7D3C98">DM</span></td>
+      <td class="chart"><div class="bar" style="left:30%;width:50%;background:#7D3C98;opacity:.72;"></div></td>
+    </tr>
+<tr class="row group p2">
+      <td class="num">5</td>
+      <td class="name">Desarrollo del módulo de usuarios <span class="phase">Fase 5 · Desarrollo</span></td>
+      <td class="prio" title="Prioridad Alta">P2</td>
+      <td class="role"><span class="chip" style="background:#117864">BS</span></td>
+      <td class="chart"><div class="bar" style="left:30%;width:60%;background:#117864;"></div></td>
+    </tr>
+<tr class="row task p2">
+      <td class="num">5.1</td>
+      <td class="name">Autenticación y perfil de usuario</td>
+      <td class="prio" title="Prioridad Alta">P2</td>
+      <td class="role"><span class="chip" style="background:#7D3C98">DM</span></td>
+      <td class="chart"><div class="bar" style="left:30%;width:50%;background:#7D3C98;opacity:.72;"></div></td>
+    </tr>
+<tr class="row task p2">
+      <td class="num">5.2</td>
+      <td class="name">Gestión de vehículos y métodos de pago</td>
+      <td class="prio" title="Prioridad Alta">P2</td>
+      <td class="role"><span class="chip" style="background:#117864">BS</span></td>
+      <td class="chart"><div class="bar" style="left:40%;width:50%;background:#117864;opacity:.72;"></div></td>
+    </tr>
+<tr class="row group p2">
+      <td class="num">6</td>
+      <td class="name">Desarrollo del módulo de reservas <span class="phase">Fase 6 · Reservas</span></td>
+      <td class="prio" title="Prioridad Alta">P2</td>
+      <td class="role"><span class="chip" style="background:#117864">BS</span></td>
+      <td class="chart"><div class="bar" style="left:40%;width:50%;background:#117864;"></div></td>
+    </tr>
+<tr class="row task p2">
+      <td class="num">6.1</td>
+      <td class="name">Motor de precios y aplicación de tarifas</td>
+      <td class="prio" title="Prioridad Alta">P2</td>
+      <td class="role"><span class="chip" style="background:#7D3C98">DM</span></td>
+      <td class="chart"><div class="bar" style="left:40%;width:50%;background:#7D3C98;opacity:.72;"></div></td>
+    </tr>
+<tr class="row task p3">
+      <td class="num">6.2</td>
+      <td class="name">Generación del PDF de la reserva</td>
+      <td class="prio" title="Prioridad Media">P3</td>
+      <td class="role"><span class="chip" style="background:#117864">BS</span></td>
+      <td class="chart"><div class="bar" style="left:40%;width:40%;background:#117864;opacity:.72;"></div></td>
+    </tr>
+<tr class="row group p3">
+      <td class="num">7</td>
+      <td class="name">Módulo de administración y de hardware <span class="phase">Fase 7 · Administración y hardware</span></td>
+      <td class="prio" title="Prioridad Media">P3</td>
+      <td class="role"><span class="chip" style="background:#7D3C98">DM</span></td>
+      <td class="chart"><div class="bar" style="left:40%;width:60%;background:#7D3C98;"></div></td>
+    </tr>
+<tr class="row task p3">
+      <td class="num">7.1</td>
+      <td class="name">Gestión de aparcamientos, plazas y tarifas</td>
+      <td class="prio" title="Prioridad Media">P3</td>
+      <td class="role"><span class="chip" style="background:#1A4E89">PB</span></td>
+      <td class="chart"><div class="bar" style="left:40%;width:50%;background:#1A4E89;opacity:.72;"></div></td>
+    </tr>
+<tr class="row task p3">
+      <td class="num">7.2</td>
+      <td class="name">Inventario de dispositivos instalados y SAT</td>
+      <td class="prio" title="Prioridad Media">P3</td>
+      <td class="role"><span class="chip" style="background:#1A4E89">PB</span></td>
+      <td class="chart"><div class="bar" style="left:50%;width:50%;background:#1A4E89;opacity:.72;"></div></td>
+    </tr>
+<tr class="row group p3">
+      <td class="num">8</td>
+      <td class="name">Control de acceso con lectura de matrícula <span class="phase">Fase 8 · Control de acceso</span></td>
+      <td class="prio" title="Prioridad Media">P3</td>
+      <td class="role"><span class="chip" style="background:#1A4E89">PB</span></td>
+      <td class="chart"><div class="bar" style="left:50%;width:60%;background:#1A4E89;"></div></td>
+    </tr>
+<tr class="row task p3">
+      <td class="num">8.1</td>
+      <td class="name">Integración con el lector óptico</td>
+      <td class="prio" title="Prioridad Media">P3</td>
+      <td class="role"><span class="chip" style="background:#7D3C98">DM</span></td>
+      <td class="chart"><div class="bar" style="left:50%;width:40%;background:#7D3C98;opacity:.72;"></div></td>
+    </tr>
+<tr class="row group p3">
+      <td class="num">9</td>
+      <td class="name">Seguridad, copias de seguridad y monitorización <span class="phase">Fase 9 · Seguridad</span></td>
+      <td class="prio" title="Prioridad Media">P3</td>
+      <td class="role"><span class="chip" style="background:#1A4E89">PB</span></td>
+      <td class="chart"><div class="bar" style="left:50%;width:50%;background:#1A4E89;"></div></td>
+    </tr>
+<tr class="row group p3">
+      <td class="num">10</td>
+      <td class="name">Pruebas, documentación y manual de usuario <span class="phase">Fase 10 · Validación</span></td>
+      <td class="prio" title="Prioridad Media">P3</td>
+      <td class="role"><span class="chip" style="background:#117864">BS</span></td>
+      <td class="chart"><div class="bar" style="left:60%;width:50%;background:#117864;"></div></td>
+    </tr>
+<tr class="row group p3">
+      <td class="num">11</td>
+      <td class="name">Exposición oral y entrega final <span class="phase">Fase 11 · Entrega</span></td>
+      <td class="prio" title="Prioridad Media">P3</td>
+      <td class="role"><span class="chip" style="background:#1A4E89">PB</span></td>
+      <td class="chart"><div class="bar" style="left:60%;width:30%;background:#1A4E89;"></div></td>
+    </tr></tbody>
+  </table>
+<figure>
+  <figcaption><b>Figura 5.1.</b> Diagrama de Gantt del proyecto. Las tareas de fase (filas en negrita) agregan las subtareas que las componen. <strong>PB</strong> = Pere Brau · <strong>DM</strong> = Dhruva Mehta · <strong>BS</strong> = Boubacar Seck. <strong>Prio.</strong> indica la prioridad MoSCoW.</figcaption>
+</figure>
+<p>El diagrama marca las semanas y el reparto, no las dependencias: esas van escritas en la tabla del apartado 5.3, donde cada fila indica de qué tarea previa sale cada grupo.</p>
+<p>El <strong>camino crítico</strong> pasa por T1 → T3, el modelo E/R, porque todo el desarrollo depende de él. Lo resolvimos en la primera semana precisamente por eso.</p>
+<p>El equipamiento arranca en la misma semana 3 y en paralelo: su única dependencia real es la lista de requisitos. Cuando en el Sprint 2 empiece el montaje, el servidor y los elementos de red ya están decididos.</p>
+<p>La carga está equilibrada: cada miembro asume alrededor de un tercio de las tareas y las críticas se concentran en las dos primeras semanas, cuando todavía hay margen para reaccionar.</p>
+
+<h2 id="s5.5">5.5 Asignación de tareas y roles del grupo</h2>
+<p>El reparto de tareas sigue los roles que obtuvimos en la prueba de personalidad, de modo que la carga de trabajo quede alineada con las fortalezas de cada uno.</p>
+<table class="data">
+  <thead><tr><th style="width:40mm">Miembro</th><th style="width:52mm">Rol en el proyecto</th><th>Áreas de responsabilidad</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Pere Brau</strong><br/><span style="color:#7f8c8d;font-size:8.5pt">PB</span></td><td>Arquitecto del modelo y del servidor</td><td>Define la arquitectura de datos y coordina el grupo. Es responsable final de la consistencia del modelo E/R, de la elección del servidor y del RAID y del cableado del centro de datos.</td></tr>
+    <tr><td><strong>Dhruva Mehta</strong><br/><span style="color:#7f8c8d;font-size:8.5pt">DM</span></td><td>Analista funcional y equipamiento de acceso</td><td>Identifica actores y casos de uso, elabora los flujos y el modelo relacional, y define el equipamiento de las vías de acceso.</td></tr>
+    <tr><td><strong>Boubacar Seck</strong><br/><span style="color:#7f8c8d;font-size:8.5pt">BS</span></td><td>Coordinador y ejecutor</td><td>Organiza el tablero de tareas, realiza el control de versiones, elige los elementos de red y los equipos de oficina, y avanza los módulos de reservas, la interfaz y las pruebas.</td></tr>
+  </tbody>
+</table>
+<p>El reparto queda así, contando las 38 líneas que tiene el Gantt (11 fases y 27 subtareas): <strong>13 tareas para Pere</strong>, <strong>13 para Dhruva</strong> y <strong>12 para Boubacar</strong>.</p>
+<p>La coordinación es transversal y no depende de un solo cargo: Boubacar mantiene el tablero actualizado, Pere resuelve las dependencias técnicas del modelo y del servidor, y Dhruva vigila que el análisis funcional y el equipamiento de acceso queden alineados. Cualquiera puede pedir una revisión cruzada, y así es más difícil que un error de arquitectura llegue hasta la implementación.</p>
+
+<h2 id="s5.6">5.6 Hitos y criterios de aceptación</h2>
+<p>Los hitos son los puntos de control donde se verifica que el proyecto avanza correctamente. Cada hito se revisa en la reunión semanal del grupo.</p>
+<table class="data">
+  <thead><tr><th class="num" style="width:12mm">Código</th><th style="width:52mm">Hito</th><th style="width:34mm">Fecha</th><th style="width:22mm">Tareas</th><th>Criterio de superación</th></tr></thead>
+  <tbody>
+    <tr><td class="num">H1</td><td><strong>Modelo E/R validado</strong></td><td>Final de la semana 3</td><td>T3, T4</td><td>Ninguna entidad ni relación sin documentar y todos los casos de uso cubiertos.</td></tr>
+    <tr><td class="num">H2</td><td><strong>Esquema funcional completo</strong></td><td>Final de la semana 4</td><td>T5, T6, T7</td><td>Los tres flujos dibujados y el catálogo de casos de uso completo.</td></tr>
+    <tr><td class="num">H3</td><td><strong>Equipamiento definido</strong></td><td>Final de la semana 4</td><td>T10 a T16</td><td>Servidor, red, dispositivos de acceso y equipos de oficina decididos, con las características mínimas exigidas.</td></tr>
+    <tr><td class="num">H4</td><td><strong>Planificación cerrada</strong></td><td>Final de la semana 5</td><td>T8, T9</td><td>Tablero de tareas, Gantt con la secuencia de las semanas y roles asignados.</td></tr>
+    <tr><td class="num">H5</td><td><strong>Documento entregable</strong></td><td>Semana 5</td><td>T17</td><td>Documento final revisado y unificado.</td></tr>
+    <tr><td class="num">H6</td><td><strong>Exposición oral</strong></td><td>Semana 7</td><td>Fase 11</td><td>Presentación defendida dentro del tiempo establecido (entre 5 y 10 minutos).</td></tr>
+  </tbody>
+</table>
+
+<h2 id="s5.7">5.7 Trazabilidad entre tareas y asignaturas</h2>
+<p>Una de las decisiones de diseño del proyecto es que <strong>implique varias asignaturas del curso</strong>, y no solo la del módulo de proyecto. La tabla siguiente cierra esa cadena: para cada tarea indica qué asignaturas se están trabajando y dónde queda el resultado entregado.</p>
+<table class="data compact fluida">
+  <thead><tr><th style="width:12mm">Tarea</th><th style="width:58mm">Nombre</th><th class="num" style="width:18mm">Maq.</th><th class="num" style="width:16mm">ASO</th><th class="num" style="width:14mm">SX</th><th class="num" style="width:14mm">SAD</th><th>Entregable</th></tr></thead>
+  <tbody>
+    <tr><td class="num">2.1</td><td>2.1 Criterios y dimensionado</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td class="num" style="color:#d5dbe2">·</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td></td></tr>
+    <tr><td class="num">2.2</td><td>2.2 Servidor y RAID</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td class="num" style="color:#d5dbe2">·</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td></td></tr>
+    <tr><td class="num">2.3</td><td>2.3 Elementos de red</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td class="num" style="color:#d5dbe2">·</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td></td></tr>
+    <tr><td class="num">2.4</td><td>2.4 Dispositivos de acceso</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td class="num" style="color:#d5dbe2">·</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td></td></tr>
+    <tr><td class="num">2.5</td><td>2.5 Equipos de oficina</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td class="num" style="color:#d5dbe2">·</td><td></td></tr>
+    <tr><td class="num">2.6</td><td>2.6 Cableado y rack</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td class="num" style="color:#d5dbe2">·</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td class="num" style="color:#d5dbe2">·</td><td></td></tr>
+    <tr><td class="num">2.7</td><td>2.7 Monitorización y mantenimiento</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td></td></tr>
+    <tr><td class="num">1.1</td><td>1.1 Análisis de requisitos</td><td class="num" style="color:#d5dbe2">·</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td></td></tr>
+    <tr><td class="num">1.2</td><td>1.2 Actores y casos de uso</td><td class="num" style="color:#d5dbe2">·</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td class="num" style="color:#d5dbe2">·</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td></td></tr>
+    <tr><td class="num">1.3</td><td>1.3 Modelo E/R</td><td class="num" style="color:#d5dbe2">·</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td class="num" style="color:#d5dbe2">·</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td></td></tr>
+    <tr><td class="num">1.7</td><td>1.7 Reglas de negocio</td><td class="num" style="color:#d5dbe2">·</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td></td></tr>
+    <tr><td class="num">4.3</td><td>4.3 Preparación del servidor (LAMP + SSL)</td><td class="num" style="color:#d5dbe2">·</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td></td></tr>
+    <tr><td class="num">8.1</td><td>8.1 Integración con el lector óptico</td><td class="num" style="color:#d5dbe2">·</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td class="num" style="color:#d5dbe2">·</td><td></td></tr>
+    <tr><td class="num">9</td><td>9. Seguridad, copias de seguridad y monitorización</td><td class="num" style="color:#d5dbe2">·</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td class="num" style="color:#1E8449;font-weight:700">●</td><td></td></tr>
+  </tbody>
+</table>
+<div class="legend">
+  <span><i style="background:#1E8449"></i> ● la asignatura trabaja de forma directa en esa tarea</span>
+  <span><i style="background:#d5dbe2"></i> · no interviene</span>
+</div>
+<div class="note info">
+  <b>Cómo se lee.</b> <strong>Maq.</strong> es Fonaments de Maquinari, la asignatura de primer año que da contenido al capítulo 4; <strong>ASO</strong>, Administración de Sistemas Operativos; <strong>SX</strong>, Servicios de Red e Internet; <strong>SAD</strong>, Seguridad y Alta disponibilidad. Ninguna de las cinco queda fuera del proyecto: cada una tiene tareas propias, y el proyecto es el punto donde se cruzan.
+</div>
+
+<h1 class="section" id="s6">6. Conclusión y trabajo futuro</h1>
+
+<h2 id="s6.1">6.1 Resultados alcanzados</h2>
+<p>Este sprint ha cerrado la fase de diseño conceptual y ha dejado el proyecto preparado para empezar a implementar. Los entregables son:</p>
+<ul>
+  <li><strong>Documento</strong> (este): el esquema funcional —31 casos de uso priorizados, tres flujos y la máquina de estados— y el modelo de datos con 10 entidades, 15 relaciones, 14 claves foráneas y 28 reglas de negocio verificables.</li>
+  <li><strong>Equipamiento</strong>: criterios de selección y dimensionado, el servidor con el RAID 6 justificado, los elementos de red y las siete VLAN, los equipos de la oficina, los dispositivos de cada vía de acceso, el conexionado del rack y el plan de monitorización y mantenimiento.</li>
+  <li><strong>Plan del proyecto</strong>: 11 fases y 27 subtareas con priorización MoSCoW, secuenciación documentada, reparto de roles, hitos de control y trazabilidad con las asignaturas del curso.</li>
+  <li><strong>Presentación</strong> para la exposición oral, con el guion de lo que explica cada componente.</li>
+</ul>
+<p>Las seis decisiones de diseño del apartado 1.3 están justificadas por escrito, de modo que no haya que reconsiderarlas a mitad del desarrollo. Y como aspecto positivo, el modelo permite derivar el modelo relacional de forma directa, sin que haya que introducir entidades adicionales durante la fase de diseño técnico.</p>
+
+<h2 id="s6.2">6.2 Riesgos identificados y mitigaciones</h2>
+<p>Al elaborar la planificación identificamos ocho riesgos, todos con su mitigación prevista. Los tres primeros son los que pueden hacer caer la entrega, y por eso son también los que tienen la mitigación más fuerte.</p>
+<table class="data fluida">
+  <thead><tr><th class="num" style="width:12mm">Riesgo</th><th>Descripción</th><th class="num" style="width:18mm">Prob.</th><th class="num" style="width:20mm">Impacto</th><th>Mitigación</th></tr></thead>
+  <tbody>
+    <tr><td class="num"><strong>R1</strong></td><td>Ambigüedad del enunciado sobre la política de entrada al parking</td><td class="num">Media</td><td class="num">Alta</td><td>Se deja constancia de la decisión adoptada (opción A) con su justificación, para que la respuesta sea valorable aunque el profesor hubiera previsto otra opción.</td></tr>
+    <tr><td class="num"><strong>R2</strong></td><td>Solapamiento de tareas entre los tres miembros</td><td class="num">Media</td><td class="num">Media</td><td>Tablero Trello con un único responsable por tarjeta y revisión semanal de la carga de trabajo.</td></tr>
+    <tr><td class="num"><strong>R3</strong></td><td>Retraso en la definición del modelo de datos</td><td class="num">Alta</td><td class="num">Alta</td><td>El modelo E/R se resuelve en la primera semana, ya que es la dependencia más crítica de toda la planificación.</td></tr>
+    <tr><td class="num"><strong>R4</strong></td><td>Sobrecarga del coordinador en las tareas de documentación</td><td class="num">Baja</td><td class="num">Media</td><td>La redacción se reparte entre los tres miembros; la revisión final es una sola tarea de dos semanas.</td></tr>
+    <tr><td class="num"><strong>R5</strong></td><td>Incorporación tardía de los comentarios del profesor</td><td class="num">Media</td><td class="num">Media</td><td>La revisión se hace al final de la semana 5, dejando margen para reorientar los módulos del Sprint 2.</td></tr>
+    <tr><td class="num"><strong>R6</strong></td><td>El lector de matrícula lee mal en condiciones reales</td><td class="num">Media</td><td class="num">Alta</td><td>Se exige que el equipo lea con luz escasa, se prueba antes de comprarlo y, si falla, la vía queda en modo manual con registro de la incidencia.</td></tr>
+    <tr><td class="num"><strong>R7</strong></td><td>El coste del equipamiento se dispara al pedir precios</td><td class="num">Media</td><td class="num">Media</td><td>Solo se fija el equipamiento, no el precio: se piden tres ofertas y se comparan con los cuatro criterios del apartado 4.1.</td></tr>
+    <tr><td class="num"><strong>R8</strong></td><td>Un equipamiento no cabe en el rack previsto</td><td class="num">Baja</td><td class="num">Media</td><td>El conexionado se calcula en unidades U en el apartado 4.2 y el rack se dimensiona con margen.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="s6.3">6.3 Continuidad en el Sprint 2</h2>
+<p>La planificación que refleja el Gantt no acaba en el Sprint 1: las semanas 4 a 7 ya contemplan el diseño técnico y el inicio del desarrollo. El Sprint 2 deberá abordar, en este orden:</p>
+<ol>
+  <li>El modelo relacional y el script <code>CREATE TABLE</code> derivado del modelo E/R de este documento, incluidas las tres tablas de hardware.</li>
+  <li>La preparación del servidor con Apache, PHP, MySQL y certificado SSL, sobre el hardware elegido en el capítulo 4.</li>
+  <li>El montaje físico: conexionado del rack, etiquetado de puertos y parametrización de los lectores de matrícula.</li>
+  <li>El módulo de usuarios (autenticación, perfil, vehículos y métodos de pago), que es la base de cualquier otra funcionalidad.</li>
+  <li>El módulo de reservas, con el motor de precios, la generación del PDF y la integración con la pasarela de pago.</li>
+  <li>El control de acceso con lectura de matrícula, el cálculo de excesos y el inventario de dispositivos instalados.</li>
+</ol>
+<div class="note">
+  <b>Ventaja para el Sprint 2.</b> Las 28 reglas de negocio del apartado 3.5 se pueden convertir directamente en casos de prueba de aceptación, el modelo da el <code>CREATE TABLE</code> sin nada que decidir por el camino y el equipamiento ya está definido. Esto reduce el riesgo de descubrir errores de lógica o de dimensionado cuando el sistema ya esté en producción.
+</div>
+
+<h1 class="section" id="sAnexoA">Anexo A. Agentes de herramientas de IA empleados</h1>
+<p>El enunciado del proyecto pide indicar las herramientas de inteligencia artificial empleadas como apoyo, distinguiendo las partes realizadas con IA de las elaboradas de manera autónoma, y hacer constar los <em>prompts</em> utilizados. Se hace en los dos anexos siguientes.</p>
+<table class="data credits fluida">
+  <thead><tr><th style="width:44mm">Herramienta</th><th>Partes realizadas con IA</th><th>Revisión y correcciones humanas</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><strong>Modelo de lenguaje asistido por IA</strong><br/><span style="color:#7f8c8d;font-size:8.5pt">Qwen Chat, modelo Qwen3-Max</span></td>
+      <td>Estructura inicial del enunciado, listado preliminar de casos de uso y primera versión del modelo E/R, usada como punto de partida.</td>
+      <td>Corrección de errores en la cardinalidad de las relaciones, incorporación de la entidad TARIFA como entidad independiente, definición de la política de entrada, redacción de la máquina de estados y de las reglas de negocio, y elaboración íntegra de los diagramas y de la planificación que refleja el Gantt.</td>
+    </tr>
+    <tr>
+      <td><strong>Agente de programación asistida</strong><br/><span style="color:#7f8c8d;font-size:8.5pt">opencode, modelo SpaceBunnyFree</span></td>
+      <td>Redacción de los apartados de equipamiento, generación de los diagramas en Graphviz y de los ficheros que los construyen, y ampliación del modelo E/R con la entidad DISPOSITIVO.</td>
+      <td>Revisión de la coherencia del modelo y de los diagramas, simplificación del capítulo de equipamiento para que solo contenga lo verificable, y comprobación de que las cifras y los criterios de cada tabla encajan con el resto del documento.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2 id="sAnexoA1">A.1 Prompts utilizados</h2>
+<p>Se listan los <em>prompts</em> principales, en el orden en que se usaron. Los textos concretos de cada intercambio se conservan en el historial del proyecto.</p>
+<table class="data compacta fluida">
+  <thead><tr><th style="width:14mm">#</th><th style="width:78mm">Prompt (resumido)</th><th>Para qué se usó</th></tr></thead>
+  <tbody>
+    <tr><td class="num">1</td><td>«Lee el enunciado del proyecto de los aparcamientos y propón un listado de casos de uso, un modelo de entidades y una planificación por fases.»</td><td>Punto de partida del esquema funcional y del modelo E/R.</td></tr>
+    <tr><td class="num">2</td><td>«Genera el DOT de este diagrama de casos de uso, con las relaciones «include» y «extend» bien puestas.»</td><td>Generar los tres diagramas de casos de uso por área.</td></tr>
+    <tr><td class="num">3</td><td>«Convierte este modelo de datos en un diagrama E/R legible, con la clave primaria subrayada y las claves foráneas marcadas.»</td><td>Generar el diagrama del modelo y decidir la notación (finalmente Chen).</td></tr>
+    <tr><td class="num">4</td><td>«Rediseña este diagrama para que se lea en una página A4: reduce el número de columnas y fuerza el orden de las filas.»</td><td>Mejorar la legibilidad de los diagramas de casos de uso.</td></tr>
+    <tr><td class="num">5</td><td>«Escribe el apartado de equipamiento del proyecto: qué servidor, qué elementos de red y qué dispositivos de acceso necesita, y por qué se elige cada uno.»</td><td>Redactar el capítulo 4 a partir de los criterios de selección.</td></tr>
+    <tr><td class="num">6</td><td>«Con estas tareas, ordénalas por prioridad y dependencia y genera el diagrama de Gantt.»</td><td>Construir el Gantt y la tabla de secuenciación.</td></tr>
+    <tr><td class="num">7</td><td>«Resume el guion de la exposición oral para que quepa en ocho minutos y ajustalo al orden de las diapositivas.»</td><td>Escribir las notas del orador de la presentación.</td></tr>
+  </tbody>
+</table>
+<div class="note info">
+  <b>Compromiso del grupo.</b> Todos los diagramas, las decisiones de diseño, las reglas de negocio y el texto del documento han sido revisados y asumidos por el grupo. Las herramientas de IA se han utilizado como asistente de trabajo y en ningún caso como sustituto del análisis ni de la decisión técnica.
+</div>
+
+<h1 class="section" id="sAnexoB">Anexo B. Fuentes consultadas</h1>
+<table class="data compacta fluida">
+  <thead><tr><th style="width:56mm">Fuente</th><th>Qué se ha tomado de ella</th></tr></thead>
+  <tbody>
+    <tr><td>Enunciado del Proyecto 1 «Parkings» (Moodle ViB, curso 2026-27)</td><td>Requisitos funcionales, la lista de tablas mínimas del enunciado, las condiciones del control de acceso por matrícula y las exigencias de infraestructura (RAID, copias de seguridad, SSL, monitorización).</td></tr>
+    <tr><td>Apuntes de las asignaturas ASIX2 0374, 0375, 0378 y 0379</td><td>Criterios con los que se revisa un servidor, un diseño de red segmentado en VLAN, un plan de copias de seguridad y la estructura de una planificación por fases.</td></tr>
+    <tr><td>ISO/IEC 27001:2022 — <em>Seguridad de la información</em></td><td>Referencia para el criterio de acceso a la información y para la separación de datos sensibles en la base de datos (apartado 3.5).</td></tr>
+    <tr><td>ISO 22301:2019 — <em>Seguridad de la continuidad de negocio</em></td><td>Referencia para el diseño de las copias de seguridad y de la prueba de restauración (apartado 4.6).</td></tr>
+    <tr><td>ISO/IEC 11801 — <em>Cableado de instalaciones de tecnología de la información</em></td><td>Longitud máxima del enlace permanente y topología en estrella de la instalación de cableado (apartados 4.3 y 4.6).</td></tr>
+    <tr><td>IEEE 802.1Q — <em>Virtual LANs</em></td><td>Definición de VLAN, etiquetas y segmentación, que es la base de la red del proyecto (apartado 4.3).</td></tr>
+    <tr><td>IEEE 802.3ad — <em>Link Aggregation</em></td><td>Agregación de enlaces del servidor al switch, para no depender de un solo enlace de red.</td></tr>
+    <tr><td>RFC 3411 a RFC 3418 — <em>SNMP</em></td><td>Gestión de switches y demás equipos de red para la monitorización (apartado 4.6).</td></tr>
+    <tr><td>RFC 8446 — <em>TLS 1.3</em></td><td>Canal seguro entre los dispositivos de la vía y el servidor de aplicación.</td></tr>
+    <tr><td>Peter Chen (1976) — <em>The Entity-Relationship Model</em></td><td>Notación del modelo de datos del apartado 3 (entidades, relaciones, atributos y cardinalidades).</td></tr>
+  </tbody>
+</table>
+<div class="note">
+  <b>Sobre las fichas de producto.</b> Las características concretas de los lectores de matrícula, del servidor y de los elementos de red <strong>no</strong> se dan en este documento: se pedirán a los proveedores en el Sprint 2, cuando se cierre el presupuesto. Lo que sí queda fijado son las características mínimas exigidas, que es lo que permite comparar ofertas.
+</div>
+
+<h1 class="section" id="sAnexoC">Anexo C. Herramientas de gestión de tareas</h1>
+<p>La planificación se gestiona con un tablero compartido y con el diagrama de Gantt del apartado 5.4, que se genera a partir de la misma lista de tareas. Así, si una tarea cambia de fecha o de responsable en el tablero, el cambio se ve en el Gantt.</p>
+<table class="data compacta fluida">
+  <thead><tr><th style="width:40mm">Herramienta</th><th>Para qué se usa</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Tablero de tareas (Trello)</strong></td><td>Una tarjeta por tarea, con su responsable, su etiqueta de prioridad (P1, P2, P3) y su fecha. Columnas: <em>Por hacer</em>, <em>En curso</em>, <em>En revisión</em> y <em>Hecho</em>. Es la herramienta con la que se trabaja a diario.</td></tr>
+    <tr><td><strong>Diagrama de Gantt</strong> (apartado 5.4)</td><td>Vista global de las 5 semanas y del color de cada miembro. Es la vista que se usa en las reuniones del grupo; el orden en que encadenan las tareas se explica en la tabla del apartado 5.3.</td></tr>
+    <tr><td><strong>Repositorio Git</strong></td><td>Código de la aplicación, ficheros que generan los diagramas y versiones del documento. Rama <code>main</code> para lo estable y <code>develop</code> para el trabajo en curso.</td></tr>
+    <tr><td><strong>Fichero de tareas del proyecto</strong></td><td>Lista maestra en formato tabla de la que salen el Gantt y las tablas de los apartados 5.2 y 5.3, para que no se desincronicen entre sí.</td></tr>
+  </tbody>
+</table>
+
+<h3 id="sAnexoC1">C.1 Estructura del tablero de Trello</h3>
+<p>El tablero existe y se trabaja a diario sobre él. Estas son sus columnas y sus etiquetas, que son las mismas que se describen en el apartado 5.1.</p>
+<table class="data compacta fluida">
+  <thead><tr><th style="width:38mm">Columna</th><th>Qué contiene</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Por hacer</strong></td><td>Tareas planificadas y todavía no empezadas. Es la lista de la que sale el backlog de la semana siguiente.</td></tr>
+    <tr><td><strong>En curso</strong></td><td>Tareas con trabajo en curso. Solo puede haber una por responsable, para que el solapamiento se vea.</td></tr>
+    <tr><td><strong>En revisión</strong></td><td>Tareas terminadas y a la espera de que otro miembro las compruebe antes de pasar a <em>Hecho</em>.</td></tr>
+    <tr><td><strong>Hecho</strong></td><td>Tareas cerradas, con su criterio de aceptación cumplido. Es el histórico del sprint.</td></tr>
+  </tbody>
+</table>
+<table class="data compacta fluida">
+  <thead><tr><th style="width:26mm">Etiqueta</th><th>Significado</th></tr></thead>
+  <tbody>
+    <tr><td><strong>P1 · Crítica</strong></td><td>Sin esto no se puede continuar: bloquea otras tareas.</td></tr>
+    <tr><td><strong>P2 · Alta</strong></td><td>Necesaria para la calidad de la entrega, pero paralelizable.</td></tr>
+    <tr><td><strong>P3 · Media</strong></td><td>Mejora el resultado; se puede aplazar si el tiempo lo impone.</td></tr>
+  </tbody>
+</table>
+
+<div class="note warn">
+  <b>PENDIENTE DE ADJUNTAR ANTES DE LA ENTREGA: captura del tablero de Trello.</b> Este anexo describe la estructura del tablero, pero todavía no incluye la imagen. Hay que añadirla antes de subir el documento: debe verse el tablero completo con las cuatro columnas (<em>Por hacer</em>, <em>En curso</em>, <em>En revisión</em> y <em>Hecho</em>), con una tarjeta por tarea, la etiqueta de prioridad P1, P2 o P3 visible en cada tarjeta y el responsable asignado. Sin esa captura, el criterio «utiliza una herramienta de gestión de tareas» queda sin evidencia gráfica, aunque el tablero exista y funcione.
+</div>
+<div class="note info">
+  <b>Acceso al tablero.</b> El tablero se comparte con el profesor mediante el enlace del curso, de modo que se puede abrir directamente sin necesidad de credenciales adicionales. El enlace va en el mensaje de entrega, junto con la fecha en que se exportó la captura.
+</div>
+
+<div class="signs">
+  <div><div class="line"></div><div class="name">Pere Brau Martínez</div>Grupo 6 &middot; ASIX2 0379</div>
+  <div><div class="line"></div><div class="name">Mehta, Dhruva Pankajkumar</div>Grupo 6 &middot; ASIX2 0379</div>
+  <div><div class="line"></div><div class="name">Seck, Boubacar</div>Grupo 6 &middot; ASIX2 0379</div>
+</div>
+
+</body>
+</html>

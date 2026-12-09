@@ -1,0 +1,73 @@
+digraph casos_us {
+  graph [rankdir=LR, nodesep=0.3, ranksep=1.2, fontname="DejaVu Sans", fontsize=11, bgcolor=transparent, splines=ortho, newrank=true, compound=true];
+  node [shape=plaintext, fontname="DejaVu Sans", fontsize=9, margin="0.12,0.08"];
+  edge [fontname="DejaVu Sans", fontsize=8, color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.6, penwidth=1.0];
+  labelloc="t"; label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="6"><TR><TD><FONT POINT-SIZE="14" COLOR="#12365C"><B>Esquema funcional del sistema</B></FONT></TD><TD><FONT POINT-SIZE="8" COLOR="#5D6D7E">actores, áreas y casos de uso de cada área</FONT></TD></TR></TABLE>>;
+  A_visitante [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#DCE9F8" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="10">Visitante no registrado</FONT></TD></TR>
+  </TABLE>>];
+  A_cliente [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#DCE9F8" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="10">Cliente / Usuario registrado</FONT></TD></TR>
+  </TABLE>>];
+  A_admin [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#DCE9F8" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="10">Administrador</FONT></TD></TR>
+  </TABLE>>];
+  A_sistema [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#E8F1FB" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="10">Sistema de control de acceso</FONT></TD></TR>
+  </TABLE>>];
+  A_pasarela [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#E8F1FB" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="10">Pasarela de pago</FONT></TD></TR>
+  </TABLE>>];
+  cliente [label=<
+<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0" COLOR="#5D8AC9" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+  <TR><TD BGCOLOR="#F5F9FF" CELLPADDING="6"><FONT COLOR="#1A4E89" POINT-SIZE="12"><B>ÁREA CLIENTE</B></FONT></TD></TR>
+  <TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="3"><FONT POINT-SIZE="9" COLOR="#1A2332">Registrarse</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="3" BGCOLOR="#F8FAFC"><FONT POINT-SIZE="9" COLOR="#1A2332">Iniciar sesión</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="3"><FONT POINT-SIZE="9" COLOR="#1A2332">Cerrar sesión</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="3" BGCOLOR="#F8FAFC"><FONT POINT-SIZE="9" COLOR="#1A2332">Recuperar contraseña</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="3"><FONT POINT-SIZE="9" COLOR="#1A2332">Modificar datos personales</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="3" BGCOLOR="#F8FAFC"><FONT POINT-SIZE="9" COLOR="#1A2332">Gestionar vehículos</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="3"><FONT POINT-SIZE="9" COLOR="#1A2332">Gestionar métodos de pago</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="3" BGCOLOR="#F8FAFC"><FONT POINT-SIZE="9" COLOR="#1A2332">Consultar aparcamientos y disponibilidad</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="3"><FONT POINT-SIZE="9" COLOR="#1A2332">Seleccionar horario y consultar precio</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="3" BGCOLOR="#F8FAFC"><FONT POINT-SIZE="9" COLOR="#1A2332">Confirmar reserva y pagar</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="3"><FONT POINT-SIZE="9" COLOR="#1A2332">Descargar PDF de la reserva</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="3" BGCOLOR="#F8FAFC"><FONT POINT-SIZE="9" COLOR="#1A2332">Consultar mis reservas</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="3"><FONT POINT-SIZE="9" COLOR="#1A2332">Cancelar reserva</FONT></TD></TR>
+</TABLE>>];
+  admin [label=<
+<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0" COLOR="#A569BD" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+  <TR><TD BGCOLOR="#FBF7FC" CELLPADDING="6"><FONT COLOR="#6C3483" POINT-SIZE="12"><B>ÁREA DE ADMINISTRACIÓN</B></FONT></TD></TR>
+  <TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="3"><FONT POINT-SIZE="9" COLOR="#1A2332">Dar de alta / modificar aparcamientos</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="3" BGCOLOR="#F8FAFC"><FONT POINT-SIZE="9" COLOR="#1A2332">Gestionar plazas y tipos de plaza</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="3"><FONT POINT-SIZE="9" COLOR="#1A2332">Configurar tarifas</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="3" BGCOLOR="#F8FAFC"><FONT POINT-SIZE="9" COLOR="#1A2332">Visualizar y buscar reservas</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="3"><FONT POINT-SIZE="9" COLOR="#1A2332">Modificar reserva</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="3" BGCOLOR="#F8FAFC"><FONT POINT-SIZE="9" COLOR="#1A2332">Cancelar reserva</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="3"><FONT POINT-SIZE="9" COLOR="#1A2332">Consultar entradas y salidas</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="3" BGCOLOR="#F8FAFC"><FONT POINT-SIZE="9" COLOR="#1A2332">Consultar plazas ocupadas</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="3"><FONT POINT-SIZE="9" COLOR="#1A2332">Generar informes básicos</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="3" BGCOLOR="#F8FAFC"><FONT POINT-SIZE="9" COLOR="#1A2332">Gestionar administradores</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="3"><FONT POINT-SIZE="9" COLOR="#1A2332">Gestionar inventario de hardware</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="3" BGCOLOR="#F8FAFC"><FONT POINT-SIZE="9" COLOR="#1A2332">Consultar estado de los dispositivos</FONT></TD></TR>
+</TABLE>>];
+  acceso [label=<
+<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0" COLOR="#48C9B0" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+  <TR><TD BGCOLOR="#F4FCFA" CELLPADDING="6"><FONT COLOR="#117864" POINT-SIZE="12"><B>ÁREA DE CONTROL DE ACCESO</B></FONT></TD></TR>
+  <TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="3"><FONT POINT-SIZE="9" COLOR="#1A2332">Leer matrícula</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="3" BGCOLOR="#F8FAFC"><FONT POINT-SIZE="9" COLOR="#1A2332">Identificar vehículo</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="3"><FONT POINT-SIZE="9" COLOR="#1A2332">Validar reserva activa</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="3" BGCOLOR="#F8FAFC"><FONT POINT-SIZE="9" COLOR="#1A2332">Abrir barrera</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="3"><FONT POINT-SIZE="9" COLOR="#1A2332">Registrar entrada / salida</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="3" BGCOLOR="#F8FAFC"><FONT POINT-SIZE="9" COLOR="#1A2332">Detectar exceso de tiempo</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" BALIGN="LEFT" CELLPADDING="3"><FONT POINT-SIZE="9" COLOR="#1A2332">Cobrar importe adicional</FONT></TD></TR>
+</TABLE>>];
+  { rank=same; cliente; admin; acceso; }
+  A_visitante -> cliente [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.6];
+  A_cliente -> cliente [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.6];
+  A_admin -> admin [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.6];
+  A_sistema -> acceso [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.6];
+  A_pasarela -> acceso [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.6];
+  A_pasarela -> cliente [label="confirmar pago", color="#B9770E", fontcolor="#B9770E", arrowsize=0.6, style=dashed, fontsize=8, fontname="DejaVu Sans"];
+  A_pasarela -> acceso [label="cobro del exceso", color="#B9770E", fontcolor="#B9770E", arrowsize=0.6, style=dashed, fontsize=8, fontname="DejaVu Sans"];
+}

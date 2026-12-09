@@ -1,0 +1,259 @@
+/* =========================================================================
+   Presentacion del Sprint 1 - 16:9 (297 x 167 mm)
+   Se imprime a PDF con Chrome headless. El bloque .notas es la guia del
+   orador: se imprime debajo de cada diapositiva y no se proyecta.
+   ========================================================================= */
+
+@page { size: 297mm 167mm; margin: 0; }
+
+:root {
+  --navy: #1a4e89;
+  --navy-dark: #12365c;
+  --ink: #1a2332;
+  --muted: #5d6d7e;
+  --line: #d5dbe2;
+  --bg-soft: #f5f7fa;
+  --client: #1a4e89;
+  --admin: #6c3483;
+  --access: #117864;
+  --pay: #b9770e;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  font-family: "DejaVu Sans", "Liberation Sans", sans-serif;
+  color: var(--ink);
+  margin: 0;
+  font-size: 13pt;
+  line-height: 1.5;
+}
+
+/* ---------- Diapositiva ---------- */
+.slide {
+  position: relative;
+  width: 297mm;
+  height: 167mm;
+  padding: 13mm 16mm 15mm;
+  page-break-after: always;
+  overflow: hidden;
+  background: #fff;
+  border-top: 3mm solid var(--navy);
+}
+.slide:last-of-type { page-break-after: auto; }
+
+/* ---------- Cabecera ---------- */
+.slide h1 {
+  font-size: 25pt;
+  line-height: 1.15;
+  color: var(--navy);
+  margin: 0 0 1mm;
+}
+.slide h1 .n {
+  display: inline-block;
+  font-size: 13pt;
+  color: #fff;
+  background: var(--navy);
+  border-radius: 2mm;
+  padding: .6mm 2.4mm;
+  margin-right: 3mm;
+  vertical-align: 2.5mm;
+}
+.slide .kicker {
+  font-size: 10.5pt;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  color: var(--muted);
+  margin: 0 0 4mm;
+}
+
+/* ---------- Contenido ---------- */
+.slide p { margin: 0 0 4mm; }
+.slide ul { margin: 0 0 3mm; padding-left: 6mm; }
+.slide li { margin-bottom: 2.6mm; }
+.slide strong { color: #10233a; }
+code, .mono {
+  font-family: "DejaVu Sans Mono", monospace;
+  font-size: 9.5pt;
+  background: var(--bg-soft);
+  border: .2mm solid var(--line);
+  border-radius: 1mm;
+  padding: 0 1mm;
+}
+.slide code { color: #6c3483; }
+
+.cols { display: flex; gap: 7mm; align-items: flex-start; }
+.cols > * { flex: 1 1 0; min-width: 0; }
+
+/* ---------- Portada ---------- */
+.cover {
+  width: 297mm;
+  height: 167mm;
+  padding: 20mm 18mm 14mm;
+  page-break-after: always;
+  background: #fff;
+  border-top: 7mm solid var(--navy);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.cover .inst {
+  font-size: 10pt; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--muted);
+}
+.cover .inst b { color: var(--navy); letter-spacing: .06em; }
+.cover h1 {
+  font-size: 34pt; line-height: 1.12; color: var(--navy);
+  margin: 8mm 0 5mm;
+}
+.cover .rule { height: 1.4mm; width: 52mm; background: var(--accent, #2e86c1); margin-bottom: 5mm; }
+.cover h2 { font-size: 14pt; font-weight: 400; color: var(--muted); margin: 0; }
+.cover .members { display: flex; gap: 8mm; margin-top: 4mm; }
+.cover .members div { flex: 1 1 0; }
+.cover .members dt {
+  font-size: 8.5pt; text-transform: uppercase; letter-spacing: .08em;
+  color: var(--muted); margin-bottom: 1mm;
+}
+.cover .members dd { margin: 0; font-weight: 700; font-size: 11.5pt; }
+.cover .members dd span { font-weight: 400; color: var(--muted); font-size: 9.5pt; }
+.cover .foot {
+  display: flex; justify-content: space-between;
+  border-top: .3mm solid var(--line); padding-top: 3mm;
+  font-size: 9.5pt; color: var(--muted);
+}
+
+/* ---------- Tarjetas ---------- */
+.card {
+  border: .3mm solid var(--line);
+  border-left: 1.6mm solid var(--navy);
+  border-radius: 1mm;
+  padding: 4mm 4.5mm;
+  margin-bottom: 4mm;
+  background: #fff;
+}
+.card h3 { font-size: 13.5pt; color: var(--navy); margin: 0 0 1.5mm; }
+.card p { font-size: 12pt; color: #34495e; margin: 0; }
+.card.client { border-left-color: var(--client); }
+.card.client h3 { color: var(--client); }
+.card.admin { border-left-color: var(--admin); }
+.card.admin h3 { color: var(--admin); }
+.card.access { border-left-color: var(--access); }
+.card.access h3 { color: var(--access); }
+.card.pay { border-left-color: var(--pay); }
+.card.pay h3 { color: var(--pay); }
+/* Variante compacta: para las diapositivas con figura + tabla, donde el alto
+   disponible es el que manda (la diapositiva recorta lo que se pasa). */
+.card.compact { padding: 2.4mm 3mm; margin-bottom: 0; }
+.card.compact h3 { font-size: 11pt; margin: 0 0 1mm; }
+.card.compact p { font-size: 9.5pt; line-height: 1.35; }
+
+.big {
+  font-size: 34pt; font-weight: 700; color: var(--navy);
+  line-height: 1; margin-bottom: 1mm;
+}
+.big small { font-size: 12.5pt; font-weight: 400; color: var(--muted); display: block; margin-top: 1.5mm; }
+
+/* ---------- Cifras ---------- */
+.stats { display: flex; gap: 5mm; }
+.stats > div {
+  flex: 1 1 0; text-align: center;
+  border: .3mm solid var(--line); border-radius: 1mm;
+  padding: 6mm 2mm; background: var(--bg-soft);
+}
+.stats b { display: block; font-size: 30pt; color: var(--navy); line-height: 1; }
+.stats span { font-size: 10.5pt; color: var(--muted); }
+
+/* ---------- Figuras ---------- */
+figure { margin: 0; text-align: center; }
+figure img { display: block; margin: 0 auto; }
+/* El limite de alto va en la imagen, no en la figura: si se fija tambien en
+   la figura el figcaption se sale y se solapa con el bloque siguiente. */
+/* Los SVG se generan sin width/height (los controla el CSS), asi que no tienen
+   tamano intrinseco: hay que fijar el ancho explicitamente y dejar que la
+   altura se deduzca de la proporcion, con object-fit para que el max-height
+   no deforme la imagen. */
+figure.fit img,
+figure.fit-wide img,
+figure.fit-flow img {
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+figure.fit img { max-height: 100mm; }
+figure.fit-wide img { max-height: 84mm; }
+figure.fit-flow img { max-height: 92mm; }
+figure.fit-flow figcaption { margin-top: 2mm; }
+/* Columnas de la diapositiva de flujos: la figura manda */
+.col-fig { flex: 1.55 1 0 !important; }
+.col-txt { flex: 1 !important; }
+figcaption { font-size: 10.5pt; color: var(--muted); margin-top: 2.5mm; text-align: left; }
+figcaption b { color: var(--navy); }
+
+.legend { display: flex; flex-wrap: wrap; gap: 2mm 6mm; font-size: 9.5pt; color: var(--muted); margin-top: 3mm; }
+.legend i { display: inline-block; width: 3.5mm; height: 3.5mm; border-radius: .6mm; margin-right: 1.5mm; vertical-align: -.3mm; }
+
+/* ---------- Tablas ---------- */
+table.data { width: 100%; border-collapse: collapse; font-size: 11.5pt; }
+table.data th {
+  background: var(--navy); color: #fff; text-align: left;
+  padding: 2.4mm 2.6mm; font-weight: 600; border: .25mm solid var(--navy-dark);
+}
+table.data td { padding: 2.2mm 2.6mm; border: .25mm solid var(--line); vertical-align: top; }
+table.data tbody tr:nth-child(even) { background: #f8fafc; }
+table.data td.num, table.data th.num { text-align: center; width: 11mm; }
+table.data td.pk { color: #b03a2e; font-weight: 700; }
+table.data td.fk { color: #7d3c98; font-weight: 600; }
+table.data td.uq { color: #b9770e; font-weight: 600; }
+table.data td.nn { color: #5d6d7e; font-weight: 600; }
+table.data.sm { font-size: 11pt; }
+table.data.sm td.from { background: var(--bg-soft); font-weight: 600; }
+table.data.sm td.to { font-weight: 600; color: var(--navy); }
+table.data.sm td.ev { font-size: 9.5pt; color: var(--muted); }
+
+/* ---------- Gantt ---------- */
+.gantt { width: 100%; border-collapse: collapse; font-size: 10.5pt; }
+.gantt th { background: var(--navy); color: #fff; padding: 1.8mm; font-weight: 600; }
+.gantt th.chart { width: 42%; }
+.gantt td { padding: 1.5mm 1.6mm; border-bottom: .2mm solid var(--line); }
+.gantt tr.group td { background: #eef3f9; font-weight: 700; }
+.gantt td.num { text-align: center; width: 8mm; color: var(--muted); }
+.gantt td.prio { text-align: center; width: 11mm; font-weight: 600; }
+.gantt td.role { width: 13mm; }
+.gantt .chip {
+  display: inline-block; color: #fff; border-radius: 1mm;
+  font-size: 9.5pt; font-weight: 700; padding: .3mm 1.6mm;
+}
+.gantt .weeks { display: flex; }
+.gantt .weeks span { flex: 1 1 0; text-align: center; font-size: 9.5pt; }
+.gantt td.chart { position: relative; overflow: hidden; }
+.gantt td.chart .bar {
+  position: absolute; top: 1.4mm; height: 3.4mm; border-radius: .6mm;
+}
+/* Gantt compacto: la tabla de fases con las 11 filas no cabe en los 139 mm
+   utiles de la diapositiva con el alto de fila normal, y .slide recorta lo que
+   se pasa (overflow:hidden), asi que la ultima fila se perderia en el PDF. */
+table.gantt.compacto { font-size: 9pt; }
+table.gantt.compacto th { padding: .8mm; }
+table.gantt.compacto td { padding: .5mm .9mm; }
+table.gantt.compacto td.chart { height: 4.4mm; }
+table.gantt.compacto td.chart .bar { top: .6mm; height: 3mm; }
+table.gantt.compacto .chip { font-size: 8.5pt; padding: .2mm 1.2mm; }
+
+/* ---------- Notas del orador ---------- */
+.notas {
+  width: 297mm;
+  padding: 6mm 16mm 8mm;
+  background: #fffdf5;
+  border-top: .3mm dashed #d9c98a;
+  font-size: 9.5pt;
+  color: #5a5040;
+  page-break-after: always;
+}
+.notas b { color: #7e5109; }
+.notas::before {
+  content: "Guion del orador";
+  display: block;
+  font-size: 8pt; text-transform: uppercase; letter-spacing: .12em;
+  color: #b9975b; margin-bottom: 1.5mm;
+}
+.notas p { margin: 0 0 1.5mm; }

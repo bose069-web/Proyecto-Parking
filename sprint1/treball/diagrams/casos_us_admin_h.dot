@@ -1,0 +1,75 @@
+digraph casos_us_admin {
+  graph [rankdir=LR, nodesep=0.14, ranksep=0.3, fontname="DejaVu Sans", fontsize=15, bgcolor=transparent, splines=ortho, newrank=true, compound=true];
+  node [shape=plaintext, fontname="DejaVu Sans", fontsize=16, margin="0.12,0.08"];
+  edge [fontname="DejaVu Sans", fontsize=16, color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  labelloc="t"; label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="6"><TR><TD><FONT POINT-SIZE="18" COLOR="#6C3483"><B>Casos de uso · área de administración</B></FONT></TD></TR></TABLE>>;
+  A_admin [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#DCE9F8" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="17">Administrador</FONT></TD></TR>
+  </TABLE>>];
+  { rank=same; A_admin; }
+  subgraph cluster_admin {
+  label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="6"><TR><TD><FONT POINT-SIZE="17" COLOR="#6C3483"><B>ÁREA DE ADMINISTRACIÓN</B></FONT></TD></TR></TABLE>>;
+    color="#A569BD"; fillcolor="#FBF7FC"; style="rounded"; penwidth=1.6; margin=12;
+    a_park [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="16">Dar de alta / modificar aparcamientos</FONT></TD></TR>
+  </TABLE>>];
+    a_plac [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="16">Gestionar plazas y tipos de plaza</FONT></TD></TR>
+  </TABLE>>];
+    a_tar [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="16">Configurar tarifas</FONT></TD></TR>
+  </TABLE>>];
+    a_resl [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="16">Visualizar y buscar reservas</FONT></TD></TR>
+  </TABLE>>];
+    a_resm [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="16">Modificar reserva</FONT></TD></TR>
+  </TABLE>>];
+    a_resc [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="16">Cancelar reserva</FONT></TD></TR>
+  </TABLE>>];
+    a_inf [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="16">Consultar entradas y salidas</FONT></TD></TR>
+  </TABLE>>];
+    a_ocu [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="16">Consultar plazas ocupadas</FONT></TD></TR>
+  </TABLE>>];
+    a_inf2 [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="16">Generar informes básicos</FONT></TD></TR>
+  </TABLE>>];
+    a_usu [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="16">Gestionar administradores</FONT></TD></TR>
+  </TABLE>>];
+    a_har [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="16">Gestionar inventario de hardware</FONT></TD></TR>
+  </TABLE>>];
+    a_est [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="8" COLOR="#2C3E50" BGCOLOR="#FFFFFF" STYLE="ROUNDED">
+    <TR><TD><FONT COLOR="#1A2332" POINT-SIZE="16">Consultar estado de los dispositivos</FONT></TD></TR>
+  </TABLE>>];
+      a_resm -> a_resl [label="«include»", color="#7F8C8D", fontcolor="#7F8C8D", style=dashed, arrowsize=0.6, fontsize=16, fontname="DejaVu Sans"];
+      a_resc -> a_resl [label="«include»", color="#7F8C8D", fontcolor="#7F8C8D", style=dashed, arrowsize=0.6, fontsize=16, fontname="DejaVu Sans"];
+      a_inf -> a_resl [label="«include»", color="#7F8C8D", fontcolor="#7F8C8D", style=dashed, arrowsize=0.6, fontsize=16, fontname="DejaVu Sans"];
+      a_ocu -> a_resl [label="«include»", color="#7F8C8D", fontcolor="#7F8C8D", style=dashed, arrowsize=0.6, fontsize=16, fontname="DejaVu Sans"];
+      a_inf2 -> a_resl [label="«include»", color="#7F8C8D", fontcolor="#7F8C8D", style=dashed, arrowsize=0.6, fontsize=16, fontname="DejaVu Sans"];
+      a_est -> a_har [label="«include»", color="#7F8C8D", fontcolor="#7F8C8D", style=dashed, arrowsize=0.6, fontsize=16, fontname="DejaVu Sans"];
+    { rank=same; a_est; a_usu; }
+    { rank=same; a_park; a_plac; a_tar; a_har; }
+    { rank=same; a_inf; a_ocu; a_inf2; }
+    { rank=same; a_resm; a_resc; a_resl; }
+    a_est -> a_park [style=invis, weight=20];
+    a_park -> a_inf [style=invis, weight=20];
+    a_inf -> a_resm [style=invis, weight=20];
+  }
+  A_admin -> a_park [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  A_admin -> a_plac [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  A_admin -> a_tar [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  A_admin -> a_resl [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  A_admin -> a_resm [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  A_admin -> a_resc [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  A_admin -> a_inf [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  A_admin -> a_ocu [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  A_admin -> a_inf2 [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  A_admin -> a_usu [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  A_admin -> a_har [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+  A_admin -> a_est [label="", color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.65, penwidth=1.0];
+}

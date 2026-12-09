@@ -1,0 +1,74 @@
+Selecciona l'activitat Grups
+GRUP
+1
+Bhardwaj, Karan
+Animador
+Diplomàtic
+1
+Fernández Escorcia, Dylan
+Mediador
+Diplomàtic
+1
+Lozano del Fraile, Pablo
+Innovador
+Analista
+2
+Endrizzi Román, Alejandro
+Diplomàtic
+Diplomàtic
+2
+Marti Conesa, Unai
+Arquitecte
+Analista
+2
+Martínez López, Izan
+Virtuós
+Explorador
+3
+Ballester Mateu, Óscar
+Explorador
+Explorador
+3
+Rojas Brihuega, Iker
+Comandant
+Analista
+3
+Oses Artero, Alex
+Protagonista
+Diplomàtic
+4
+Zurita Gutierrez, Joel
+Avanturer
+Explorador
+4
+Pulido Vaca, Sara
+Innovador
+Analista
+4
+Xavier Pereira, Carlos Eduardo
+Abogado
+Diplomàtic
+5
+López Garcia, Edgar
+Emprenador
+Explorador
+5
+Serrano Cabodevila, Raúl
+Comanant
+Analista
+5
+Khamlich El Khamlichi, Akram
+Diplomàtic
+Diplomàtic
+6
+Mehta, Dhruva Pankajkumar
+Virtuós
+Explorador
+6
+Seck, Boubacar
+Artista
+Diplomàtic
+6
+Brau Martínez, Pere
+Arquitecte
+Analista

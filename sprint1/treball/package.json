@@ -1,0 +1,15 @@
+{
+  "name": "projecte1-sprint1",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Entregables del Sprint 1 del proyecto de reservas de parking: documento A4 y presentacion 16:9, con los diagramas generados en Graphviz.",
+  "scripts": {
+    "build": "node build.mjs",
+    "build:pdf": "node build.mjs --pdf",
+    "diagramas": "node gen-er.mjs && node gen-puml.mjs && node gen-usos.mjs && node gen-flujos.mjs && node gen-gantt.mjs && node fix-svg.mjs"
+  },
+  "dependencies": {
+    "@hpcc-js/wasm": "^2.35.3"
+  }
+}

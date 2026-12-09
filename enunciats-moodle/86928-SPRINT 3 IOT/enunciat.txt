@@ -1,0 +1,31 @@
+Introducció
+:
+L'objectiu d'aquest SPRINT és programar una barrera física que funcioni amb el vostre aplicatiu utilitzant ESP32 i una càmera. Ha de simular l'entrada i sortida de vehicles d'un pàrquing.
+Fases mínimes a realitzar:
+IOT:
+1.Instal·lació firmware micropython ESP32:
+Descarregar firmware
+Flassejar firmware
+Petit programa de comprovació (apagar/encendre led)
+2. Programació ESP32:
+Connectar la barrera
+Programa si rep l'ordre d'obrir barrera obrir la barrera.
+3. Programació aplicatiu:
+Llegir la matrícula del cotxe (podeu fer servir una llibreria) si existeix a la base de dades dintre les matrícules que han pagat enviar informació obrir la barrera.
+4. Servidor MQTT
+Instal·lar i configurar servidor MQTT per enviar ordres desde l'aplicatiu a la/les barreres.
+5. Seguretat MQTT
+Usuari i contrasenya
+ACL
+Encriptació
+6. Documentació tècnica (Ha d'incloure les tecnologies utilitzades i el codi)
+PRESENTACIÓ
+- Mostrar el funcionament de l'aplicació en directe amb diferents matrícules.
+- Explicar les característiques tècniques més importants de l'aplicació i millores realitzades.
+- Explicació mesures de seguretat.
+- Planificació del projecte i distribució de les tasques entre els membres del grup (Diagrama de GANNT)
+- Bibliografia
+ENTREGA
+- PRESENTACIÓ + Document de presentació
+- Documentació tècnica.
+- Vídeo del funcionament.

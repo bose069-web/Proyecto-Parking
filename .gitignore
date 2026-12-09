@@ -1,0 +1,22 @@
+# Secretos y artefactos de compilación. Ver el README.
+
+# Entorno local del Sprint 2
+.env
+tarraco-parkings/certs/*
+!tarraco-parkings/certs/.gitkeep
+tarraco-parkings/backups/*
+!tarraco-parkings/backups/.gitkeep
+
+# Sprint 3: certificados y contraseñas del broker
+sprint3-iot/mqtt/mosquitto/certs/
+sprint3-iot/mqtt/mosquitto/passwd
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Dependencias y artefactos
+node_modules/
+sprint1/treball/out-png/
+*.log

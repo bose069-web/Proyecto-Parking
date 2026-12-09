@@ -1,0 +1,82 @@
+digraph G {
+  graph [rankdir=TB, nodesep=0.22, ranksep=0.34, fontname="DejaVu Sans", fontsize=10, bgcolor=transparent, splines=ortho];
+  node [fontname="DejaVu Sans", fontsize=9, margin="0.16,0.10"];
+  edge [fontname="DejaVu Sans", fontsize=8, color="#4A5D73", fontcolor="#4A5D73", arrowsize=0.7, penwidth=1.1];
+  node [shape=plaintext];
+  t0 [label=<<TABLE BORDER="0" CELLBORDER="0" CELLPADDING="4"><TR><TD><FONT POINT-SIZE="13" COLOR="#1A4E89"><B>Flujo de reserva de una plaza</B></FONT></TD></TR></TABLE>>];
+  fin [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#1E8449" BGCOLOR="#D5F0DC">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="9">Fin del flujo</FONT></TD></TR>
+</TABLE>>];
+  n0 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#2C3E50" BGCOLOR="#D6EAF8">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="9">El usuario accede al sitio web</FONT></TD></TR>
+</TABLE>>];
+  n1 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#2C3E50" BGCOLOR="#E8F1FB">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="9">Inicia sesión o se registra</FONT></TD></TR>
+</TABLE>>];
+  n2 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#2C3E50" BGCOLOR="#E8F1FB">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="9">Selecciona un aparcamiento</FONT></TD></TR>
+</TABLE>>];
+  n3 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#2C3E50" BGCOLOR="#E8F1FB">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="9">Indica fecha y hora de entrada y de salida</FONT></TD></TR>
+</TABLE>>];
+  n4 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#566573" BGCOLOR="#D5DBDB">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="9">El sistema consulta plazas disponibles</FONT></TD></TR>
+</TABLE>>];
+  n5 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#B9770E" BGCOLOR="#FEF9E7">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="9">¿Hay plaza disponible?</FONT></TD></TR>
+</TABLE>>];
+  n6 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#943126" BGCOLOR="#FADBD8">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="9">NO: informa y propone otros horarios</FONT></TD></TR>
+</TABLE>>];
+  n7 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#2C3E50" BGCOLOR="#E8F1FB">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="9">El usuario selecciona el vehículo</FONT></TD></TR>
+</TABLE>>];
+  n8 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#2C3E50" BGCOLOR="#E8F1FB">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="9">El usuario selecciona método de pago</FONT></TD></TR>
+</TABLE>>];
+  n9 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#2C3E50" BGCOLOR="#E8F1FB">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="9">El sistema calcula el precio</FONT></TD></TR>
+</TABLE>>];
+  n10 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#2C3E50" BGCOLOR="#E8F1FB">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="9">importe_base = horas × precio_hora<br/>importe_gestion = 10% del importe_base</FONT></TD></TR>
+</TABLE>>];
+  n11 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#2C3E50" BGCOLOR="#E8F1FB">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="9">El usuario acepta las condiciones</FONT></TD></TR>
+</TABLE>>];
+  n12 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#6C3483" BGCOLOR="#E5D4EC">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="9">Se procesa el pago con la pasarela</FONT></TD></TR>
+</TABLE>>];
+  n13 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#B9770E" BGCOLOR="#FEF9E7">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="9">¿Pago confirmado?</FONT></TD></TR>
+</TABLE>>];
+  n14 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#943126" BGCOLOR="#FADBD8">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="9">NO: reserva en estado PENDIENTE y devuelve error</FONT></TD></TR>
+</TABLE>>];
+  n15 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#2C3E50" BGCOLOR="#E8F1FB">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="9">Se genera la reserva con estado ACTIVA</FONT></TD></TR>
+</TABLE>>];
+  n16 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#2C3E50" BGCOLOR="#E8F1FB">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="9">Se asigna la plaza y se genera el código de reserva</FONT></TD></TR>
+</TABLE>>];
+  n17 [label=<<TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" COLOR="#2C3E50" BGCOLOR="#D6EAF8">
+  <TR><TD ALIGN="CENTER"><FONT COLOR="#1A2332" POINT-SIZE="9">Se genera el PDF y se envía por correo</FONT></TD></TR>
+</TABLE>>];
+  n0 -> n1;
+  n1 -> n2;
+  n2 -> n3;
+  n3 -> n4;
+  n4 -> n5;
+  n5 -> n6 [label="no", fontcolor="#7B241C", fontsize=8];
+  n5 -> n7 [label="sí", fontcolor="#7B241C", fontsize=8];
+  n7 -> n8;
+  n8 -> n9;
+  n9 -> n10;
+  n10 -> n11;
+  n11 -> n12;
+  n12 -> n13;
+  n13 -> n14 [label="no", fontcolor="#7B241C", fontsize=8];
+  n13 -> n15 [label="sí", fontcolor="#7B241C", fontsize=8];
+  n15 -> n16;
+  n16 -> n17;
+  n17 -> fin [style=dashed, color="#1E8449", color2="#1E8449", fontcolor="#1E8449"];
+}
