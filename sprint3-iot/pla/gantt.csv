@@ -1,0 +1,17 @@
+Tarea,Inicio,Fin,Duracion_dias,Responsable,Depende_de
+T01 Análisis del enunciado y plan de recuperación,2026-12-09,2026-12-10,2,Todos,
+T02 Broker Mosquitto sobre la red del Sprint 2,2026-12-11,2026-12-13,3,Pere Brau,T01
+T03 Certificados TLS: CA y certificado de servidor,2026-12-14,2026-12-15,2,Pere Brau,T02
+T05 Simulador de barrera en Python,2026-12-14,2026-12-18,5,Dhruva Mehta,T02
+"T04 Usuarios, ACL y pruebas de seguridad",2026-12-16,2026-12-18,3,Pere Brau,T03
+T08 Documentación técnica: apartados 1 a 5,2026-12-19,2026-12-21,3,Dhruva Mehta,T04
+T06 Puente HTTP y gancho en AccessControl,2027-01-08,2027-01-13,6,Boubacar Seck,T04;T05
+T07 Circuito completo con curl y registro de resultados,2027-01-14,2027-01-15,2,Boubacar Seck,T06
+T09 Compra del material y flasheo de MicroPython,2027-01-08,2027-01-12,5,Dhruva Mehta,T01
+"T10 Programa del ESP32: LED, servo y MQTT con TLS",2027-01-13,2027-01-17,5,Dhruva Mehta,T09
+T11 Lectura de matrícula con cámara,2027-01-13,2027-01-21,9,Boubacar Seck,T09
+T12 Integración extremo a extremo con el ESP32,2027-01-22,2027-01-25,4,Pere Brau,T07;T10;T11
+T15 Vídeo de demostración,2027-01-26,2027-01-27,2,Dhruva Mehta,T12
+T13 Documentación técnica: apartados 6 a 11,2027-01-26,2027-01-30,5,Pere Brau,T10;T12
+T14 Presentación y documento de presentación en APA,2027-01-31,2027-02-02,3,Boubacar Seck,T13
+"T16 Revisión APA, bibliografía y entrega",2027-02-03,2027-02-04,2,Todos,T14;T15

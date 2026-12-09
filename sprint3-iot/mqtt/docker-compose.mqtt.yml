@@ -1,0 +1,54 @@
+# ---------------------------------------------------------------------------
+# Broker MQTT del Sprint 3 (IOT) de Tarraco Parkings.
+#
+# No sustituye al docker-compose.yml del Sprint 2: se levanta aparte y se
+# engancha a la MISMA red, para que el contenedor de la aplicación pueda
+# hablar con el broker por el nombre del servicio (mosquitto:8883).
+#
+#   cd Projecte/projecte1-26-27/sprint3-IOT/mqtt
+#   docker compose -f docker-compose.mqtt.yml up -d
+#
+# Antes de arrancar, los tres ficheros de configuración tienen que existir:
+# mosquitto/mosquitto.conf, mosquitto/acl y mosquitto/passwd, y los
+# certificados en mosquitto/certs. Todo eso lo prepara crea-credencials.sh.
+# ---------------------------------------------------------------------------
+name: tarraco-mqtt
+
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: tarraco-mqtt
+    restart: unless-stopped
+    # El contenedor arranca como root a propósito. La configuración, la ACL y
+    # el passwd se montan de solo lectura, y el passwd va con chmod 600: si el
+    # broker no fuese root no podria leerlo cuando el fichero es de otro uid.
+    # El proceso queda encerrado en este contenedor, sin privilegios sobre el
+    # resto del sistema.
+    user: "0:0"
+    ports:
+      # MQTT sobre TLS. Es el único puerto MQTT que se publica.
+      - "8883:8883"
+      # MQTT sobre WebSockets y TLS, para clientes de navegador.
+      - "9001:9001"
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto/acl:/mosquitto/config/acl:ro
+      - ./mosquitto/passwd:/mosquitto/config/passwd:ro
+      - ./mosquitto/certs:/mosquitto/config/certs:ro
+      # La persistencia (retained y sesiónes) va a un volumen con nombre para
+      # que sobreviva a un down/up sin ensuciar el arbol del repositorio.
+      - mqtt_data:/mosquitto/data
+    networks:
+      - tarraco
+
+volumes:
+  mqtt_data:
+    name: tarraco-mqtt-data
+
+networks:
+  # Red creada por el stack del Sprint 2. Es externa: este compose no la crea
+  # ni la borra. Si el Sprint 2 no esta levantado al menos una vez, hay que
+  # crearla a mano con el mismo nombre.
+  tarraco:
+    external: true
+    name: tarraco-parkings_tarraco

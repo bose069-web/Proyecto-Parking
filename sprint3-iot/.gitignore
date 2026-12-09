@@ -1,0 +1,19 @@
+# Secretos y artefactos del Sprint 3 (IOT). Nada de esto se sube nunca.
+
+# El guion crea-credencials.sh genera aquí la CA, el certificado y el fichero de
+# contraseñas del broker. Las contraseñas no valen nada fuera del laboratorio,
+# pero un repositorio público no es el sitio donde se guardan.
+mqtt/mosquitto/certs/
+mqtt/mosquitto/passwd
+
+# Artefactos de Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Imágenes temporales del lector de matrículas
+matriculas/*-prep.png
+matriculas/*-tmp-prep.png
+
+# Salidas locales
+*.log

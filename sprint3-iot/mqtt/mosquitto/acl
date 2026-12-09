@@ -1,0 +1,31 @@
+# ---------------------------------------------------------------------------
+# ACL de Mosquitto para Tarraco Parkings (Sprint 3, IOT)
+#
+# Tres usuarios, cada uno con el mínimo que necesita. El formato es
+# "user <nombre>" seguido de una línea por permiso: topic [read|write|readwrite] <filtro>
+#
+# Temas del proyecto:
+#   tarraco/barrera/<parking>/obre    orden de abrir, la publica la aplicación
+#   tarraco/barrera/<parking>/estado  estado de la barrera, retained
+#   tarraco/barrera/<parking>/evento  sucesos puntuales (apertura, cierre)
+# ---------------------------------------------------------------------------
+
+# La aplicación web: manda ordenes y se entera de lo que pasa.
+user tarraco-app
+topic write tarraco/barrera/+/obre
+topic read tarraco/barrera/+/estado
+topic read tarraco/barrera/+/evento
+
+# El ESP32 o su simulador: recibe ordenes y publica su estado.
+# No puede publicar en .../obre, así que una barrera comprometida no puede
+# abrir a las demas.
+user barrera-sim
+topic read tarraco/barrera/+/obre
+topic write tarraco/barrera/+/estado
+topic write tarraco/barrera/+/evento
+
+# Cuenta de laboratorio para mosquitto_sub y mosquitto_pub a mano.
+# Se limita a tarraco/# a propósito: el "#" global daria acceso también a
+# $SYS y a cualquier tema futuro. Esta cuenta no va en la aplicación.
+user admin-lab
+topic readwrite tarraco/#
