@@ -11,7 +11,7 @@ planificación. Los ficheros que están aquí se pueden usar hoy, sin maquinaria
 | `mqtt/` | Mosquitto 2 con TLS, usuario y ACL, y el guion que crea certificados y contraseñas | No |
 | `pont/` | Puente HTTP a MQTT y simulador de barrera, en Python 3 | No |
 | `docs/` | Documentación técnica del proyecto, en español, con los huecos marcados | No |
-| `pla/` | Planificación del sprint y Gantt en CSV | No |
+| `pla/` | Planificación del sprint (entrega 8/1/2027) y Gantt en CSV y PNG | No |
 | `enunciat/` | El enunciado original del Sprint 3 | No |
 | Hardware: ESP32, servo y cámara | Fase 1, 2 y la lectura de matrícula de la fase 3 | Sí |
 
@@ -41,8 +41,8 @@ planificación. Los ficheros que están aquí se pueden usar hoy, sin maquinaria
 ## Lo que queda para cuando haya maquinaria
 
 Flashear MicroPython en el ESP32, mover el servo de verdad, leer la matrícula
-con la cámara y grabar el vídeo de la demo. Está detallado en el apartado
-«Solo con hardware» de `pla/PLANIFICACION.md`.
+con la cámara y grabar el vídeo de la demo. Todo eso va **antes del 21/12**,
+último día de clase antes de Navidad: ver los hitos de `pla/PLANIFICACION.md`.
 
 ## Aviso de formato
 

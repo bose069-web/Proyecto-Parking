@@ -1,8 +1,10 @@
-# Sprint 3 · IOT (tasca 86928) — estat, 23/11/2026
+# Sprint 3 · IOT (tasca 86928) — estat, actualitzat el 09/12/2026
 
-**Vençut.** El Moodle el dona per vençut fa 20 dies (03/11/2026 a les 00:00) i no té
-cap tramesa. Això vol dir que no compta per nota, però el Sprint 3 és el que
-tanca el projecte: la barrera física amb ESP32 i el MQTT.
+**Termini: divendres 8/1/2027 a les 23:59** (tasca oberta el 27/10/2026). La nota
+anterior d'aquest fitxer el donava per vençut el 03/11; no és així segons
+l'enunciat vigent. Entre mig hi ha les vacances de Nadal (22/12 – 7/1), així que
+tot el que necessita maquinari s'ha de fer i gravar abans del 21/12. El pla i el
+Gantt són a `pla/PLANIFICACION.md` i `pla/gantt.png`.
 
 ## Què demana l'enunciat
 
@@ -63,8 +65,8 @@ nous viuen sota `sprint3-IOT/` i no toquen res de `sprint2/`.
 - `pont/requirements.txt` · només `paho-mqtt>=2.0,<3`.
 - `pont/README.md` · instal·lació a la VM, arrencada dels dos programes i circuit sencer amb `curl`.
 - `docs/DOCUMENTACION-TECNICA.md` · documentació tècnica en castellà amb el disseny i els PENDIENTE.
-- `pla/PLANIFICACION.md` · les sis fases, què es pot fer sense hardware, hores i repartiment.
-- `pla/gantt.csv` · Gantt en CSV, del 9 de desembre al 4 de febrer, amb les dependències comprovades.
+- `pla/PLANIFICACION.md` · les sis fases, tasques, hores, repartiment, fites i riscos (replanificat el 09/12 amb termini 8/1).
+- `pla/gen_gantt.py` · genera `pla/gantt.csv` i `pla/gantt.png` a partir d'una sola llista i comprova dependències i dates.
 
 Comprovacions fetes el 09/12/2026: `python3 -m py_compile` als dos `.py`,
 `bash -n` i `--help` al `.sh`, el YAML llegit amb PyYAML i el Gantt comprovat

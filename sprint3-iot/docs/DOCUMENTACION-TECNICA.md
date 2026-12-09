@@ -42,8 +42,9 @@ Los objetivos concretos son cuatro:
 4. Documentar el diseño, las pruebas y las limitaciones, con bibliografía en
    APA 7.
 
-**PENDIENTE:** fecha real de la demostración y reparto definitivo de tareas
-entre los tres miembros (ver `pla/PLANIFICACION.md`).
+Entrega: viernes 8 de enero de 2027. El reparto de tareas, los hitos y el
+Gantt están en `pla/PLANIFICACION.md`. **PENDIENTE:** fecha de la exposición en
+el aula.
 
 ## 2. Arquitectura
 
