@@ -42,6 +42,24 @@
         });
     });
 
+    // Botón de imprimir. Antes era un onclick="" en el HTML; con la CSP
+    // puesta (script-src 'self') el manejador inline ya no se ejecuta.
+    document.querySelectorAll('[data-print]').forEach(function (boton) {
+        boton.addEventListener('click', function () {
+            window.print();
+        });
+    });
+
+    // Filtros que se envían solos al cambiar. Igual que el de imprimir:
+    // fuera del HTML para que la CSP no tenga que permitir inline.
+    document.querySelectorAll('[data-auto-submit]').forEach(function (campo) {
+        campo.addEventListener('change', function () {
+            if (campo.form) {
+                campo.form.submit();
+            }
+        });
+    });
+
     // Cálculo del precio en tiempo real.
     var quoteForm = document.querySelector('[data-quote-form]');
     if (!quoteForm) {

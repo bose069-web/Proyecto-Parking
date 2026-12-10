@@ -139,7 +139,7 @@ render_header('Mi perfil', 'perfil');
                     </div>
                     <div class="field field-full">
                         <label for="nueva">Contraseña nueva</label>
-                        <input type="password" id="nueva" name="nueva" required minlength="8" autocomplete="new-password">
+                        <input type="password" id="nueva" name="nueva" required minlength="10" autocomplete="new-password">
                         <span class="hint">Mínimo 8 caracteres, con letras y números.</span>
                     </div>
                 </div>

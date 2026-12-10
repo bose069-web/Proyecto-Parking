@@ -16,12 +16,19 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $email    = trim((string) ($_POST['email'] ?? ''));
     $password = (string) ($_POST['password'] ?? '');
 
+    $bloqueo = Auth::bloqueoPorIntentos($email);
+
     if ($email === '' || $password === '') {
         $error = 'Escribe tu correo y tu contraseña.';
+    } elseif ($bloqueo !== null) {
+        // Ni se compara la contraseña: la cuenta está en espera.
+        $error = $bloqueo;
     } elseif (Auth::attemptCliente($email, $password)) {
         flash('success', 'Bienvenido de nuevo.');
         redirect('/dashboard.php');
     } else {
+        // El mismo mensaje exista o no la cuenta: no se dice cuál de las dos
+        // cosas ha fallado, para no ayudar a adivinar correos.
         $error = 'El correo o la contraseña no son correctos.';
     }
 }

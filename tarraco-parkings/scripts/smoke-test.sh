@@ -67,7 +67,8 @@ q() {
 }
 
 tablas=$(q "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$DB_NAME' AND table_type='BASE TABLE';")
-[[ "$tablas" == "11" ]] && ok "hay 11 tablas" || fallo "hay $tablas tablas, se esperaban 11"
+# 12 desde el Sprint 3: las 11 del Sprint 2 más INTENTO_LOGIN.
+[[ "$tablas" == "12" ]] && ok "hay 12 tablas" || fallo "hay $tablas tablas, se esperaban 12"
 
 # Las 20 del seed son el mínimo. Usar la aplicación crea más, y eso no es un
 # fallo: la prueba solo comprueba que los datos de ejemplo están cargados.
@@ -120,6 +121,60 @@ code=$(http_code "http://localhost:3000/api/health")
 
 code=$(http_code "http://localhost:${PMA_PORT}/")
 [[ "$code" == "200" ]] && ok "phpMyAdmin responde en ${PMA_PORT}" || fallo "phpMyAdmin responde $code"
+
+
+printf "\n4.b. Seguridad de la aplicación web"
+
+# Cabeceras: la CSP tiene que prohibir el script inline, y HSTS tiene que
+# viajar en todas las respuestas HTTPS.
+cabeceras=$(curl -k -s -D - -o /dev/null --max-time 10 "${APP}/login.php")
+csp=$(grep -i '^content-security-policy:' <<<"$cabeceras" | head -1)
+if grep -qi "script-src 'self'" <<<"$csp" && ! grep -qi "script-src[^;]*unsafe-inline" <<<"$csp"; then
+    ok "la CSP no permite JavaScript inline"
+else
+    fallo "la CSP falta o permite script inline"
+fi
+grep -qi '^strict-transport-security:' <<<"$cabeceras" \
+    && ok "HSTS presente" || fallo "falta HSTS"
+grep -qi '^x-content-type-options: nosniff' <<<"$cabeceras" \
+    && ok "X-Content-Type-Options: nosniff" || fallo "falta nosniff"
+grep -qi '^x-frame-options:' <<<"$cabeceras" \
+    && ok "X-Frame-Options presente" || fallo "falta X-Frame-Options"
+
+# Nada de manejadores inline en el HTML: romperían con la CSP puesta.
+html=$(curl -k -s --max-time 10 "${APP}/login.php" "${APP}/my-reservations.php")
+if grep -qE 'on(click|change|load)=' <<<"$html"; then
+    fallo "hay manejadores inline en el HTML (la CSP los bloquea)"
+else
+    ok "sin manejadores de eventos inline"
+fi
+
+# Fuerza bruta: cinco fallos bloquean la cuenta, y ni con la contraseña
+# correcta se entra mientras dure el bloqueo. Se limpia al terminar.
+JAR=$(mktemp)
+csrf=$(curl -k -s -c "$JAR" "${APP}/login.php" | grep -o 'name="_csrf" value="[a-f0-9]*"' | sed 's/.*value="//;s/"//')
+for i in 1 2 3 4 5; do
+    curl -k -s -b "$JAR" -c "$JAR" -X POST "${APP}/login.php" \
+        --data-urlencode "_csrf=$csrf" --data-urlencode "email=admin@tarraco.local" \
+        --data-urlencode "password=mala$i" >/dev/null
+done
+respuesta=$(curl -k -s -b "$JAR" -c "$JAR" -X POST "${APP}/login.php" \
+    --data-urlencode "_csrf=$csrf" --data-urlencode "email=admin@tarraco.local" \
+    --data-urlencode "password=Admin1234")
+if grep -q "Demasiados intentos" <<<"$respuesta"; then
+    ok "el límite de intentos bloquea a la sexta prueba"
+else
+    fallo "el límite de intentos no bloquea"
+fi
+rm -f "$JAR"
+docker compose exec -T db mariadb -uroot -p"$DB_ROOT_PASSWORD" "${DB_NAME}" \
+    -e "DELETE FROM INTENTO_LOGIN;" >/dev/null 2>&1 || true
+
+# Tabla de intentos presente (migración aplicada).
+tabla=$(docker compose exec -T db mariadb -uroot -p"$DB_ROOT_PASSWORD" "${DB_NAME}" \
+    -N -e "SHOW TABLES LIKE 'INTENTO_LOGIN';" 2>/dev/null)
+[[ "$tabla" == "INTENTO_LOGIN" ]] \
+    && ok "la tabla INTENTO_LOGIN existe" || fallo "falta la tabla INTENTO_LOGIN"
 
 printf "\nRESULTADO: $((total-fallos))/$total pruebas correctas."
 [[ "$fallos" -eq 0 ]] || exit 1

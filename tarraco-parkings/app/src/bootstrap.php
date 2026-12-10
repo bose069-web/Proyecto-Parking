@@ -22,6 +22,12 @@ spl_autoload_register(static function (string $class): void {
     }
 });
 
+// Cabeceras de seguridad antes de cualquier salida. metrics.php queda fuera:
+// responde texto plano para Prometheus y no necesita CSP ni HSTS.
+if (PHP_SAPI !== 'cli' && ($_SERVER['SCRIPT_NAME'] ?? '') !== '/metrics.php') {
+    Security::headers();
+}
+
 if (PHP_SAPI !== 'cli' && ($_SERVER['SCRIPT_NAME'] ?? '') !== '/metrics.php' && session_status() !== PHP_SESSION_ACTIVE) {
     session_name(app_config('session.name'));
     session_set_cookie_params([

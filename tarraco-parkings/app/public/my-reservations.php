@@ -45,7 +45,7 @@ render_header('Mis reservas', 'reservas');
         <h2><?= plural(count($reservas), 'reserva', 'reservas') ?></h2>
         <form method="get" action="/my-reservations.php" class="inline-form">
             <label for="estado" class="hint">Filtrar por estado</label>
-            <select id="estado" name="estado" onchange="this.form.submit()">
+            <select id="estado" name="estado" data-auto-submit>
                 <option value="">Todos</option>
                 <?php foreach (Reservation::ESTADOS as $estado): ?>
                     <option value="<?= e($estado) ?>" <?= $filtro === $estado ? 'selected' : '' ?>>
