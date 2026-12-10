@@ -110,10 +110,11 @@ else
     echo "      El certificado del servidor ya existe, no se toca"
 fi
 
-# Permisos. La clave del servidor va en 640: la lee el broker (que corre como
-# root dentro del contenedor) y nadie mas del sistema.
-chmod 644 "$CA_CRT" "$SRV_CRT" "$EXT_FILE"
-chmod 640 "$SRV_KEY" "$CA_KEY"
+# Permisos. Los certificados publicos pueden ser 644; las claves privadas, no.
+# La clave del servidor se cede luego a mosquitto (ver cede_a_mosquitto), asi
+# que aqui solo se intenta; si ya es de otro uid, no es un error.
+chmod 644 "$CA_CRT" "$SRV_CRT" "$EXT_FILE" 2>/dev/null || true
+chmod 640 "$SRV_KEY" "$CA_KEY" 2>/dev/null || true
 
 # --- 2. Usuarios del broker ----------------------------------------------
 
@@ -154,6 +155,11 @@ obten_contrasena() {
     PASSWORDS_NUEVAS+=("$usuario=$PASS_VALUE")
 }
 
+# UID del usuario `mosquitto` dentro de la imagen oficial. Mosquitto arranca
+# como root pero se baja a este usuario en cuanto lee la configuracion: el
+# passwd tiene que ser legible por el, no por root.
+UID_MOSQUITTO=1883
+
 # Ejecuta mosquitto_passwd: en el host si esta, dentro de un contenedor si no.
 crea_usuario() {
     local usuario="$1" contrasena="$2" primero="$3"
@@ -174,7 +180,9 @@ crea_usuario() {
     fi
 
     # -i para pasar la contraseña por stdin y que no quede en la lista de
-    # procesos. -u root porque el passwd se crea con chmod 600.
+    # procesos. Se crea como root (el directorio es del usuario del host y el
+    # uid 1883 no puede escribir en el) y despues se cede a mosquitto con
+    # `cede_passwd_a_mosquitto`.
     printf '%s\n%s\n' "$contrasena" "$contrasena" \
         | docker run --rm -i -u root \
             -v "$MOSQ_DIR:/mosquitto/config" \
@@ -199,16 +207,60 @@ if [ "$FORCE" -eq 1 ] || [ ! -s "$PASSWD_FILE" ]; then
     PASS_VALUE=""
     echo "      passwd creado con 3 usuarios"
 else
-    echo "[2/3] El passwd ya existe con $(grep -c ':' "$PASSWD_FILE" || true) usuarios."
+    usuarios_passwd="$(sudo -n grep -c ':' "$PASSWD_FILE" 2>/dev/null \
+                       || grep -c ':' "$PASSWD_FILE" 2>/dev/null || echo '?')"
+    echo "[2/3] El passwd ya existe con $usuarios_passwd usuarios."
     echo "      No se toca para no invalidar las credenciales en uso."
     echo "      Para rehacerlo: ./crea-credencials.sh --force"
 fi
 
-chmod 600 "$PASSWD_FILE"
+# mosquitto se baja al usuario `mosquitto` (1883) al arrancar, asi que todo lo
+# que abre tiene que poder leerlo ese uid: el passwd, la clave del servidor y
+# la ACL. Si quedan de root:600 el broker muere con "Unable to open pwfile" o
+# "Unable to load server key file". Se cede cada fichero a 1883 con el modo
+# minimo. Sin sudo se deja legible y se avisa: es peor, pero arranca.
+UID_MOSQUITTO="${UID_MOSQUITTO:-1883}"
+
+cede_a_mosquitto() {
+    local fichero="$1" modo="$2"
+
+    [ -f "$fichero" ] || return 0
+
+    if [ "$(stat -c '%u' "$fichero" 2>/dev/null)" = "$UID_MOSQUITTO" ] \
+       && [ "$(stat -c '%a' "$fichero" 2>/dev/null)" = "$modo" ]; then
+        return 0
+    fi
+
+    if command -v sudo >/dev/null 2>&1 \
+       && sudo -n chown "$UID_MOSQUITTO:$UID_MOSQUITTO" "$fichero" 2>/dev/null \
+       && sudo -n chmod "$modo" "$fichero" 2>/dev/null; then
+        return 0
+    fi
+
+    if chmod "$modo" "$fichero" 2>/dev/null \
+       && [ "$(stat -c '%u' "$fichero")" = "$UID_MOSQUITTO" ]; then
+        return 0
+    fi
+
+    # Ultimo recurso sin sudo: legible por el contenedor, con aviso.
+    if chmod 644 "$fichero" 2>/dev/null; then
+        if [ "$modo" = "600" ]; then
+            echo "AVISO: $fichero queda en 644 porque no hay sudo para cederlo" >&2
+            echo "       a mosquitto (uid $UID_MOSQUITTO). El broker arranca, pero" >&2
+            echo "       cualquier usuario del host puede leerlo." >&2
+            echo "       Arreglo: sudo chown $UID_MOSQUITTO: $fichero && sudo chmod 600 $fichero" >&2
+        fi
+    fi
+}
+
+# Los tres ficheros que abre el broker, con el modo minimo de cada uno.
+cede_a_mosquitto "$PASSWD_FILE" 600
+cede_a_mosquitto "$SRV_KEY" 600
+cede_a_mosquitto "$ACL_FILE" 600
 
 # --- 3. Resumen -----------------------------------------------------------
 
-echo "[3/3] Permisos puestos: passwd 600, claves 640"
+echo "[3/3] Permisos: passwd $(stat -c '%u:%a' "$PASSWD_FILE" 2>/dev/null), clave del servidor $(stat -c '%u:%a' "$SRV_KEY" 2>/dev/null), ACL $(stat -c '%u:%a' "$ACL_FILE" 2>/dev/null)"
 echo
 echo "Certificado del servidor:"
 openssl x509 -in "$SRV_CRT" -noout -subject -dates -ext subjectAltName | sed 's/^/   /'

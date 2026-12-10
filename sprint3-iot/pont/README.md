@@ -143,3 +143,45 @@ decidido todavía:
 
 El apartado 8 de `../docs/DOCUMENTACION-TECNICA.md` deja el gancho de PHP
 preparado, y la decisión marcada como pendiente.
+
+---
+
+# Circuito completo sin hardware: `circuito_local.py`
+
+Hace el recorrido de la demostración entera en este PC:
+
+```
+foto -> OCR -> ¿ha pagado? -> orden MQTT QoS 1 -> broker
+     -> firmware del ESP32 bajo MicroPython -> servo 90° (PWM falso)
+     -> estado "abierta" -> cierre automático -> estado "cerrada"
+```
+
+No sustituye al puente ni al simulador: es la forma de enseñar el circuito
+cuando no hay VM, ni Docker, ni placas. La comprobación de pago es una lista en
+memoria; en el despliegue la hace `AccessControl` contra MariaDB, y publica
+`pont_barrera.py` con paho y TLS. El tema y el JSON son los mismos.
+
+```bash
+python3 circuito_local.py
+python3 circuito_local.py --imagen /ruta/foto.jpg
+python3 circuito_local.py --matricula 1234BBB     # sin OCR
+python3 circuito_local.py --matricula 0000ZZZ     # caso denegado
+```
+
+Salida del caso bueno (medida el 10/12/2026):
+
+```
+[  0.1 s] OCR: 4821KJM
+[  0.1 s] PAGO: SÍ. La aplicación autoriza la apertura.
+[  0.1 s] broker MQTT en 127.0.0.1:34947 (usuario y contraseña)
+[  0.2 s] estado recibido: ABIERTA (matrícula 4821KJM)
+[  1.8 s] estado recibido: CERRADA (cierre automático)
+RESULTADO: CIRCUITO COMPLETO.
+```
+
+Si la matrícula no está en la lista de pagadas, imprime `DENEGADO
+correctamente` y no publica ninguna orden.
+
+**Lo que no demuestra:** el giro real del servo, la captura con cámara en vivo,
+Mosquitto, la ACL ni la integración con PHP. Eso está en `../ALCANCE-SOLO-PC.md`
+y en la guía `../esp32/LEEME-PLACA.md`.

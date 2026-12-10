@@ -1,0 +1,502 @@
+# mqtt_min.py · cliente MQTT 3.1.1 escrito a mano, para CPython y MicroPython
+#
+# POR QUÉ EXISTE
+# En el ESP32 no hay `umqtt.simple` instalado y en el portátil de clase no hay
+# paho. Este módulo habla MQTT 3.1.1 directamente sobre un socket, sin
+# dependencias, y el mismo fichero funciona en los dos sitios. Se copia tal
+# cual a la placa, junto a `barrera.py` y `cliente_barrera.py`.
+#
+# LO QUE IMPLEMENTA
+#   - CONNECT con usuario y contraseña, y CONNACK.
+#   - PUBLISH QoS 0 y QoS 1 (espera el PUBACK).
+#   - SUBSCRIBE / SUBACK y recepción de PUBLISH con PUBACK.
+#   - PINGREQ automático para que el broker no corte la conexión.
+#   - TLS opcional con la CA del servidor, sin saltarse la verificación.
+#
+# LO QUE NO IMPLEMENTA
+#   - QoS 2, will, sesiones duraderas ni reconexión automática. La reconexión
+#     la decide el programa que lo usa (el firmware lo hace en su bucle).
+#   - El callback `al_recibir` NO debe publicar dentro: la espera del PUBACK
+#     se anidaría. Se cambia estado y se publica al volver al bucle.
+#
+# USO
+#   from mqtt_min import ClienteMQTT
+#   c = ClienteMQTT("barrera-1", "192.168.1.50", usuario="barrera-sim",
+#                   contrasena="...", tls=True, ca="ca.crt")
+#   c.conectar()
+#   c.suscribir("tarraco/barrera/1/obre", qos=1)
+#   c.publicar("tarraco/barrera/1/estado", '{"estado":"cerrada"}', qos=1, retain=True)
+#   while True:
+#       c.bucle(0.2)
+#
+# ASIX2 0379 · Sprint 3 (IOT) · Grupo 6
+
+import select
+import socket
+import time
+
+try:
+    import ssl
+except ImportError:          # el ESP32 sin TLS compilado no lo trae
+    ssl = None
+
+CONNECT = 1
+CONNACK = 2
+PUBLISH = 3
+PUBACK = 4
+SUBSCRIBE = 8
+SUBACK = 9
+UNSUBSCRIBE = 10
+UNSUBACK = 11
+PINGREQ = 12
+PINGRESP = 13
+DISCONNECT = 14
+
+# Códigos de error de socket que significan "todavía no hay datos".
+_ESPERAS = (11, 110, 10035, -11, -110)   # EAGAIN, ETIMEDOUT, WSAEWOULDBLOCK
+# mbedtls devuelve el errno en negativo (-110), por eso están las dos formas.
+
+
+class ErrorMQTT(Exception):
+    """Fallo de protocolo, de red o de autenticación."""
+
+
+def _es_timeout(exc):
+    codigo = exc.args[0] if exc.args else None
+    if codigo in _ESPERAS:
+        return True
+    clase = getattr(socket, "timeout", None)
+    return clase is not None and isinstance(exc, clase)
+
+
+def _entero2(n):
+    return bytes(((n >> 8) & 0xFF, n & 0xFF))
+
+
+def _longitud(n):
+    salida = bytearray()
+    while True:
+        byte = n % 128
+        n //= 128
+        if n:
+            byte |= 0x80
+        salida.append(byte)
+        if not n:
+            return bytes(salida)
+
+
+def _cadena(texto):
+    datos = texto.encode("utf-8")
+    return _entero2(len(datos)) + datos
+
+
+def _lee_cadena(datos, pos):
+    largo = (datos[pos] << 8) | datos[pos + 1]
+    pos += 2
+    return datos[pos:pos + largo].decode("utf-8", "replace"), pos + largo
+
+
+def paquete_publicacion(tema, carga, qos, retain, pid):
+    """Construye un PUBLISH. Se expone para las pruebas del broker."""
+    cuerpo = bytearray()
+    codificado = tema.encode("utf-8")
+    cuerpo += _entero2(len(codificado)) + codificado
+    if qos > 0:
+        cuerpo += _entero2(pid)
+    cuerpo += carga
+    flags = (qos << 1) | (1 if retain else 0)
+    return bytes(((PUBLISH << 4) | flags,)) + _longitud(len(cuerpo)) + bytes(cuerpo)
+
+
+class ClienteMQTT:
+    """Cliente MQTT 3.1.1 mínimo, síncrono y sin hilos."""
+
+    def __init__(self, cliente_id, host, puerto=1883, usuario=None, contrasena=None,
+                 keepalive=60, tls=False, ca=None):
+        self.cliente_id = cliente_id
+        self.host = host
+        self.puerto = puerto
+        self.usuario = usuario
+        self.contrasena = contrasena
+        self.keepalive = keepalive
+        self.tls = tls
+        self.ca = ca
+
+        self.al_recibir = None       # funcion(tema, carga, qos, retain)
+        self.conectado = False
+        self.ultimo_envio = 0.0
+
+        self._sock = None
+        self._crudo = None   # socket TCP de debajo del TLS
+        self._buf = b""
+        self._pid = 0
+        self._puback = None
+        self._suback = None
+
+    # -- conexión ----------------------------------------------------------
+
+    def conectar(self, espera=10.0):
+        """Abre el socket, hace CONNECT y espera el CONNACK."""
+        self.cerrar()
+        # getaddrinfo puede devolver IPv6 e IPv4. Se prueban todos hasta que
+        # uno conecte: en una red IPv4, el primero (::1) falla y el segundo no.
+        sock = None
+        errores = []
+        try:
+            direcciones = socket.getaddrinfo(self.host, self.puerto)
+        except OSError as exc:
+            raise ErrorMQTT("no se puede resolver %s: %s" % (self.host, exc))
+        for familia, tipo, _proto, _canon, direccion in direcciones:
+            intento = socket.socket(familia, tipo)
+            intento.settimeout(espera)
+            try:
+                intento.connect(direccion)
+            except OSError as exc:
+                errores.append(str(exc))
+                try:
+                    intento.close()
+                except OSError:
+                    pass
+                continue
+            sock = intento
+            break
+        if sock is None:
+            raise ErrorMQTT("no se puede conectar a %s:%d: %s" % (
+                self.host, self.puerto, "; ".join(errores) or "sin direcciones"))
+
+        self._crudo = sock
+        if self.tls:
+            sock = self._envuelve_tls(sock)
+
+        self._sock = sock
+        self._buf = b""
+        self._envia(self._paquete_connect())
+        paquete = self._espera_paquete(CONNACK, espera)
+        if paquete is None:
+            self.cerrar()
+            raise ErrorMQTT("el broker no responde al CONNECT en %.0f s" % espera)
+        cuerpo = paquete[2]
+        if len(cuerpo) < 2:
+            self.cerrar()
+            raise ErrorMQTT("CONNACK truncado")
+        codigo = cuerpo[1]
+        if codigo != 0:
+            self.cerrar()
+            raise ErrorMQTT("el broker rechaza la conexión: %s" % _motivo_connack(codigo))
+        self.conectado = True
+        self.ultimo_envio = time.time()
+
+    def _envuelve_tls(self, sock):
+        if ssl is None:
+            raise ErrorMQTT("este firmware de MicroPython no trae módulo ssl")
+        if not self.ca:
+            raise ErrorMQTT("TLS activado sin CA: no se puede verificar el servidor")
+        try:
+            if hasattr(ssl, "SSLContext"):
+                contexto = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+                contexto.verify_mode = ssl.CERT_REQUIRED
+                contexto.load_verify_locations(self.ca)
+                # El SSLSocket de MicroPython no siempre expone settimeout.
+                # El plazo se pone en el socket crudo, que es el que lee
+                # mbedtls por debajo.
+                sock.settimeout(10)
+                return contexto.wrap_socket(sock, server_hostname=self.host)
+            return ssl.wrap_socket(
+                sock,
+                server_hostname=self.host,
+                cert_reqs=ssl.CERT_REQUIRED,
+                ca_certs=self.ca,
+            )
+        except (OSError, ValueError) as exc:
+            try:
+                sock.close()
+            except OSError:
+                pass
+            # mbedtls lanza ValueError cuando el CN del certificado no coincide
+            # con el nombre al que se conecta. Es un fallo de verificación, no
+            # una excepción rara: se trata como tal.
+            raise ErrorMQTT("fallo de TLS con %s: %s" % (self.ca, exc))
+
+    def _paquete_connect(self):
+        flags = 0x02  # clean session
+        if self.usuario:
+            flags |= 0x80
+        if self.contrasena:
+            flags |= 0x40
+        cuerpo = _cadena("MQTT") + bytes((4, flags)) + _entero2(self.keepalive)
+        cuerpo += _cadena(self.cliente_id)
+        if self.usuario:
+            cuerpo += _cadena(self.usuario)
+        if self.contrasena:
+            cuerpo += _cadena(self.contrasena)
+        return bytes((CONNECT << 4,)) + _longitud(len(cuerpo)) + cuerpo
+
+    def desconectar(self):
+        """Manda DISCONNECT (cierre ordenado) y cierra el socket."""
+        if self._sock is not None and self.conectado:
+            try:
+                self._envia(bytes((DISCONNECT << 4, 0)))
+            except ErrorMQTT:
+                pass
+        self.cerrar()
+
+    def cerrar(self):
+        self.conectado = False
+        if self._sock is not None:
+            try:
+                self._sock.close()
+            except OSError:
+                pass
+        if self._crudo is not None and self._crudo is not self._sock:
+            try:
+                self._crudo.close()
+            except OSError:
+                pass
+        self._sock = None
+        self._crudo = None
+        self._buf = b""
+
+    # -- operaciones -------------------------------------------------------
+
+    def publicar(self, tema, carga, qos=0, retain=False, espera=10.0):
+        """Publica y, con QoS 1, espera el PUBACK. Devuelve el id de paquete."""
+        if not self.conectado:
+            raise ErrorMQTT("el cliente no está conectado")
+        if isinstance(carga, str):
+            carga = carga.encode("utf-8")
+        pid = 0
+        if qos > 0:
+            pid = self._siguiente_pid()
+            self._puback = None
+        self._envia(paquete_publicacion(tema, carga, qos, retain, pid))
+        if qos == 0:
+            return 0
+
+        fin = time.time() + espera
+        while time.time() < fin:
+            self._recibe(min(0.2, fin - time.time()))
+            self._atiende_pendientes()
+            if self._puback == pid:
+                return pid
+        raise ErrorMQTT("sin PUBACK para el tema %s en %.0f s" % (tema, espera))
+
+    def suscribir(self, filtro, qos=1, espera=10.0):
+        """Se suscribe a un filtro y espera el SUBACK. Devuelve el QoS concedido."""
+        if not self.conectado:
+            raise ErrorMQTT("el cliente no está conectado")
+        pid = self._siguiente_pid()
+        self._suback = None
+        cuerpo = _entero2(pid) + _cadena(filtro) + bytes((qos,))
+        self._envia(bytes((SUBSCRIBE << 4 | 0x02,)) + _longitud(len(cuerpo)) + cuerpo)
+
+        fin = time.time() + espera
+        while time.time() < fin:
+            self._recibe(min(0.2, fin - time.time()))
+            self._atiende_pendientes()
+            if self._suback is not None:
+                concedido = self._suback
+                if concedido == 0x80:
+                    raise ErrorMQTT("el broker rechaza la suscripción a %s" % filtro)
+                return concedido
+        raise ErrorMQTT("sin SUBACK para %s en %.0f s" % (filtro, espera))
+
+    def bucle(self, espera=0.2):
+        """Atiende lo que llegue y mantiene viva la conexión. No bloquea más de `espera`."""
+        if not self.conectado:
+            return
+        self._recibe(espera)
+        self._atiende_pendientes()
+        self._latido()
+
+    # -- entrada -----------------------------------------------------------
+
+    def _recibe(self, espera):
+        if self._sock is None or espera <= 0:
+            return
+        vigilado = self._sock if hasattr(self._sock, "settimeout") else self._crudo
+        if vigilado is not None:
+            vigilado.settimeout(espera)
+        try:
+            # El SSLSocket de MicroPython no tiene recv(), sino read(). En
+            # CPython existen los dos y se usa recv().
+            if hasattr(self._sock, "recv"):
+                datos = self._sock.recv(1024)
+            else:
+                datos = self._lee_tls(max(1, int(espera * 1000)))
+        except OSError as exc:
+            if _es_timeout(exc):
+                return
+            self.cerrar()
+            raise ErrorMQTT("error leyendo del broker: %s" % exc)
+        if not datos:
+            if hasattr(self._sock, "recv"):
+                # En un socket normal, recv() vacío es que el broker ha cerrado.
+                self.cerrar()
+                raise ErrorMQTT("el broker ha cerrado la conexión")
+            # En el TLS de MicroPython, vacío puede ser "todavía no hay nada".
+            return
+        self._buf += datos
+
+    def _lee_tls(self, espera_ms):
+        """Lee de un SSLSocket de MicroPython, sin timeouts a medias.
+
+        Tres rarezas de este puerto obligan a hacerlo así:
+          1. read(n) intenta rellenar n bytes y, si expira a mitad, pierde lo
+             que ya había leído.
+          2. Un read que expira deja el socket TLS inservible para escribir.
+          3. mbedtls puede tener varios paquetes descifrados en su buffer, y
+             poll() sobre el socket crudo no los ve.
+
+        Por eso: se espera con poll() a que haya algo, se pasa a no
+        bloqueante y se drena byte a byte hasta que read() devuelve vacío.
+        Así salen todos los paquetes buffered y no se pierde nada.
+        """
+        if self._crudo is not None:
+            vigilante = select.poll()
+            vigilante.register(self._crudo, select.POLLIN)
+            if not vigilante.poll(espera_ms):
+                return b""
+            self._crudo.setblocking(False)
+
+        datos = b""
+        try:
+            while len(datos) < 4096:
+                try:
+                    trozo = self._sock.read(1)
+                except OSError as exc:
+                    codigo = exc.args[0] if exc.args else None
+                    if _es_timeout(exc) or codigo in (11, -11):
+                        break
+                    raise
+                if not trozo:
+                    break
+                datos += trozo
+        finally:
+            if self._crudo is not None:
+                self._crudo.setblocking(True)
+        return datos
+
+    def _siguiente_paquete(self):
+        if len(self._buf) < 2:
+            return None
+        multiplicador = 1
+        valor = 0
+        i = 1
+        while True:
+            if i >= len(self._buf):
+                return None
+            byte = self._buf[i]
+            valor += (byte & 0x7F) * multiplicador
+            i += 1
+            if not byte & 0x80:
+                break
+            multiplicador *= 128
+            if i > 4:
+                raise ErrorMQTT("longitud restante inválida")
+        total = i + valor
+        if len(self._buf) < total:
+            return None
+        cabecera = self._buf[0]
+        cuerpo = self._buf[i:total]
+        self._buf = self._buf[total:]
+        return cabecera >> 4, cabecera & 0x0F, cuerpo
+
+    def _atiende_pendientes(self):
+        while True:
+            paquete = self._siguiente_paquete()
+            if paquete is None:
+                return
+            self._atiende(paquete)
+
+    def _atiende(self, paquete):
+        tipo, flags, cuerpo = paquete
+        if tipo == PUBLISH:
+            self._recibe_publicacion(flags, cuerpo)
+        elif tipo == PUBACK:
+            self._puback = (cuerpo[0] << 8) | cuerpo[1]
+        elif tipo == SUBACK:
+            # Cuerpo: id de paquete (2 bytes) + un código por filtro.
+            # El código está en el índice 2, no en el 1: el 1 es la parte
+            # baja del id y coincidía por casualidad con el primer paquete.
+            self._suback = cuerpo[2] if len(cuerpo) >= 3 else 0x80
+        elif tipo in (PINGRESP, UNSUBACK):
+            pass
+        else:
+            # Un paquete que no esperamos no rompe nada: se ignora.
+            pass
+
+    def _recibe_publicacion(self, flags, cuerpo):
+        qos = (flags >> 1) & 0x03
+        retain = bool(flags & 0x01)
+        tema, pos = _lee_cadena(cuerpo, 0)
+        pid = None
+        if qos > 0:
+            pid = (cuerpo[pos] << 8) | cuerpo[pos + 1]
+            pos += 2
+        carga = cuerpo[pos:]
+
+        if self.al_recibir is not None:
+            self.al_recibir(tema, carga, qos, retain)
+        if qos == 1 and pid is not None:
+            self._envia(bytes((PUBACK << 4, 2)) + _entero2(pid))
+
+    def _espera_paquete(self, tipo_esperado, espera):
+        """Lee hasta encontrar un paquete del tipo pedido (atiende los demás)."""
+        fin = time.time() + espera
+        while time.time() < fin:
+            paquete = self._siguiente_paquete()
+            if paquete is None:
+                self._recibe(min(0.2, max(0.0, fin - time.time())))
+                continue
+            if paquete[0] == tipo_esperado:
+                return paquete
+            self._atiende(paquete)
+        return None
+
+    # -- salida ------------------------------------------------------------
+
+    def _envia(self, datos):
+        if self._sock is None:
+            raise ErrorMQTT("el socket está cerrado")
+        # La lectura deja el socket en 10 ms para no esperar de más. Antes de
+        # escribir se le da margen: mbedtls puede devolver WANT_WRITE.
+        vigilado = self._sock if hasattr(self._sock, "settimeout") else self._crudo
+        if vigilado is not None:
+            vigilado.settimeout(5)
+        try:
+            enviado = 0
+            while enviado < len(datos):
+                # MicroPython: el socket TLS solo tiene write(); el normal y
+                # el de CPython tienen send().
+                if hasattr(self._sock, "send"):
+                    escrito = self._sock.send(datos[enviado:])
+                else:
+                    escrito = self._sock.write(datos[enviado:])
+                if escrito is None:
+                    escrito = len(datos) - enviado
+                enviado += escrito
+        except OSError as exc:
+            self.cerrar()
+            raise ErrorMQTT("error escribiendo al broker: %s" % exc)
+        self.ultimo_envio = time.time()
+
+    def _latido(self):
+        if self.keepalive <= 0:
+            return
+        if time.time() - self.ultimo_envio >= self.keepalive * 0.75:
+            self._envia(bytes((PINGREQ << 4, 0)))
+
+    def _siguiente_pid(self):
+        self._pid = (self._pid % 65535) + 1
+        return self._pid
+
+
+def _motivo_connack(codigo):
+    motivos = {
+        1: "versión de protocolo no aceptada",
+        2: "identificador de cliente rechazado",
+        3: "servidor no disponible",
+        4: "usuario o contraseña incorrectos",
+        5: "no autorizado",
+    }
+    return motivos.get(codigo, "código %d" % codigo)

@@ -23,39 +23,12 @@ import json
 import sys
 
 # --- 1. El machine falso -----------------------------------------------------
+# Vive en machine_falso.py para que el lanzador del circuito use el mismo. Se
+# instala ANTES de importar barrera, que es quien hace `from machine import ...`.
 
-class _Pin:
-    def __init__(self, numero, *a, **k):
-        self.numero = numero
+import machine_falso  # noqa: E402
 
-
-class _PWM:
-    """Apunta cada pulso en lugar de generarlo."""
-
-    ultimo = None
-    historial = []
-
-    def __init__(self, pin, freq=50, duty=0, **k):
-        self.pin = pin
-        self.freq = freq
-        self.pulsos = []
-
-    def duty_ns(self, ns):
-        _PWM.ultimo = ns
-        _PWM.historial.append(ns)
-        self.pulsos.append(ns)
-
-    def deinit(self):
-        pass
-
-
-# Sin `types`: MicroPython no lo trae, y este guion tiene que correr en los dos.
-class _MachineFalso:
-    Pin = _Pin
-    PWM = _PWM
-
-
-sys.modules["machine"] = _MachineFalso()
+machine_falso.instala()
 
 # --- 2. El firmware de verdad ------------------------------------------------
 
@@ -88,7 +61,7 @@ barrera = B.Barrera(servo, parking=1, segundos_abierta=1)
 print("\n-- Estado inicial --")
 comprueba("arranca cerrada", barrera.estado, "cerrada")
 comprueba("el servo está a 0 grados", servo.angulo, 0)
-comprueba("pulso de 0 grados", _PWM.ultimo, pulso_de(0))
+comprueba("pulso de 0 grados", machine_falso.PWM.ultimo, pulso_de(0))
 
 print("\n-- Una orden de abrir --")
 r = barrera.procesar_orden({"accion": "abrir", "matricula": "4821kjm"})
@@ -96,7 +69,7 @@ comprueba("la orden se acepta", r["ok"], True)
 comprueba("estado abierta", r["estado"], "abierta")
 comprueba("la matrícula se normaliza", r["matricula"], "4821KJM")
 comprueba("el servo va a 90 grados", servo.angulo, 90)
-comprueba("pulso de 90 grados", _PWM.ultimo, pulso_de(90))
+comprueba("pulso de 90 grados", machine_falso.PWM.ultimo, pulso_de(90))
 
 print("\n-- Abrir otra vez mientras ya está abierta --")
 r = barrera.procesar_orden({"accion": "abrir", "matricula": "1234BBB"})

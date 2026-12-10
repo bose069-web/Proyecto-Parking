@@ -33,7 +33,7 @@ tiene PWM. Pero sí se puede ejecutar **el mismo archivo** con un PWM falso:
 `esp32/prueba_en_pc.py` inyecta un `machine` de mentira y corre el firmware tal
 cual. Resultado:
 
-- **21 comprobaciones, todas en verde**, con **CPython y con MicroPython**.
+- **23 comprobaciones, todas en verde**, con **CPython y con MicroPython**.
 - Se comprueba el ángulo, el pulso que le toca (500.000 ns a 0°, 1.500.000 a 90°),
   el rechazo de órdenes mal formadas, que no se mueva el servo cuando la orden no
   vale, y el cierre automático.
@@ -96,31 +96,83 @@ de integración (`pla/PLA-INTEGRACIO-20261209.md`) no se pueden ejecutar aquí.
 
 | Pieza | ¿Se puede hacer aquí? | Estado |
 |---|---|---|
-| Firmware del servo (lógica, ángulos, tiempos) | **Sí, entero** | hecho y probado, 21 comprobaciones |
+| Firmware del servo (lógica, ángulos, tiempos) | **Sí, entero** | hecho y probado, 23 comprobaciones |
 | Firmware del servo (giro real) | **No** | falta placa, servo y fuente |
 | Lector de matrículas sobre imagen | **Sí, entero** | hecho y probado, 6 de 6 |
 | Lector con cámara en vivo | **No** | no hay webcam |
 | Lector con letra a mano | **No del todo** | falta una foto real de papel |
 | Captura con móvil y `ffmpeg` | **Sí** | instalado, sin probar todavía |
-| Puente HTTP y simulador | **Sí, el código** | escrito, sin broker para probarlo |
-| Broker MQTT real con TLS | **No** | sin Docker ni red |
-| MQTT mínimo en local para probar el formato | **Sí** | pendiente, es media hora |
+| Puente HTTP y simulador | **Sí, el código** | escrito; el contrato se prueba con el circuito local y el broker mínimo |
+| Broker MQTT real con TLS | **Sí, en la VM** | Mosquitto 2.1.4 Up en `sprint2-ubuntu`, cadena TLS verificada y 8/8 + 12/12 en las pruebas |
+| MQTT mínimo en local para probar el formato | **Sí** | hecho y probado, 24 comprobaciones |
+| Cliente MQTT del ESP32 (sin `umqtt`) | **Sí** | hecho; el firmware real pasa 44 comprobaciones con TCP, TLS y TLS rechazado |
+| Circuito foto -> OCR -> orden -> barrera | **Sí** | hecho; abre con matrícula pagada y deniega la que no lo está |
+| LED de la fase 1 | **Sí, la secuencia** | probado con un Pin falso; el encendido físico necesita la placa |
 | Aplicación, base de datos y roles | **No** | necesita la VM |
 
-## 4. Lo que yo haría en la próxima sesión, por orden
+## 4. Lo que se hizo el 10/12/2026
 
-1. **Media hora:** un broker MQTT mínimo en Python y un cliente mínimo, para probar
-   que los mensajes van y vienen. Sin TLS, pero demuestra el contrato.
-2. **Una hora:** el cliente MQTT en MicroPython, escrito a mano, con el mismo
-   contrato. Se prueba contra el broker mínimo, en el PC.
-3. **Una hora:** cerrar el circuito completo en el PC: matrícula leída de una foto
-   → puente → broker → firmware con PWM falso → "barrera abierta" impreso.
-   **Eso es una demo entera sin una sola pieza de hardware.**
-4. **Cuando haya cámara o placa:** cambiar solo la captura y el PWM. Todo lo demás
-   ya está probado.
+Se completó el tramo que no depende de hardware y se midió con pruebas que se
+pueden repetir:
 
-**Lo que hay que decir en la memoria, sin adornos:** el servo está programado y su
-lógica probada, pero no se ha visto girar; la matrícula se lee de una imagen fija
-con 6 de 6 en tipografía legible, pero no se ha probado con letra a mano ni con
-cámara; y el broker no se ha arrancado. Son tres limitaciones reales y ninguna se
-puede presentar como resuelta.
+1. **Broker mínimo** (`mqtt/mini_broker.py`). MQTT 3.1.1 en Python estándar:
+   autenticación, QoS 0 y 1, comodines, retenidos y PING. `mqtt/prueba_mini_broker.py`:
+   **24 comprobaciones en verde**.
+2. **Cliente MQTT a mano** (`mqtt/mqtt_min.py`). El mismo fichero en CPython y en
+   MicroPython, con TLS y verificación del certificado.
+3. **Firmware de la barrera** (`esp32/cliente_barrera.py`). Conecta, se suscribe,
+   obedece órdenes, mueve el servo y publica estado y eventos.
+   `esp32/prueba_mqtt_en_pc.py`: **44 comprobaciones** en cuatro escenarios
+   (MicroPython TCP, CPython TCP, MicroPython TLS con certificado propio y
+   MicroPython TLS con una CA ajena, que tiene que ser rechazada).
+4. **Circuito completo** (`pont/circuito_local.py`): foto -> OCR -> pago -> orden
+   -> broker -> barrera -> cierre. También el caso denegado.
+5. **LED de la fase 1** (`esp32/prueba_led.py`), con la secuencia probada contra
+   un Pin falso.
+
+Antes de dar el tramo por bueno se hizo una revisión independiente. Sacó tres
+fallos que el PC no enseñaba: el firmware no sincronizaba el reloj (sin NTP, el
+ESP32 arranca en 2000 y mbedtls rechaza el certificado por «not yet valid»), el
+broker no se dejaba parar con Ctrl+C, y el PUBACK se retrasaba hasta repartir a
+todos los suscriptores, así que uno lento bloqueaba al publicador. Los tres
+están corregidos, y las pruebas del comodín `#`, del caso denegado y del TLS
+rechazado se endurecieron porque podían pasar por el motivo equivocado.
+
+Durante el TLS aparecieron tres rarezas del MicroPython de este PC que el
+cliente ya resuelve y que están documentadas en `esp32/LEEME-PLACA.md`: el
+`SSLSocket` no tiene `send`/`recv`, `read(n)` pierde lo leído si expira, y un
+`read` que expira deja el socket inservible para escribir. Por eso el cliente
+espera con `poll` y drena en modo no bloqueante.
+
+### El broker, ya de verdad (10/12/2026)
+
+Lo que este documento daba por imposible —«el broker no se ha arrancado nunca»—
+ya no lo es. La VM `sprint2-ubuntu` se arrancó desde el gestor de usuario de
+systemd (el sandbox no puede con `VBoxHeadless`, TRAMPA 61), y dentro de ella:
+
+- Mosquitto 2.1.4 con TLS, tres usuarios y ACL, contenedor **Up** en la red
+  `tarraco-parkings_tarraco` con el alias `mosquitto`.
+- Certificado con `IP:192.168.98.16` en el SAN, cadena verificada con
+  `openssl s_client -verify_return_error` → **Verification: OK**.
+- `mqtt/prueba_seguridad.sh` → **8/8** (incluye las dos denegaciones de la ACL).
+- `mqtt/prueba_broker_real.py` → **12/12**, con el cliente del ESP32 por TLS.
+
+Y de paso se endureció la aplicación web del Sprint 2, que es la que manda la
+orden: CSP, HSTS, TLS moderno, freno a la fuerza bruta y política de
+contraseñas. `smoke-test.sh` → **26/26**. Detalle en
+`../sprint2/tarraco-parkings/docs/SEGURIDAD-APP.md`.
+
+## 5. Lo que queda, por orden
+
+1. **Ver girar el servo** con la placa, la fuente y el pin. El pulso calculado
+   está probado; el giro no.
+2. **Probar el LED físico** de la placa concreta (puede ser activo en bajo).
+3. ~~Arrancar Mosquitto en la VM~~ **hecho**. Queda integrar el puente con PHP
+   (T08) para que una entrada autorizada publique la orden.
+4. **Copiar los ficheros a la placa** y repetir el circuito con TLS real. Guía:
+   `esp32/LEEME-PLACA.md`.
+5. **Cámara en vivo y letra a mano.** El lector acierta 6 de 6 con tipografías
+   legibles y la mitad con rotación y desenfoque; con letra de rotulador no se
+   ha probado.
+6. **Integrar el puente con PHP** (`AccessControl`) y decidir si va en el host o
+   en la red Docker. Es un plan, no código aplicado.
