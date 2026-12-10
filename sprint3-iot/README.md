@@ -20,6 +20,8 @@ vacaciones solo quedan documentación, presentación y revisión.
 | `matriculas/` | Lector de matrículas con Pillow y Tesseract, sin OpenCV, y su prueba | No |
 | `docs/` | Documentación técnica, en español, con los huecos marcados | No |
 | `pla/` | Planificación del sprint, Gantt en CSV y PNG, y el generador que los valida | No |
+| `siem/` | Wazuh: decoders, reglas, despliegue y lo que se vigila | No |
+| `tools/` | `recursos_sprint3.sh`: qué encender para no quedarse sin RAM | No |
 | `enunciat/` | El enunciado original del Sprint 3 | No |
 | Placa ESP32, servo y cámara | Fases 1, 2 y la captura de la fase 3 | Sí |
 
@@ -87,6 +89,21 @@ apartado 9 de `docs/DOCUMENTACION-TECNICA.md`.
    `esp32/prueba_led.py`.
 7. **Solo entonces**, con cámara: sustituir la foto por la captura en vivo. El
    lector ya está probado con imágenes fijas.
+
+## El SIEM y la memoria
+
+```bash
+# Wazuh: decoders y reglas al gestor, y comprobación de que decodifica
+bash siem/despliega_siem.sh
+
+# Qué hay encendido y cuánta RAM queda; y cómo bajarlo
+bash tools/recursos_sprint3.sh estat
+bash tools/recursos_sprint3.sh minim     # solo la app: 9,1 GB libres
+bash tools/recursos_sprint3.sh siem      # app + Wazuh: 4,8 GB libres
+```
+
+Detalle en `siem/README.md`: qué se vigila, las once reglas, las dos trampas de
+Wazuh que costaron encontrarlas, y por qué no se usa Snort aquí.
 
 ## Lo que ya funciona sin hardware
 

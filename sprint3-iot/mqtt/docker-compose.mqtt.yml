@@ -37,6 +37,9 @@ services:
       - ./mosquitto/certs:/mosquitto/config/certs:ro
       # La persistencia (retained y sesiónes) va a un volumen con nombre para
       # que sobreviva a un down/up sin ensuciar el arbol del repositorio.
+      # El log va al host para que el agente Wazuh lo lea. El directorio es
+      # del uid de mosquitto (1883): el contenedor se baja a ese usuario.
+      - ../../logs:/mosquitto/log
       - mqtt_data:/mosquitto/data
     networks:
       - tarraco

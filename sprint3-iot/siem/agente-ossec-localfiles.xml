@@ -1,0 +1,38 @@
+<!--
+  Bloque que se añade al ossec.conf del agente de la aplicación
+  (sprint2-ubuntu). Va antes de </ossec_config>.
+-->
+
+  <!-- Eventos de seguridad de la aplicación. La app escribe una línea por
+       evento con el prefijo TARRACO-SEC; el manager tiene un decoder propio
+       para ese formato. -->
+  <localfile>
+    <log_format>syslog</log_format>
+    <location>/opt/tarraco-parkings/logs/seguridad.log</location>
+  </localfile>
+
+  <!-- Logs de Apache: peticiones y errores. El formato apache de Wazuh ya
+       conoce los códigos y las rutas. -->
+  <localfile>
+    <log_format>apache</log_format>
+    <location>/opt/tarraco-parkings/logs/access.log</location>
+  </localfile>
+  <localfile>
+    <log_format>apache</log_format>
+    <location>/opt/tarraco-parkings/logs/error.log</location>
+  </localfile>
+
+  <!-- Log del broker MQTT. El compose lo escribe en el host para que el
+       agente lo pueda leer (dentro del contenedor no se ve). -->
+  <localfile>
+    <log_format>syslog</log_format>
+    <location>/opt/tarraco-parkings/logs/mosquitto.log</location>
+  </localfile>
+
+  <!-- Estado de los contenedores, cada dos minutos. Un contenedor caído o
+       reiniciándose sin parar es un incidente de disponibilidad. -->
+  <localfile>
+    <log_format>command</log_format>
+    <command>docker ps --format "{{.Names}} {{.Status}}"</command>
+    <frequency>120</frequency>
+  </localfile>

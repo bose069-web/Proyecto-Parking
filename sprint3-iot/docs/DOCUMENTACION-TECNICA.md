@@ -510,6 +510,9 @@ pendientes y no se presentan como hechas.
 | 15 | Seguridad del broker: sin credenciales, mala contraseña, sin CA y ACL | `mqtt/prueba_seguridad.sh` | **8/8** |
 | 16 | Contrato completo con el cliente del ESP32 contra Mosquitto real | `mqtt/prueba_broker_real.py` | **12/12** |
 | 17 | Seguridad de la aplicación web (cabeceras, fuerza bruta, contraseñas) | `scripts/smoke-test.sh` (bloque 4.b) y el stack entero | **7/7** y **26/26** |
+| 17.b | Agente Wazuh de la aplicación dado de alta en el gestor | `agent_control -l` en el gestor | **ID 002, Active** |
+| 17.c | Decoders y reglas propias cargados y disparando | `siem/despliega_siem.sh` y `alerts.log` | **100101, 100102 y 100110 (nivel 12)** |
+| 17.d | El laboratorio cabe en la RAM del equipo | `tools/recursos_sprint3.sh estat` | **516 MB → 4 818 MB (modo SIEM) o 9 140 MB (modo mínimo)** |
 
 Las pruebas 7 a 9 comprueban, en cada escenario: estado retenido al suscribirse,
 orden QoS 1, pulso de 90°, apertura con la matrícula, cierre automático, pulso
@@ -522,18 +525,93 @@ falla.
 
 | # | Prueba | Por qué no se ha hecho |
 |---|---|---|
-| 13 | Arrancar Mosquitto en la VM | no hay Docker en el portátil |
-| 14 | Los seis comandos de seguridad (sin credenciales, malas, `--cafile`) | depende de la 13 |
-| 15 | La ACL: `barrera-sim` no puede publicar órdenes | depende de la 13 |
-| 16 | Circuito con `curl` al puente real (`pont_barrera.py`) | depende de la 13 y de paho |
-| 17 | Ver girar el servo y encender el LED físico | falta la placa |
-| 18 | Leer una matrícula con cámara en vivo y con letra a mano | falta cámara y falta la foto |
-| 18.b | Las 10 fotos reales del móvil de T06 (criterio 8/10) | faltan las fotos; el banco de medida ya está |
-| 19 | Medir la latencia de la orden y del movimiento | falta hardware |
+| 18 | Circuito con `curl` al puente real (`pont_barrera.py`) | falta paho en el host; el puente está escrito |
+| 19 | Ver girar el servo y encender el LED físico | falta la placa |
+| 20 | Leer una matrícula con cámara en vivo y con letra a mano | falta cámara y falta la foto |
+| 21 | Las 10 fotos reales del móvil de T06 (criterio 8/10) | faltan las fotos; el banco de medida ya está |
+| 22 | Medir la latencia de la orden y del movimiento | falta hardware |
+| 23 | Respuesta activa del SIEM (bloquear la IP de la regla 100110) | decidido no ponerlo: en una red de aula con IPs compartidas puede dejar fuera a quien no ha hecho nada |
 
 **Lo que no se puede escribir en la memoria todavía:** que el servo gire, que el
-LED de la placa se encienda, que Mosquitto arranque con esta configuración y que
-la cámara lea en vivo. Son cuatro frases que hay que ganar con la placa y la VM.
+LED de la placa se encienda y que la cámara lea en vivo. Mosquitto ya arranca y
+el SIEM ya detecta; esas dos frases están ganadas y con números detrás.
+
+## 9.b. Detección: el SIEM
+
+La aplicación se protege sola; el SIEM vigila que las defensas funcionen y
+quién intenta saltárselas. Está en `siem/`, con el detalle completo.
+
+### Qué se vigila
+
+- **Integridad del código**, en tiempo real: `app/src`, `app/public`,
+  `app/docker`, `db` y el `docker-compose.yml`. La FIM de Wazuh no es en tiempo
+  real por defecto (mira cada 12 h) y un reinicio del agente con
+  `scan_on_start=yes` reconstruye la línea base y se come los cambios previos:
+  las dos cosas están corregidas a propósito.
+- **Eventos de la aplicación**: cinco campos fijos por línea en
+  `logs/seguridad.log` (`evento`, `email`, `ip`, `ruta`, `motivo`, con `na`
+  cuando no aplican).
+- **El broker**: conexiones rechazadas por credenciales.
+- **Disponibilidad**: estado de los contenedores cada dos minutos.
+
+### Las reglas
+
+Once reglas en el rango 100100-100199. Las que importan:
+
+| ID | Nivel | Qué detecta |
+|---|---|---|
+| 100101 | 5 | acceso fallido |
+| 100102 | 10 | cuenta bloqueada por intentos |
+| 100103 | 8 | CSRF inválido |
+| 100110 | **12** | fuerza bruta: 5 fallos en 2 min desde la misma IP |
+| 100111 | 10 | acceso correcto desde una IP con fallos previos |
+| 100120 | 6 | conexión MQTT rechazada |
+
+Con técnicas MITRE donde hay correspondencia real (T1110, T1190, T1078).
+
+### Lo que se midió
+
+```
+4 Rule: 100101 -> acceso fallido (cuenta inexistente)
+4 Rule: 100101 -> acceso fallido (contraseña)
+3 Rule: 100102 -> cuenta bloqueada por demasiados intentos
+1 Rule: 100110 -> posible fuerza bruta contra el login web (nivel 12)
+```
+
+La última es la que demuestra que hay correlación y no solo recolección.
+
+### Dos trampas de Wazuh 4.14 que costaron encontrarlas
+
+1. **Un solo decoder hijo por evento.** Repartir los campos entre varios hijos
+   no funciona: solo el primero que casa deja los suyos. Por eso la aplicación
+   usa cinco campos fijos y el decoder los captura en un único regex.
+2. **El decoder de Roundcube del ruleset se queda las líneas que empiezan por
+   `[fecha]`.** Un evento escrito con `error_log` nunca llegaba al decoder
+   propio. Va a un fichero aparte y empieza por `TARRACO-SEC`.
+
+### Recursos
+
+Con todo encendido el equipo se quedaba en 516 MB libres. Ver §9.c.
+
+## 9.c. Recursos del laboratorio
+
+`tools/recursos_sprint3.sh` (y su original en `Maquinas/_tools/`) gestiona qué
+está encendido:
+
+Medido en régimen estable, con los servicios asentados:
+
+| Modo | Máquinas | Reservado | Disponible |
+|---|---|---|---|
+| antes | las tres a 5/6/3 GB | 14 336 MB | 516 MB |
+| `siem` | app + gestor a 4 GB | 8 192 MB | 4 818 MB |
+| `minim` | solo app a 4 GB | 4 096 MB | 9 140 MB |
+
+La máquina que sobra entera es **`wazuh-cli`**: era el objetivo de la práctica
+PT8 del 0378, ya entregada, y el Sprint 3 tiene su propio agente en la máquina
+de la aplicación. Apagarla no rompe nada y libera 3 GB.
+
+Snort no se usa (ver `siem/README.md` §7): no aporta sobre lo que ya detecta
+Wazuh, el tráfico va cifrado y son 4,8 GB más de VMs.
 
 ## 10. Mejoras y limitaciones
 

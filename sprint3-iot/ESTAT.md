@@ -337,3 +337,59 @@ la orden. Está todo medido contra el stack real en la VM y documentado en
 
 Mientras no haya VM ni placa, lo único honesto es decir que el código está
 adelantado y que **los hitos H1 (14/12) y H2 (16/12) dependen de material**.
+
+
+---
+
+## SIEM y recursos (10/12/2026)
+
+### El SIEM, funcionando
+
+Wazuh 4.14.10 en `wazuh-srv` (10.10.8.10) con el agente **002** de la
+aplicación en `Active`. Decoders y reglas propias en `siem/`:
+
+- La aplicación escribe `TARRACO-SEC evento=... email=... ip=... ruta=...
+  motivo=...` en `logs/seguridad.log` (cinco campos fijos, con `na` cuando no
+  aplican).
+- `siem/decoders/tarraco_decoders.xml` los decodifica; `siem/rules/` los
+  convierte en alertas, con correlación por IP.
+- Medido: 4× regla 100101 (acceso fallido), 3× 100102 (cuenta bloqueada) y
+  **1× 100110 de nivel 12** (fuerza bruta: 5 fallos en 2 min). La correlación
+  funciona: cinco fallos sueltos se convierten en una alerta.
+- También se vigila en tiempo real el código de la aplicación
+  (`/opt/tarraco-parkings/app/{src,public,docker}`, `db` y el compose), el log
+  del broker y el estado de los contenedores.
+
+Dos cosas que costaron y quedan documentadas en `siem/README.md`: Wazuh 4.14
+aplica **un solo decoder hijo** por evento (los campos van en un regex), y un
+evento que empiece por `[fecha]` lo captura antes el decoder de Roundcube del
+ruleset. Por eso el evento va al principio de la línea y en fichero propio.
+
+### Recursos: de 516 MB a 9,1 GB libres
+
+Con todo encendido el equipo se quedaba sin RAM. `Maquinas/_tools/recursos_sprint3.sh`
+(y su copia en `tools/`) lo arregla con cuatro modos. Lo aplicado:
+
+| Medida | RAM liberada |
+|---|---|
+| Apagar `wazuh-cli` entera (era el objetivo de la PT8, ya entregada) | 3 GB |
+| `wazuh-srv` de 6 a 4 GB (usa 2,5 GB) | 2 GB |
+| `sprint2-ubuntu` de 5 a 4 GB y monitorización parada | 1 GB |
+
+| Momento | RAM disponible en estable |
+|---|---|
+| antes | **516 MB** (y 1,6 GB de swap en uso) |
+| modo `siem` (app + gestor) | **4 818 MB** |
+| modo `minim` (solo app) | **9 140 MB** |
+
+```bash
+bash Maquinas/_tools/recursos_sprint3.sh estat     # qué hay y cuánta RAM queda
+bash Maquinas/_tools/recursos_sprint3.sh minim     # trabajo diario
+bash Maquinas/_tools/recursos_sprint3.sh siem      # demos con el SIEM
+bash Maquinas/_tools/recursos_sprint3.sh complet   # todo, con Grafana
+bash Maquinas/_tools/recursos_sprint3.sh atura     # apagar todo
+```
+
+Snort no se usa en el Sprint 3, y el porqué está en `siem/README.md` §7: no
+detecta nada que Wazuh no vea ya, el tráfico va cifrado y son 4,8 GB de VMs en
+un equipo justo de memoria.

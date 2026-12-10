@@ -1,0 +1,130 @@
+<!--
+  Reglas de Tarraco Parkings · Sprint 3 (IOT)
+  ASIX2 0379 · Grupo 6
+
+  Rango 100100-100199, reservado para reglas locales: no choca con el ruleset
+  de Wazuh, que va por debajo del 100000.
+
+  Se usan dos ideas:
+    1. Una regla base de nivel 0 que "marca" el evento (no alerta por sí
+       sola) y reglas hijas que le ponen nivel según lo que sea.
+    2. Correlación: varios eventos iguales desde la misma IP en poco tiempo
+       suben de nivel. Es lo que convierte cinco fallos sueltos en una
+       alerta de fuerza bruta.
+
+  Las técnicas MITRE ATT&CK están puestas donde hay una correspondencia
+  razonable; no se fuerza una táctica cuando no la hay.
+-->
+
+<group name="tarraco,app_security,">
+
+  <rule id="100100" level="0">
+    <decoded_as>tarraco-sec</decoded_as>
+    <description>Tarraco: evento de seguridad de la aplicación</description>
+  </rule>
+
+  <rule id="100101" level="5">
+    <if_sid>100100</if_sid>
+    <field name="evento">^login_fallido$</field>
+    <description>Tarraco: acceso fallido a la aplicación ($(motivo))</description>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+  </rule>
+
+  <rule id="100102" level="10">
+    <if_sid>100100</if_sid>
+    <field name="evento">^cuenta_bloqueada$</field>
+    <description>Tarraco: cuenta bloqueada por demasiados intentos fallidos</description>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+  </rule>
+
+  <rule id="100103" level="8">
+    <if_sid>100100</if_sid>
+    <field name="evento">^csrf_invalido$</field>
+    <description>Tarraco: petición con token CSRF inválido ($(url))</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+  </rule>
+
+  <rule id="100104" level="7">
+    <if_sid>100100</if_sid>
+    <field name="evento">^permiso_denegado$</field>
+    <description>Tarraco: un rol sin permiso ha intentado una acción de administración</description>
+    <mitre>
+      <id>T1078</id>
+    </mitre>
+  </rule>
+
+  <rule id="100105" level="3">
+    <if_sid>100100</if_sid>
+    <field name="evento">^alta_rechazada$</field>
+    <description>Tarraco: alta rechazada por la política de contraseñas</description>
+  </rule>
+
+  <!--
+    Correlación 1: fuerza bruta contra el login. Cinco fallos desde la misma
+    IP en dos minutos. Es la misma idea que la regla 5763 para SSH, pero
+    sobre el formulario web.
+  -->
+  <rule id="100110" level="12" frequency="5" timeframe="120">
+    <if_matched_sid>100101</if_matched_sid>
+    <same_field>ip_origen</same_field>
+    <description>Tarraco: posible fuerza bruta contra el login web (5 fallos en 2 min desde $(ip_origen))</description>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+  </rule>
+
+  <!--
+    Correlación 2: entrar bien después de haber fallado varias veces. Puede
+    ser un usuario que se equivocó, pero también una contraseña acertada tras
+    el ataque. Nivel alto a propósito: se investiga y se descarta.
+  -->
+  <rule id="100111" level="10" frequency="3" timeframe="600">
+    <if_matched_sid>100101</if_matched_sid>
+    <if_sid>100100</if_sid>
+    <field name="evento">^login_correcto$</field>
+    <same_field>ip_origen</same_field>
+    <description>Tarraco: acceso correcto desde una IP con fallos previos ($(srcip))</description>
+    <mitre>
+      <id>T1078</id>
+    </mitre>
+  </rule>
+
+  <!--
+    Correlación 3: varios CSRF inválidos desde la misma IP. Uno suelto es un
+    formulario caducado; varios seguidos, una herramienta.
+  -->
+  <rule id="100112" level="10" frequency="4" timeframe="180">
+    <if_matched_sid>100103</if_matched_sid>
+    <same_field>ip_origen</same_field>
+    <description>Tarraco: repetición de peticiones con CSRF inválido desde $(ip_origen)</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+  </rule>
+
+  <!-- MQTT: conexión rechazada por el broker (usuario o contraseña malos). -->
+  <rule id="100120" level="6">
+    <if_sid>100100</if_sid>
+    <field name="evento">^mqtt_rechazado$</field>
+    <description>Tarraco: conexión MQTT rechazada por el broker (credenciales)</description>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+  </rule>
+
+  <rule id="100121" level="10" frequency="5" timeframe="120">
+    <if_matched_sid>100120</if_matched_sid>
+    <same_field>ip_origen</same_field>
+    <description>Tarraco: posibles credenciales MQTT probadas a la fuerza desde $(ip_origen)</description>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+  </rule>
+
+</group>
