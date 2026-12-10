@@ -19,11 +19,11 @@ services:
     image: eclipse-mosquitto:2
     container_name: tarraco-mqtt
     restart: unless-stopped
-    # El contenedor arranca como root a propósito. La configuración, la ACL y
-    # el passwd se montan de solo lectura, y el passwd va con chmod 600: si el
-    # broker no fuese root no podria leerlo cuando el fichero es de otro uid.
-    # El proceso queda encerrado en este contenedor, sin privilegios sobre el
-    # resto del sistema.
+    # El entrypoint arranca como root solo para poder escribir en el volumen
+    # de datos (lo chowna a 1883). En cuanto lee la configuracion, mosquitto
+    # se baja al usuario `mosquitto` (uid 1883), que es el que abre el passwd,
+    # la ACL y los certificados. Por eso el passwd se crea con ese mismo uid y
+    # en 600: lo lee el broker y nadie mas. Ver crea-credencials.sh.
     user: "0:0"
     ports:
       # MQTT sobre TLS. Es el único puerto MQTT que se publica.
@@ -37,6 +37,9 @@ services:
       - ./mosquitto/certs:/mosquitto/config/certs:ro
       # La persistencia (retained y sesiónes) va a un volumen con nombre para
       # que sobreviva a un down/up sin ensuciar el arbol del repositorio.
+      # El log va al host para que el agente Wazuh lo lea. El directorio es
+      # del uid de mosquitto (1883): el contenedor se baja a ese usuario.
+      - ../../logs:/mosquitto/log
       - mqtt_data:/mosquitto/data
     networks:
       - tarraco

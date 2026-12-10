@@ -94,16 +94,16 @@ render_header('Crear cuenta', 'login');
 
             <div class="field">
                 <label for="password">Contraseña</label>
-                <input type="password" id="password" name="password" required minlength="8"
+                <input type="password" id="password" name="password" required minlength="10"
                        autocomplete="new-password" aria-invalid="<?= isset($errors['password']) ? 'true' : 'false' ?>"
                        <?= isset($errors['password']) ? 'aria-describedby="error-password"' : '' ?>>
-                <span class="hint">Mínimo 8 caracteres, con letras y números.</span>
+                <span class="hint">Mínimo 10 caracteres, con letras y números. No vale el correo ni una contraseña común.</span>
                 <?php if (isset($errors['password'])): ?><span class="field-error" id="error-password"><?= e($errors['password']) ?></span><?php endif; ?>
             </div>
 
             <div class="field">
                 <label for="password2">Repite la contraseña</label>
-                <input type="password" id="password2" name="password2" required minlength="8"
+                <input type="password" id="password2" name="password2" required minlength="10"
                        autocomplete="new-password" aria-invalid="<?= isset($errors['password2']) ? 'true' : 'false' ?>"
                        <?= isset($errors['password2']) ? 'aria-describedby="error-password2"' : '' ?>>
                 <?php if (isset($errors['password2'])): ?><span class="field-error" id="error-password2"><?= e($errors['password2']) ?></span><?php endif; ?>

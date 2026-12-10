@@ -1,168 +1,161 @@
 # Planificación del Sprint 3 (IOT) · Tarraco Parkings
 
-**ASIX2 0379 · Grupo 6 · Sprint 3 · 09/12/2026**
+**ASIX2 0379 · Grupo 6 · Responsable de la planificación: Dhruva Mehta ·
+replanificado el 09/12/2026**
 
 ## Conclusión primero
 
-El sprint se puede llevar casi entero con lo que ya está en el disco. Las fases
-4 y 5 (servidor MQTT y seguridad) y la 6 (documentación) no dependen de
-maquinaria y están preparadas para empezar hoy. La fase 1, la 2 y la lectura de
-matrícula de la fase 3 sí necesitan el ESP32, el servo y la cámara, y por eso
-van a enero, cuando el material esté en el taller.
+**La entrega es el viernes 8 de enero de 2027 a las 23:59**, que es la fecha de
+vencimiento de la tarea en Moodle (abierta el 27/10/2026). El plan anterior daba
+el sprint por vencido el 03/11 y acababa el 4 de febrero: eso ya no vale, y
+este plan lo sustituye.
 
-La fecha de Moodle del sprint (03/11/2026) ya pasó, así que este plan no es una
-cuenta atrás de entrega sino un plan de recuperación: el trabajo se hace igual
-porque la presentación y el vídeo siguen siendo la parte que se evalúa, y porque
-el Sprint 3 es lo que cierra el proyecto.
+Entre hoy y la entrega están las vacaciones de Navidad (del 22/12/2026 al
+7/1/2027, ambos incluidos), así que en la práctica quedan **nueve días de clase:
+del 9 al 21 de diciembre**. De ahí sale la regla que ordena todo el plan:
 
-## Las seis fases del enunciado
+> **Todo lo que necesita hardware (ESP32, servo, cámara) se hace y se graba en
+> vídeo antes del 21 de diciembre.** En vacaciones solo queda documentación,
+> presentación y revisión, que se pueden hacer desde casa.
 
-| Fase | Qué pide el enunciado | Depende de hardware | Estado |
+Si el 21/12 no está grabado el vídeo con la barrera física, se graba con el
+simulador (`pont/simulador_barrera.py`) y se explica en la presentación. Es el
+plan B y ya funciona sin placa.
+
+Si además no hay VM ni broker (el portátil de clase no tiene Docker),
+`pont/circuito_local.py` hace el circuito entero con un broker mínimo en
+localhost: foto, OCR, orden QoS 1, firmware real del ESP32 bajo MicroPython con
+PWM falso, estado y cierre. Sirve para el vídeo y para la demo, y está medido:
+es el plan C.
+
+## Las seis fases del enunciado y en qué tarea se hacen
+
+| Fase | Qué pide el enunciado | Tareas | Hardware |
 |---|---|---|---|
-| 1 | Instalar el firmware MicroPython en el ESP32 y probar el LED | Sí, el ESP32 | Preparada, sin ejecutar |
-| 2 | Programar el ESP32: conectar la barrera y abrirla al recibir la orden | Sí, ESP32 y servo | Preparada, sin ejecutar |
-| 3 | Programar la aplicación: leer la matrícula y abrir si ha pagado | En parte: el gancho no, la cámara sí | Gancho diseñado, cámara sin decidir |
-| 4 | Instalar y configurar el servidor MQTT | No | Material listo |
-| 5 | Seguridad MQTT: usuario y contraseña, ACL y encriptación | No | Material listo |
-| 6 | Documentación técnica con tecnologías y código | No | Esqueleto escrito |
+| 1 | Firmware MicroPython en el ESP32 y programa del LED | T05 | ESP32 |
+| 2 | ESP32: conectar la barrera y abrirla al recibir la orden | T09 | ESP32 y servo |
+| 3 | Aplicación: leer la matrícula y, si ha pagado, ordenar abrir | T06, T08, T10 | Cámara (o fotos con el móvil) |
+| 4 | Servidor MQTT para enviar las órdenes a las barreras | T02, T07 | No |
+| 5 | Seguridad MQTT: usuario y contraseña, ACL y cifrado | T03, T04 | No |
+| 6 | Documentación técnica con tecnologías y código | T12 | No |
+| Entrega | Presentación, documento de presentación, Gantt, bibliografía y vídeo | T11, T13, T14, T15 | Solo el vídeo |
 
-Además de las seis fases, el enunciado pide presentación, documento de
-presentación, vídeo del funcionamiento, planificación con Gantt y bibliografía.
-Todo eso se agrupa aquí como tarea de cierre.
+## Tareas, responsables y dependencias
 
-## Qué se puede hacer sin hardware, y qué no
+El reparto mantiene lo que cada uno ya ha llevado: Pere el servidor y el MQTT
+(ya preparó el broker, el puente y el simulador), Dhruva la planificación y la
+placa, y Boubacar la cámara, la presentación y el documento, como en el Sprint 2.
 
-**Sin hardware, hoy:**
+| Cód. | Tarea | Responsable | Inicio | Fin | Horas | Depende de |
+|---|---|---|---|---|---|---|
+| T01 | Planificación, reparto y Gantt | Dhruva | 09/12 | 10/12 | 3 | — |
+| T02 | Broker Mosquitto en la VM `sprint2-ubuntu` | Pere | 10/12 | 11/12 | 3 | T01 |
+| T03 | TLS: CA y certificado del broker con la IP real | Pere | 11/12 | 11/12 | 2 | T02 |
+| T04 | Usuarios, ACL y pruebas de seguridad MQTT | Pere | 14/12 | 14/12 | 3 | T03 |
+| T05 | Flashear MicroPython en el ESP32 y prueba del LED | Dhruva | 10/12 | 11/12 | 3 | T01 |
+| T06 | Lector de matrículas con fotos del móvil y comprobación en BD | Boubacar | 10/12 | 16/12 | 8 | T01 |
+| T07 | Simulador y puente: circuito completo con `curl` | Boubacar | 15/12 | 15/12 | 3 | T04 |
+| T08 | Gancho en `AccessControl`: entrada autorizada publica la orden | Pere | 15/12 | 16/12 | 5 | T04 |
+| T09 | ESP32: servo de la barrera y cliente MQTT con TLS | Dhruva | 14/12 | 16/12 | 7 | T04, T05 |
+| T10 | Integración extremo a extremo con varias matrículas | Todos | 17/12 | 18/12 | 6 | T06, T07, T08, T09 |
+| T11 | Vídeo del funcionamiento con la barrera física | Dhruva | 18/12 | 21/12 | 3 | T10 |
+| T12 | Documentación técnica: tecnologías, código y pruebas | Pere | 14/12 | 04/01 | 8 | T04 |
+| T13 | Presentación y documento de presentación en APA | Boubacar | 21/12 | 04/01 | 6 | T10 |
+| T14 | Gantt final, bibliografía y revisión APA | Dhruva | 05/01 | 06/01 | 3 | T12, T13 |
+| T15 | Ensayo de la exposición y entrega en Moodle | Todos | 08/01 | 08/01 | 2 | T11, T14 |
 
-- Levantar el broker con TLS, usuarios y ACL (fases 4 y 5). Es la parte que más
-  nota tiene por hora invertida, porque es la que se puede enseñar funcionando.
-- El simulador de barrera: hace de ESP32 y responde a las órdenes de verdad.
-- El puente HTTP y el gancho en `AccessControl::entrada()`.
-- La documentación técnica, la planificación, el Gantt y la bibliografía.
-- La presentación y el documento de presentación en APA.
+**Carga por persona** (las tareas de «Todos» cuentan para los tres):
+Pere 29 h · Dhruva 27 h · Boubacar 25 h. Total del grupo: 73 h.
 
-**Solo con hardware:**
+El 7 de enero queda libre a propósito: es el margen si algo de la documentación
+se retrasa en vacaciones.
 
-- Flashear el ESP32 y comprobar el LED (fase 1).
-- Mover el servo con la orden de MQTT (fase 2). El simulador hace el papel, pero
-  no sustituye a la demo con la barrera de verdad.
-- La cámara y la lectura de matrícula de la fase 3.
-- El vídeo del funcionamiento, que tiene que enseñar la barrera física.
+## Qué tiene que salir de cada tarea
 
-## Dependencias entre fases
+Una tarea está hecha cuando se cumple su criterio, no cuando se ha trabajado en
+ella.
 
-```
-Fase 1 (firmware + LED)
-        |
-        v
-Fase 2 (servo + orden)  <---- Fase 4 (broker) <---- Fase 5 (seguridad)
-        |                            ^
-        |                            |
-        v                            |
-Fase 3 (matrícula en la app) ---- gancho en AccessControl
-        |
-        v
-Fase 6 (documentación) y presentación
-```
+| Cód. | Criterio de aceptación |
+|---|---|
+| T02 | `docker compose -f mqtt/docker-compose.mqtt.yml up -d` arranca en la VM y el contenedor queda `Up` en la red `tarraco-parkings_tarraco` |
+| T03 | `openssl s_client` contra el 8883 muestra el certificado firmado por la CA del grupo, con la IP del día en el SAN |
+| T04 | Las pruebas de `mqtt/README.md`: sin credenciales falla, con contraseña mala falla, con credenciales y `--cafile` funciona, y en el apartado de la ACL `barrera-sim` no puede publicar en `.../obre` |
+| T05 | El LED del pin 2 parpadea con el programa del enunciado, cargado con Viper IDE |
+| T06 | `lee_matricula.py` acierta al menos 8 de 10 fotos hechas con el móvil, y la matrícula leída se busca en `VEHICULO` y en `RESERVA` pagada |
+| T07 | Un `curl` a `POST /obre` hace que el simulador imprima la secuencia de apertura |
+| T08 | Una entrada autorizada en la web publica en `tarraco/barrera/<parking>/obre`; una denegada no publica nada y queda en `REGISTRO_ACCESO` |
+| T09 | El ESP32 se conecta al broker por TLS con su usuario y el servo gira a 90° al recibir la orden y vuelve a 0° solo |
+| T10 | Tres casos en directo: matrícula con reserva pagada abre; matrícula sin reserva no abre; matrícula desconocida no abre. Los tres dejan traza |
+| T11 | Vídeo de 1 a 3 minutos con los tres casos de T10 y la barrera moviéndose |
+| T12 | Los apartados del enunciado (tecnologías, código, seguridad, pruebas) sin ningún `PENDIENTE` |
+| T13 | Presentación con: demo, características técnicas y mejoras, seguridad, Gantt y bibliografía; documento en APA validado |
+| T14 | `gantt.png` regenerado con el estado real y bibliografía en APA 7 citada en el cuerpo |
+| T15 | Presentación, documento, documentación técnica y vídeo subidos a Moodle antes de las 23:59 del 8/1 |
 
-Las fases 4 y 5 van primero porque no dependen de nada y porque la fase 2
-necesita un broker al que conectarse. La fase 3 se parte en dos: el gancho se
-puede escribir y probar con el modo CLI del puente, y la cámara espera al
-hardware. La fase 6 se escribe en paralelo y se cierra al final, cuando ya hay
-resultados de las pruebas.
+## Hitos
 
-## Estimación de horas
-
-| Fase | Horas | Sin hardware | Con hardware |
-|---|---|---|---|
-| 1. Firmware MicroPython y LED | 4 | 1 (descarga y preparación) | 3 |
-| 2. ESP32, servo y orden MQTT | 8 | 2 (simulador) | 6 |
-| 3. Aplicación: gancho y matrícula | 18 | 8 (gancho y pruebas) | 10 |
-| 4. Servidor MQTT | 4 | 4 | 0 |
-| 5. Seguridad MQTT | 7 | 7 | 0 |
-| 6. Documentación técnica | 13 | 13 | 0 |
-| Cierre: Gantt, presentación, vídeo y APA | 12 | 5 | 7 |
-| **Total** | **66** | **40** | **26** |
-
-De las 66 horas, 40 se pueden hacer sin tocar el hardware. Es más de la mitad
-del sprint, y es exactamente el material que ya está preparado en esta carpeta.
-
-## Distribución de tareas
-
-El grupo es de tres. Los nombres salen del pie de la presentación del Sprint 2
-(`sprint2/tarraco-parkings/docs/PRESENTACION.md`, línea del pie:
-«ASIX2 0379 · Grupo 6 · Pere Brau, Dhruva Mehta, Boubacar Seck»). No constan en
-`ENTREGA-MOODLE.md`, así que **el reparto que sigue es una propuesta y el grupo
-tiene que confirmarlo**; si alguien cambia de rol, se cambia aquí y en
-`gantt.csv` y ya está.
-
-| Código | Tarea | Horas | Responsable | Depende de |
-|---|---|---|---|---|
-| T01 | Análisis del enunciado y plan de recuperación | 3 | Todos | - |
-| T02 | Broker Mosquitto sobre la red del Sprint 2 | 4 | Pere Brau | T01 |
-| T03 | Certificados TLS: CA y certificado de servidor | 3 | Pere Brau | T02 |
-| T04 | Usuarios, ACL y pruebas de seguridad | 4 | Pere Brau | T03 |
-| T05 | Simulador de barrera en Python | 7 | Dhruva Mehta | T02 |
-| T06 | Puente HTTP y gancho en AccessControl | 8 | Boubacar Seck | T04; T05 |
-| T07 | Circuito completo con curl y registro de resultados | 3 | Boubacar Seck | T06 |
-| T08 | Documentación técnica, apartados 1 a 5 | 6 | Dhruva Mehta | T04 |
-| T09 | Compra del material y flasheo de MicroPython | 4 | Dhruva Mehta | T01 |
-| T10 | Programa del ESP32: LED, servo y MQTT con TLS | 8 | Dhruva Mehta | T09 |
-| T11 | Lectura de matrícula con cámara | 10 | Boubacar Seck | T09 |
-| T12 | Integración extremo a extremo con el ESP32 | 6 | Pere Brau | T07; T10; T11 |
-| T13 | Documentación técnica, apartados 6 a 11 | 7 | Pere Brau | T10; T12 |
-| T14 | Presentación y documento de presentación en APA | 5 | Boubacar Seck | T13 |
-| T15 | Vídeo de demostración | 4 | Dhruva Mehta | T12 |
-| T16 | Revisión APA, bibliografía y entrega | 3 | Todos | T14; T15 |
-
-Carga por persona: Pere Brau 26 h, Dhruva Mehta 31 h, Boubacar Seck 28 h. Está
-desequilibrado a propósito: Dhruva coge el hardware, que es lo que más espera,
-y Boubacar coge la cámara, que es lo más incierto. Si el material llega tarde,
-Pere y Boubacar tienen margen para absorber parte de la documentación.
-
-## Calendario
-
-Dos bloques, separados por las vacaciones de Navidad:
-
-- **Bloque 1, del 9 al 21 de diciembre.** Todo lo que no depende de hardware:
-  broker, TLS, ACL, simulador y los cinco primeros apartados de la documentación.
-- **Bloque 2, del 8 de enero al 4 de febrero.** Puerto con la aplicación, circuito
-  con curl, hardware, cámara, integración, resto de la documentación, presentación,
-  vídeo y revisión APA.
-
-**Aviso, y es importante:** el plan con las duraciones de la tabla **no cabe en el
-calendario que se había escrito antes** (bloque 2 hasta el 29 de enero). El camino
-crítico del bloque 2 suma 24 días hábiles entre el puente, la integración con placa,
-la documentación y la revisión, y por eso la entrega cae el **4 de febrero**. Hay dos
-salidas y hay que elegir una:
-
-1. **Aceptar el 4 de febrero.** El Sprint 3 no tiene fecha límite en el Moodle, así
-   que es la opción sin riesgo y la que está dibujada en el Gantt.
-2. **Recortar duraciones** (por ejemplo, escribir los apartados 6 a 11 en paralelo
-   con la integración) para cerrar el 29 de enero. Eso cambia el Gantt y hay que
-   confirmarlo con el grupo.
-
-El detalle día a día está en `gantt.csv`, con las mismas tareas y los mismos
-responsables. Se puede abrir tal cual en cualquier herramienta de Gantt o en una
-hoja de cálculo. Las dependencias del CSV están comprobadas: ninguna tarea empieza
-antes de que acabe la que tiene detrás.
-
-## Riesgos y cómo se atajan
-
-| Riesgo | Probabilidad | Qué se hace |
+| Hito | Fecha | Qué se comprueba |
 |---|---|---|
-| El material no llega antes del 8 de enero | Media | El simulador cubre la demo; el vídeo se graba con el simulador y se dice en la presentación |
-| La cámara no lee bien con poca luz | Alta | Se prueban tres librerías (apartado 7 del documento) y se elige la que acierte con diez matrículas |
-| El broker no arranca por los certificados | Baja | `crea-credencials.sh --force` regenera todo; los errores típicos están en `mqtt/README.md` |
-| Falta tiempo para el APA | Media | El documento se escribe en Markdown y el PDF se genera al final con `entrega.apa()` y `valida_apa.py` |
-| Alguien no puede asistir a la demo | Media | Cada tarea tiene un suplente natural: la documentación la puede cerrar cualquiera |
+| H1 · Broker seguro | lun 14/12 | T02 a T04 hechas: TLS, usuarios y ACL probados en la VM. **Cumplido el 10/12/2026** (8/8 y 12/12 en las pruebas) |
+| H2 · La barrera obedece | mié 16/12 | Una orden MQTT mueve el servo del ESP32 (o el simulador, si no hay placa) |
+| H3 · Circuito completo | vie 18/12 | Matrícula → aplicación → MQTT → barrera, con los tres casos de T10 |
+| H4 · Vídeo grabado | lun 21/12 | **Último día con taller.** El vídeo existe y está en el repositorio o en el Drive del grupo |
+| H5 · Entrega | vie 08/01, 23:59 | Todo subido a Moodle |
 
-## Pendiente de decidir
+**Revisión semanal:** al final de cada clase se mira el Gantt. Si un hito no se
+cumple, se decide ese mismo día si se pasa al plan B, no al día siguiente.
 
-- **La fecha de entrega**: 4 de febrero (el plan tal como está) o recortar el bloque
-  2 para cerrar el 29 de enero. Ver el apartado «Calendario».
-- Confirmar el reparto de la tabla, que hoy es una propuesta: los nombres salen del
-  pie de la presentación del Sprint 2, no de un acuerdo escrito del grupo.
-- Fecha y formato de la presentación en el aula.
-- Si la demo se hace con el ESP32, con el simulador o con los dos a la vez.
-- Versión de MicroPython y modelo de placa antes de la tarea T09.
+## Camino crítico
+
+```
+T01 → T02 → T03 → T04 ─┬→ T08 ─┐
+                        ├→ T07 ─┤
+T01 → T05 ──────────────┴→ T09 ─┼→ T10 → T11 (vídeo, antes del 21/12)
+T01 → T06 ──────────────────────┘    └→ T13 → T14 → T15 (8/1)
+```
+
+El cuello de botella es **T04**: sin el broker con usuarios y ACL, ni el ESP32
+(T09) ni el gancho de la aplicación (T08) tienen a quién conectarse. Por eso va
+el lunes 14 a primera hora. Mientras tanto, la placa (T05) y la cámara (T06)
+avanzan en paralelo porque no dependen del broker.
+
+## Riesgos
+
+| Riesgo | Prob. | Impacto | Qué se hace |
+|---|---|---|---|
+| No hay ESP32 o servo en el aula antes del 16/12 | Media | Alto | La demo y el vídeo se hacen con el simulador; el firmware de `esp32/barrera.py` ya está probado con PWM falso (23 comprobaciones) y se enseña el código |
+| No hay webcam | Alta | Medio | Ya medido: el portátil de clase no tiene. Se usan fotos y vídeo del móvil, y `ffmpeg` saca fotogramas. Matrículas impresas en papel, letra grande |
+| El OCR falla con luz real | Media | Medio | Recorte fijo de la zona de la matrícula y prueba con diez fotos antes de la demo (criterio de T06). Si no llega a 8/10, el formulario de matrícula hace de modo manual |
+| MicroPython del ESP32 no valida el certificado del broker | Media | Medio | Se prueba en T09 el primer día. Si no hay forma, TLS con cifrado pero sin validar la CA en la placa, y se dice en la documentación como límite conocido |
+| La red del aula no deja que el ESP32 llegue a la VM | Media | Alto | Abrir el 8883 en UFW (ya pasó el 30/11 con el 8443) o usar el punto de acceso del móvil para placa y portátil |
+| Las vacaciones paran la documentación | Media | Medio | T12 empieza el 14/12, no en enero, y el 7/1 es margen. Cada documento tiene un solo responsable |
+| Alguien no está el día de la presentación | Baja | Medio | El vídeo cubre la demo y cualquiera de los tres puede explicar cualquier diapositiva tras el ensayo del 8/1 |
+
+## Fuera del sprint
+
+El plan de roles por parking y token de dispositivo de
+`pla/PLA-INTEGRACIO-20261209.md` **no lo pide el enunciado del Sprint 3** y toca la
+base de datos del Sprint 2. No entra en el camino crítico. Si después del hito H3
+sobra tiempo, se puede presentar como mejora en la diapositiva de «mejoras
+realizadas»; si no, se cita como trabajo futuro.
+
+## Pendiente de confirmar con el grupo
+
+- Que el ESP32, el servo y la protoboard están en el aula esta semana, y quién se
+  los lleva a casa si hace falta.
+- La fecha de la exposición en el aula (si es el 8/1 o después).
+- La IP de la VM el día de la demo, para el SAN del certificado (T03).
+
+## Cómo se actualiza el Gantt
+
+Las tareas viven en una sola lista, dentro de `pla/gen_gantt.py`. Se cambia allí
+la fecha o el responsable y se ejecuta:
+
+```bash
+python3 pla/gen_gantt.py
+```
+
+Genera `gantt.csv` (para la hoja de cálculo o Trello) y `gantt.png` (para la
+presentación), y antes comprueba que ninguna tarea empieza antes de que acabe la
+anterior, que nada pasa del 8/1 y que ninguna tarea con hardware cae en
+vacaciones. Si algo no cuadra, no genera nada y dice qué falla.

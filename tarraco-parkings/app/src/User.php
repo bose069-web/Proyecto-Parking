@@ -68,12 +68,15 @@ final class User
         }
 
         $password = (string) ($data['password'] ?? '');
-        if (mb_strlen($password) < 8) {
-            $errors['password'] = 'La contraseña debe tener al menos 8 caracteres.';
-        } elseif (strlen($password) > 72) {
-            $errors['password'] = 'La contraseña no puede superar los 72 caracteres.';
-        } elseif (!preg_match('/[A-Za-z]/', $password) || !preg_match('/[0-9]/', $password)) {
-            $errors['password'] = 'La contraseña debe incluir letras y números.';
+        $motivo = Security::motivoContrasenaInvalida($password, (string) ($data['email'] ?? ''));
+        if ($motivo !== null) {
+            Security::evento('alta_rechazada', [
+                'motivo' => 'contrasena',
+                'email'  => mb_strtolower(trim((string) ($data['email'] ?? ''))),
+                'ip'     => Security::ipCliente(),
+                'detalle' => $motivo,
+            ], 3);
+            $errors['password'] = $motivo;
         } elseif ($password !== ($data['password2'] ?? '')) {
             $errors['password2'] = 'Las dos contraseñas no coinciden.';
         }
@@ -194,11 +197,10 @@ final class User
         if ($user === null || !password_verify($actual, $user['password_hash'])) {
             return false;
         }
-        if (mb_strlen($nueva) < 8 || !preg_match('/[A-Za-z]/', $nueva) || !preg_match('/[0-9]/', $nueva)) {
-            throw new DomainException('La contraseña nueva debe tener al menos 8 caracteres e incluir letras y números.');
-        }
-        if (strlen($nueva) > 72) {
-            throw new DomainException('La contraseña nueva no puede superar los 72 caracteres.');
+        // La misma política que en el alta: una sola regla, en un solo sitio.
+        $motivo = Security::motivoContrasenaInvalida($nueva, (string) ($user['email'] ?? ''));
+        if ($motivo !== null) {
+            throw new DomainException($motivo);
         }
 
         $stmt = Database::connection()->prepare(

@@ -7,6 +7,29 @@ declare(strict_types=1);
  */
 final class Auth
 {
+    /**
+     * Motivo por el que ahora mismo no se puede intentar entrar, o null si se
+     * puede. Se mira antes de tocar la base de usuarios: si la cuenta está
+     * bloqueada, ni siquiera se compara la contraseña.
+     */
+    public static function bloqueoPorIntentos(string $email): ?string
+    {
+        $intentos = Security::intentosFallidos($email, Security::ipCliente());
+        if ($intentos < Security::INTENTOS_MAXIMOS) {
+            return null;
+        }
+
+        Security::evento('cuenta_bloqueada', [
+            'email'    => mb_strtolower(trim($email)),
+            'ip'       => Security::ipCliente(),
+            'intentos' => $intentos,
+            'ventana'  => Security::VENTANA_MINUTOS,
+        ], 6);
+
+        return 'Demasiados intentos fallidos. Espera '
+            . Security::VENTANA_MINUTOS . ' minutos o pide que te restablezcan la contraseña.';
+    }
+
     public static function attemptCliente(string $email, string $password): bool
     {
         $stmt = Database::connection()->prepare(
@@ -19,9 +42,23 @@ final class Auth
         $row = $stmt->fetch();
 
         if (!$row || !password_verify($password, $row['password_hash'])) {
+            Security::registraIntento($email, Security::ipCliente(), false);
+            Security::evento('login_fallido', [
+                'origen' => 'cliente',
+                'email'  => mb_strtolower(trim($email)),
+                'ip'     => Security::ipCliente(),
+                'ruta'   => $_SERVER['SCRIPT_NAME'] ?? '',
+                'motivo' => $row ? 'contrasena' : 'cuenta_inexistente',
+            ]);
             return false;
         }
 
+        Security::registraIntento($email, Security::ipCliente(), true);
+        Security::evento('login_correcto', [
+            'origen' => 'cliente',
+            'email'  => mb_strtolower(trim($email)),
+            'ip'     => Security::ipCliente(),
+        ], 3);
         self::rehashIfNeeded('CLIENTE', 'id_cliente', (int) $row['id_cliente'], $password, $row['password_hash']);
 
         self::regenerate();
@@ -47,9 +84,23 @@ final class Auth
         $row = $stmt->fetch();
 
         if (!$row || !password_verify($password, $row['password_hash'])) {
+            Security::registraIntento($email, Security::ipCliente(), false);
+            Security::evento('login_fallido', [
+                'origen' => 'admin',
+                'email'  => mb_strtolower(trim($email)),
+                'ip'     => Security::ipCliente(),
+                'ruta'   => $_SERVER['SCRIPT_NAME'] ?? '',
+                'motivo' => $row ? 'contrasena' : 'cuenta_inexistente',
+            ], 3);
             return false;
         }
 
+        Security::registraIntento($email, Security::ipCliente(), true);
+        Security::evento('login_correcto', [
+            'origen' => 'admin',
+            'email'  => mb_strtolower(trim($email)),
+            'ip'     => Security::ipCliente(),
+        ], 3);
         self::rehashIfNeeded('ADMINISTRADOR', 'id_admin', (int) $row['id_admin'], $password, $row['password_hash']);
 
         self::regenerate();
@@ -141,6 +192,12 @@ final class Auth
         $rol = self::admin()['rol'] ?? '';
 
         if (!in_array($rol, $roles, true)) {
+            Security::evento('permiso_denegado', [
+                'admin' => self::idAdmin(),
+                'rol'   => $rol,
+                'ruta'  => $_SERVER['SCRIPT_NAME'] ?? '',
+                'ip'    => Security::ipCliente(),
+            ], 6);
             flash('danger', 'Tu cuenta no tiene permisos para esta acción.');
             redirect('/admin/index.php');
         }

@@ -1,48 +1,124 @@
 # Sprint 3 · IOT · Tarraco Parkings
 
-**ASIX2 0379 · Grupo 6.** Material del Sprint 3 preparado el 09/12/2026: broker
-MQTT con TLS, puente con la aplicación, simulador de barrera, documentación y
-planificación. Los ficheros que están aquí se pueden usar hoy, sin maquinaria.
+**ASIX2 0379 · Grupo 6.** Material del Sprint 3. Incluye lo que ya funciona sin
+maquinaria —broker, cliente MQTT, firmware del servo con PWM falso, lector de
+matrículas y circuito completo— y lo que sigue dependiendo de la placa, la
+cámara o la VM.
+
+**Entrega: viernes 8/1/2027 a las 23:59**, según `pla/PLANIFICACION.md` (rama
+`sprint3-planificacion` del repositorio del grupo). La regla del plan: todo lo
+que necesita ESP32, servo o cámara se hace y se graba **antes del 21/12**; en
+vacaciones solo quedan documentación, presentación y revisión.
 
 ## Qué hay
 
 | Carpeta | Qué contiene | Depende de hardware |
 |---|---|---|
-| `mqtt/` | Mosquitto 2 con TLS, usuario y ACL, y el guion que crea certificados y contraseñas | No |
-| `pont/` | Puente HTTP a MQTT y simulador de barrera, en Python 3 | No |
-| `docs/` | Documentación técnica del proyecto, en español, con los huecos marcados | No |
-| `pla/` | Planificación del sprint y Gantt en CSV | No |
+| `mqtt/` | Mosquitto 2 con TLS, usuario y ACL; broker mínimo de laboratorio y cliente MQTT escrito a mano | No |
+| `pont/` | Puente HTTP a MQTT, simulador de barrera y circuito completo con OCR | No |
+| `esp32/` | Firmware del servo, cliente MQTT del ESP32, comprobación del LED y lanzador para el PC | Solo el giro real |
+| `matriculas/` | Lector de matrículas con Pillow y Tesseract, sin OpenCV, y su prueba | No |
+| `docs/` | Documentación técnica, en español, con los huecos marcados | No |
+| `pla/` | Planificación del sprint, Gantt en CSV y PNG, y el generador que los valida | No |
+| `siem/` | Wazuh: decoders, reglas, despliegue y lo que se vigila | No |
+| `tools/` | `recursos_sprint3.sh`: qué encender para no quedarse sin RAM | No |
 | `enunciat/` | El enunciado original del Sprint 3 | No |
-| Hardware: ESP32, servo y cámara | Fase 1, 2 y la lectura de matrícula de la fase 3 | Sí |
+| Placa ESP32, servo y cámara | Fases 1, 2 y la captura de la fase 3 | Sí |
 
-## En qué orden se usa
+## Lo que se puede ejecutar hoy en este PC
 
-1. **Leer** `ESTAT.md` (estado del sprint y plan ya decidido) y
-   `pla/PLANIFICACION.md` (fases, horas y reparto).
-2. **Levantar el broker**: `mqtt/crea-credencials.sh` y luego
-   `docker compose -f mqtt/docker-compose.mqtt.yml up -d`. Todo en `mqtt/README.md`.
+Todo se lanza desde esta carpeta. No hace falta Docker, ni red, ni placas.
+
+```bash
+# 1. El broker mínimo y el cliente MQTT, por protocolo (24 comprobaciones)
+python3 mqtt/prueba_mini_broker.py
+
+# 2. El firmware del servo con PWM falso (23 comprobaciones)
+python3 esp32/prueba_en_pc.py
+micropython esp32/prueba_en_pc.py       # el mismo firmware, bajo MicroPython
+
+# 3. La comprobación del LED con un Pin falso
+python3 esp32/prueba_led_en_pc.py
+
+# 4. El firmware real contra el broker: TCP, TLS y TLS rechazado (44 comprobaciones)
+python3 esp32/prueba_mqtt_en_pc.py
+
+# 5. El circuito entero: foto -> OCR -> pago -> orden -> barrera
+python3 pont/circuito_local.py
+python3 pont/circuito_local.py --matricula 0000ZZZ    # caso denegado
+
+# 6. El lector de matrículas (6 de 6 con matrículas generadas)
+python3 matriculas/prueba_lee_matricula.py
+
+# 7. El mismo lector con las fotos reales del móvil (criterio de T06: 8 de 10)
+python3 matriculas/prueba_lee_matricula.py --fotos /ruta/a/las/fotos
+```
+
+Con la VM encendida y el broker levantado, dos pruebas más:
+
+```bash
+# 8. La seguridad del broker de verdad (T04): 8 comprobaciones
+cd mqtt && ./prueba_seguridad.sh
+
+# 9. El cliente del ESP32 contra Mosquitto por TLS: 12 comprobaciones
+MQTT_HOST=192.168.98.16 MQTT_CA=/ruta/a/ca.crt \
+  MQTT_PASS_APP=... MQTT_PASS_BARRERA=... \
+  python3 mqtt/prueba_broker_real.py
+```
+
+En el modo `--fotos`, el nombre de cada fichero es la matrícula que debería
+leerse: `4821KJM.jpg`, `1234BBB.png`. Así el resultado es un número, no una
+impresión.
+
+Los resultados medidos el 10/12/2026 están en `ALCANCE-SOLO-PC.md` y en el
+apartado 9 de `docs/DOCUMENTACION-TECNICA.md`.
+
+## En qué orden se usa con la VM y la placa
+
+1. **Leer** `pla/PLANIFICACION.md` (el plan que manda, con las 15 tareas y sus
+   criterios) y `ESTAT.md` (el estado tarea por tarea a día de hoy).
+2. **Levantar el broker de verdad**: `mqtt/crea-credencials.sh` y luego
+   `docker compose -f mqtt/docker-compose.mqtt.yml up -d`. Está en
+   `mqtt/README.md`.
 3. **Probar el simulador** con `pont/simulador_barrera.py`, que hace de ESP32.
 4. **Probar el puente** con `pont/pont_barrera.py` y un `curl` al puerto 8099.
-   El circuito completo está en `pont/README.md`.
-5. **Escribir** los apartados pendientes de `docs/DOCUMENTACION-TECNICA.md` a
-   medida que se hagan las pruebas.
-6. **Solo entonces**, con el material en la mesa, el ESP32 y la cámara: fases 1,
-   2 y la lectura de matrícula.
+5. **Copiar a la placa** `barrera.py`, `mqtt_min.py`, `cliente_barrera.py`,
+   `config.py` (a partir de `config_ejemplo.py`) y `ca.crt`. El orden y el
+   cableado están en `esp32/LEEME-PLACA.md`.
+6. **Flashear MicroPython con Viper IDE** (T05) y comprobar el LED con
+   `esp32/prueba_led.py`.
+7. **Solo entonces**, con cámara: sustituir la foto por la captura en vivo. El
+   lector ya está probado con imágenes fijas.
+
+## El SIEM y la memoria
+
+```bash
+# Wazuh: decoders y reglas al gestor, y comprobación de que decodifica
+bash siem/despliega_siem.sh
+
+# Qué hay encendido y cuánta RAM queda; y cómo bajarlo
+bash tools/recursos_sprint3.sh estat
+bash tools/recursos_sprint3.sh minim     # solo la app: 9,1 GB libres
+bash tools/recursos_sprint3.sh siem      # app + Wazuh: 4,8 GB libres
+```
+
+Detalle en `siem/README.md`: qué se vigila, las once reglas, las dos trampas de
+Wazuh que costaron encontrarlas, y por qué no se usa Snort aquí.
 
 ## Lo que ya funciona sin hardware
 
-- El broker MQTT con TLS, tres usuarios y ACL por tema.
-- La prueba de seguridad: sin credenciales falla, con credenciales malas falla,
-  con el certificado correcto funciona.
-- El puente HTTP que publica órdenes en `tarraco/barrera/<parking>/obre`.
-- El simulador que responde a esas órdenes con secuencia de servo y LED.
-- El circuito entero con `curl`, sin aplicación y sin ESP32.
+- El contrato MQTT: autenticación, QoS 1, comodines, retenidos y PING.
+- El cliente MQTT del ESP32, el mismo fichero en CPython y en MicroPython, con
+  TLS y verificación del certificado.
+- El firmware que obedece órdenes y mueve el servo (pulsos calculados).
+- El lector de matrículas sobre imagen fija, con rotación y desenfoque.
+- El circuito completo, incluido el caso de una matrícula que no ha pagado.
 
-## Lo que queda para cuando haya maquinaria
+## Lo que queda para cuando haya maquinaria o VM
 
-Flashear MicroPython en el ESP32, mover el servo de verdad, leer la matrícula
-con la cámara y grabar el vídeo de la demo. Está detallado en el apartado
-«Solo con hardware» de `pla/PLANIFICACION.md`.
+Flashear MicroPython en el ESP32, ver girar el servo, capturar de una cámara,
+leer letra escrita a mano y arrancar Mosquitto con su ACL. Está detallado en
+`ALCANCE-SOLO-PC.md` y en el apartado 10 de la documentación técnica.
 
 ## Aviso de formato
 

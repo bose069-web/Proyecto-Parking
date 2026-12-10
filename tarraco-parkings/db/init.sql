@@ -321,6 +321,26 @@ CREATE TABLE REGISTRO_AUDITORIA (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   COMMENT='Quién cambió qué y cuándo. ON DELETE RESTRICT: un admin con historial no se borra.';
 
+-- ---------------------------------------------------------------------
+-- 12. INTENTO_LOGIN · freno a la fuerza bruta
+--
+--  Cada intento de acceso, con éxito o sin él, deja una fila. Auth cuenta los
+--  fallos de los últimos 15 minutos y, a partir de 5, deja de comparar la
+--  contraseña: la cuenta espera. No sustituye a un WAF; quita el ataque
+--  trivial de probar mil contraseñas seguidas.
+-- ---------------------------------------------------------------------
+CREATE TABLE INTENTO_LOGIN (
+  id_intento  BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  email       VARCHAR(120)    NOT NULL,
+  ip          VARCHAR(45)         NULL,
+  exito       TINYINT(1)      NOT NULL DEFAULT 0,
+  fecha       DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id_intento),
+  KEY idx_intento_email_fecha (email, fecha),
+  KEY idx_intento_fecha (fecha)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  COMMENT='Intentos de acceso para frenar la fuerza bruta. Se limpian solos.';
+
 -- =====================================================================
 --  DATOS DE PRUEBA
 --  Contraseñas de laboratorio:

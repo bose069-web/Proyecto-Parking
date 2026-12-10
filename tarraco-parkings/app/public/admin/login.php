@@ -16,8 +16,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $email    = trim((string) ($_POST['email'] ?? ''));
     $password = (string) ($_POST['password'] ?? '');
 
+    $bloqueo = Auth::bloqueoPorIntentos($email);
+
     if ($email === '' || $password === '') {
         $error = 'Escribe el correo y la contraseña.';
+    } elseif ($bloqueo !== null) {
+        $error = $bloqueo;
     } elseif (Auth::attemptAdmin($email, $password)) {
         flash('success', 'Sesión de administración iniciada.');
         redirect('/admin/index.php');

@@ -47,7 +47,7 @@ if (isset($_GET['id'])) {
             <a class="btn btn-ghost btn-small" href="/my-reservations.php">Volver</a>
             <a class="btn btn-ghost btn-small" href="/reservation-pdf.php?id=<?= (int) $reserva['id_reserva'] ?>"
                target="_blank" rel="noopener">Resguardo PDF</a>
-            <button class="btn btn-ghost btn-small" type="button" onclick="window.print()">Imprimir</button>
+            <button class="btn btn-ghost btn-small" type="button" data-print>Imprimir</button>
         </div>
     </div>
 

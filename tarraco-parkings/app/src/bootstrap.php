@@ -22,6 +22,12 @@ spl_autoload_register(static function (string $class): void {
     }
 });
 
+// Cabeceras de seguridad antes de cualquier salida. metrics.php queda fuera:
+// responde texto plano para Prometheus y no necesita CSP ni HSTS.
+if (PHP_SAPI !== 'cli' && ($_SERVER['SCRIPT_NAME'] ?? '') !== '/metrics.php') {
+    Security::headers();
+}
+
 if (PHP_SAPI !== 'cli' && ($_SERVER['SCRIPT_NAME'] ?? '') !== '/metrics.php' && session_status() !== PHP_SESSION_ACTIVE) {
     session_name(app_config('session.name'));
     session_set_cookie_params([
@@ -154,6 +160,13 @@ function verify_csrf(): void
 {
     $token = $_POST['_csrf'] ?? '';
     if (!is_string($token) || !hash_equals(csrf_token(), $token)) {
+        Security::evento('csrf_invalido', [
+            'ip'      => Security::ipCliente(),
+            'ruta'    => $_SERVER['SCRIPT_NAME'] ?? '',
+            'metodo'  => $_SERVER['REQUEST_METHOD'] ?? '',
+            'agente'  => mb_substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 80),
+            'presente' => $token === '' ? 'no' : 'si',
+        ], 8);
         http_response_code(419);
         // Una página de verdad, no un `exit` con texto plano: así el usuario
         // no se queda con una pantalla en blanco sin forma de volver.

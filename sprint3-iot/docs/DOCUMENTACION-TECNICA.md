@@ -1,8 +1,9 @@
 # Documentación técnica · Sprint 3 (IOT) · Tarraco Parkings
 
 **ASIX2 0379 · Grupo 6 · Sprint 3 · Barrera IoT con ESP32 y MQTT**
-Estado del documento: esqueleto con el diseño decidido y los huecos marcados
-como PENDIENTE. Última actualización: 09/12/2026.
+Estado del documento: diseño decidido, código escrito y pruebas medidas el
+10/12/2026 en el portátil. Los huecos que dependen de la placa o de la VM siguen
+marcados como PENDIENTE. Última actualización: 10/12/2026.
 
 > **Nota de formato (TRAMPA 66).** Este `.md` es la fuente del documento, no el
 > documento que se entrega. El PDF del 0379 va en formato APA y no lo genera
@@ -102,12 +103,12 @@ el stack del Sprint 2. El broker se levanta con su propio
 | Eclipse Paho | `paho-mqtt` 2.x | cliente MQTT en Python del puente y del simulador |
 | Python | 3.12 (3.10 o superior sirve) | puente HTTP, simulador y guion de credenciales |
 | OpenSSL | 3.0 (`openssl` del sistema) | CA propia, certificado de servidor y contraseñas al azar |
-| MicroPython | versión para ESP32 por confirmar | firmware del ESP32 |
+| MicroPython | 1.22.1 en el PC (puerto unix); binario del ESP32 por confirmar | firmware del ESP32 |
 | ESP32 | placa por confirmar (DevKit / WROOM-32) | hardware de la barrera |
 | Servo | SG90 o similar, 0 a 90 grados | movimiento de la barrera |
 | LED | el de la propia placa, GPIO2 | comprobación del firmware y estado |
 | curl | el del sistema | pruebas del puente |
-| OpenCV, Tesseract o EasyOCR | por decidir (apartado 7) | lectura de matrícula desde la cámara |
+| Tesseract y Pillow | 5.3.4 y 12.3.0, instalados y probados; sin OpenCV | lectura de matrícula sobre imagen |
 
 Las versiones de MicroPython y de la placa son las dos únicas que no se pueden
 fijar sin tener el hardware delante.
@@ -162,7 +163,7 @@ La persistencia del broker está activada (`persistence true`, en el volumen
 contenedor.
 
 **PENDIENTE:** medir en la demo cuánto tarda la orden desde el clic hasta el
-servo, y anotarlo como dato de la prueba 5 del apartado 9.
+servo, y anotarlo como dato de la prueba 19 del apartado 9.
 
 ## 5. Seguridad
 
@@ -215,107 +216,199 @@ del propio contenedor y con `--cafile`.
 **PENDIENTE:** decidir si el certificado del servidor se renueva a mano o desde
 un cron, y anotar la fecha de caducidad (825 días desde su creación).
 
+### 5.5 Lo que se comprobó en la VM (10/12/2026)
+
+El broker se levantó en la VM `sprint2-ubuntu` con `eclipse-mosquitto:2`
+(Mosquitto 2.1.4) y se probó con dos guiones que quedan en el repositorio:
+
+- `mqtt/prueba_seguridad.sh` · **8/8**. Sin credenciales falla (código 5), con
+  contraseña mala falla (5), sin `--cafile` falla por TLS (14), con credenciales
+  y CA el mensaje va y vuelve, y la ACL hace su trabajo: `barrera-sim` no puede
+  publicar órdenes y `tarraco-app` no puede inventarse estados.
+- `mqtt/prueba_broker_real.py` · **12/12**, con el mismo cliente MQTT que va al
+  ESP32 (`mqtt_min.py`): conecta por TLS con la CA del grupo, la orden llega a
+  la barrera, el estado retenido llega a la aplicación, un suscriptor tardío
+  recibe el retenido, una CA ajena se rechaza y sin usuario no se entra.
+
+Dos fallos reales aparecieron al arrancar y están corregidos:
+
+1. **El broker no arrancaba** (`Unable to open pwfile`). La imagen oficial
+   arranca como root pero mosquitto se baja al usuario `mosquitto` (uid 1883), y
+   el `passwd` lo creaba el contenedor como `root:600`. Ahora
+   `crea-credencials.sh` cede el `passwd`, la clave del servidor y la ACL a
+   uid 1883 con el modo mínimo, y el broker arranca limpio, sin avisos.
+2. **`per_listener_settings true` estaba obsoleto** y obligaba a repetir
+   `password_file`, `acl_file` y `allow_anonymous` en cada listener. Como los
+   dos piden lo mismo, la configuración pasa a ser global: menos líneas, ninguna
+   forma de dejar un listener sin reglas y sin el aviso de obsolescencia.
+
+El criterio de T03 se verificó con `openssl s_client -verify_return_error`:
+`Verification: OK`, con `IP Address:192.168.98.16` en el `subjectAltName`.
+
 ## 6. Programación del ESP32 (MicroPython)
 
-### 6.1 Firmware
+### 6.1 Qué se copia a la placa
 
-Se descarga el firmware de MicroPython para ESP32 desde micropython.org
-(MicroPython, s. f.), se flashea con `esptool.py` y se comprueba con el LED de
-la placa. El LED de la
-mayoría de placas DevKit está en GPIO2 y se enciende en bajo en algunas
-variantes, así que hay que probar los dos niveles antes de dar por bueno el
-montaje.
+Cinco ficheros, todos en la raíz del sistema de ficheros:
+
+| Fichero | Papel |
+|---|---|
+| `barrera.py` | servo, ángulos y máquina de estados de la barrera; no sabe nada de red |
+| `mqtt_min.py` | cliente MQTT 3.1.1 escrito a mano; sustituye al `umqtt` que no está instalado |
+| `cliente_barrera.py` | programa principal: WiFi, MQTT, órdenes, estado y eventos |
+| `config.py` | WiFi, broker, contraseña, parking y pin; **no se sube al repositorio** |
+| `ca.crt` | certificado de la CA del broker, para verificar el servidor con TLS |
+
+`../esp32/config_ejemplo.py` es la plantilla de `config.py`. El `.gitignore` de
+`sprint3-iot/` excluye `config.py`, `certs/` y `passwd`. El cableado, el flasheo
+y el orden de las pruebas están en `../esp32/LEEME-PLACA.md`.
+
+### 6.2 Firmware del servo
+
+`barrera.py` es firmware real: usa `machine.PWM` a 50 Hz y calcula el pulso con
+una regla de tres entre 0,5 ms (0°) y 2,5 ms (180°), con 90° como apertura. La
+clase `Barrera` decide cuándo abrir y cerrar, reinicia el temporizador si llega
+otra orden mientras está abierta y se cierra sola al cumplirse el tiempo. No
+publica nada: eso lo hace el programa principal, para poder probarla sola.
+
+La comprobación del LED de la fase 1 está en `prueba_led.py`: enciende y apaga
+GPIO2 tres veces. Va aparte porque el LED es una prueba del montaje, no parte
+del control de la barrera.
+
+### 6.3 Cliente MQTT escrito a mano
+
+En la placa no hay `umqtt.simple`, así que `mqtt_min.py` implementa lo que el
+proyecto necesita de MQTT 3.1.1 (MicroPython, s. f.): CONNECT con usuario y contraseña, PUBLISH QoS 0
+y 1 con PUBACK, SUBSCRIBE/SUBACK, recepción de PUBLISH con PUBACK, PING y TLS
+con verificación del certificado. No implementa QoS 2, will ni sesiones
+duraderas; la reconexión la decide el bucle del firmware.
+
+El mismo fichero corre en CPython y en MicroPython. Esa compatibilidad obligó a
+resolver tres diferencias del `ssl` de MicroPython, comprobadas ejecutando:
+
+1. El `SSLSocket` no tiene `send`/`recv`, sino `write`/`read`.
+2. `read(n)` intenta rellenar `n` bytes y pierde lo leído si el socket expira a
+   mitad.
+3. Un `read` que expira deja el socket TLS inservible para escribir: el
+   siguiente `write` devuelve `-110`.
+
+Hay una cuarta diferencia que no es del `ssl` sino del reloj: el ESP32 arranca
+el 1 de enero de 2000 y el certificado del broker se emitió en 2026, así que
+mbedtls lo rechaza por «not yet valid». Por eso `cliente_barrera.py` sincroniza
+el RTC con `ntptime` antes de conectar cuando hay TLS. En el PC no hace falta y
+el módulo no existe, así que su ausencia se trata como normal. Este fallo no se
+puede ver en las pruebas del portátil: solo aparece en la placa.
+
+La solución al `ssl` es esperar con `poll` a que haya datos, pasar el socket
+crudo a no bloqueante y drenar con `read(1)` hasta que devuelve vacío. Así no se pierden
+los paquetes que mbedtls ya tenía descifrados y las escrituras posteriores
+siguen funcionando. En el ESP32 hay que confirmar que el binario de `ssl` se
+comporta igual; si no, el cliente funciona por TCP y el TLS se prueba en el PC.
+
+### 6.4 Temas y mensajes
+
+El firmware se suscribe a `tarraco/barrera/<parking>/obre` y publica
+`tarraco/barrera/<parking>/estado` (retenido) y
+`tarraco/barrera/<parking>/evento`. La orden que acepta es la misma que manda el
+puente:
+
+```json
+{"accion": "abrir", "matricula": "4821KJM", "ts": "2026-12-10T16:09:38"}
+```
+
+Si la orden no trae matrícula, o la acción no es `abrir` ni `cerrar`, no mueve
+el servo y lo deja escrito en la consola. El estado que publica lleva
+`barrera: "esp32"`, `parking`, `estado`, `matricula` y `ts`.
+
+### 6.5 Lo que está probado y lo que no
+
+En el PC, con el mismo `barrera.py` y un `machine` falso:
+
+- **23 comprobaciones** de ángulos, pulsos, rechazo de órdenes y cierre
+  automático, con CPython y con MicroPython.
+- **44 comprobaciones** de integración: el firmware real bajo MicroPython (TCP),
+  bajo CPython (TCP) y bajo MicroPython con TLS y certificado verificado. En los
+  tres casos se comprueba el estado retenido, la orden, el pulso de 90°, el
+  cierre, el pulso de 0°, los eventos y que una orden de otro parking no llega.
+- **2 comprobaciones** de la secuencia del LED con un Pin falso.
+
+Lo que **no** está probado: que el servo gire, que el LED de la placa concreta
+se encienda, que el `ca.crt` funcione en el binario del ESP32 y que el WiFi de
+la placa aguante. Todo eso necesita la placa. El comando de flasheo sigue sin
+ejecutarse:
 
 ```bash
-# PENDIENTE DE PROBAR: sin el ESP32 en la mesa no se ha ejecutado nada de esto.
+# PENDIENTE DE PROBAR: sin el ESP32 en la mesa no se ha ejecutado.
 esptool.py --chip esp32 --port /dev/ttyUSB0 erase_flash
 esptool.py --chip esp32 --port /dev/ttyUSB0 write_flash -z 0x1000 esp32-20240602-v1.23.0.bin
 ```
 
-### 6.2 LED y servo
-
-El programa de referencia hace tres cosas: conecta al WiFi, conecta al broker
-con TLS y usuario, y cuando llega `{"accion":"abrir"}` mueve el servo de 0 a 90
-grados y lo devuelve a 0. El LED queda encendido mientras la barrera está
-abierta.
-
-```python
-# PENDIENTE DE PROBAR: código de referencia, no ejecutado todavía en la placa.
-import json
-import time
-import network
-from machine import Pin, PWM
-import ssl
-from umqtt.simple import MQTTClient
-
-LED = Pin(2, Pin.OUT)
-servo = PWM(Pin(13), freq=50)
-
-def angulo(grados):
-    # 50 Hz: 1 ms es 0 grados y 2 ms es 90 grados, con 10 us de resolucion.
-    duty = int(40 + (grados / 90) * 75)
-    servo.duty(duty)
-
-wifi = network.WLAN(network.STA_IF)
-wifi.active(True)
-wifi.connect("SSID", "CLAVE")
-while not wifi.isconnected():
-    time.sleep(0.5)
-
-contexto = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-contexto.load_verify_locations(cafile="ca.crt")
-
-def al_recibir(tema, mensaje):
-    orden = json.loads(mensaje)
-    if orden.get("accion") == "abrir":
-        LED.on()
-        angulo(90)
-        cliente.publish(TOPIC_ESTADO, json.dumps({"estado": "abierta"}), retain=True)
-        time.sleep(5)
-        angulo(0)
-        LED.off()
-        cliente.publish(TOPIC_ESTADO, json.dumps({"estado": "cerrada"}), retain=True)
-
-cliente = MQTTClient("esp32-barrera-1", "192.168.98.16", port=8883,
-                     user="barrera-sim", password="...", ssl=contexto)
-cliente.set_callback(al_recibir)
-cliente.connect()
-cliente.subscribe("tarraco/barrera/1/obre")
-angulo(0)
-LED.off()
-
-while True:
-    cliente.wait_msg()
-```
-
-**PENDIENTE:** sustituir SSID, clave y contraseña por los valores reales fuera
-del repositorio; confirmar el GPIO del servo en la placa que se compre; ajustar
-el cálculo del `duty` al servo concreto; añadir reconexión si se cae el WiFi;
-probar el `ca.crt` dentro del sistema de ficheros del ESP32.
-
 ## 7. Lectura de matrícula
 
-Es la parte con más incógnitas y la única que no se puede cerrar sin la cámara
-en la mesa. Hay tres caminos y ninguno está decidido:
+### 7.1 La decisión: Pillow y Tesseract, sin OpenCV
 
-1. **Tesseract con OpenCV.** OCR genérico (Smith, 2007). Hay que recortar la
-   matrícula, pasarla a escala de grises, umbralizarla y darle la vuelta al
-   contraste. Es el que menos depende de la red, pero el más frágil con poca luz
-   (Bradski, 2000).
-2. **EasyOCR.** Reconoce texto en escenas sin preprocesar tanto, a cambio de
-   arrastrar PyTorch y de tardar bastante en CPU.
-3. **Librería específica de matrículas (ALPR).** Hay proyectos abiertos que ya
-   detectan la placa y leen los caracteres; ahorran trabajo, pero hay que
-   revisar la licencia y el modelo que descargan.
+En el portátil de clase se midió lo que hay: Tesseract 5.3.4 con los idiomas
+`eng` y `osd`, Pillow 12.3.0 y **ni OpenCV, ni numpy, ni pytesseract, ni
+cámara**. Con ese punto de partida, la ruta elegida es Pillow para el
+preprocesado y Tesseract por subproceso (Smith, 2007); OpenCV (Bradski, 2000)
+habría sido la alternativa clásica, pero no está instalado y el preprocesado
+necesario cabe en Pillow. No hace falta instalar nada más y se
+puede probar hoy; EasyOCR habría traído PyTorch y una descarga de modelos, y una
+librería ALPR habría añadido una dependencia que no se puede instalar sin red.
 
-En los tres casos el flujo sería el mismo: la cámara captura, se lee la
-matrícula, se normaliza igual que en la aplicación (`Vehicle::normalizarMatricula`)
-y se llama a `AccessControl::entrada()`. Si la respuesta es `ok`, se manda la
-orden.
+### 7.2 Cómo lee una matrícula
 
-**PENDIENTE:** elegir librería, comprobar que instala en la VM sin GPU, medir
-aciertos con diez matrículas de prueba y decidir si la cámara va en el portátil
-o en el propio ESP32.
+`matriculas/lee_matricula.py` hace, por cada imagen:
+
+1. Corrige la orientación EXIF (las fotos de móvil vienen giradas).
+2. Reduce a 1200 px de ancho si la imagen es mayor: Tesseract va mejor entre
+   300 y 1000 px para una línea de texto.
+3. Pasa a gris y recorta. Prueba **cuatro recortes** distintos, del más ajustado
+   al de la imagen entera.
+4. Binariza con un umbral simple.
+5. Llama a Tesseract con **tres modos** (`--psm 7`, `8` y `13`) y una lista
+   blanca de cifras y consonantes: `0123456789BCDFGHJKLMNPRSTVWXYZ`. Sin vocales,
+   sin Q y sin Ñ, que una matrícula española no usa.
+6. Valida el resultado con la expresión `^[0-9]{4}[BCDFGHJKLMNPRSTVWXYZ]{3}$` y
+   se queda con el primer recorte y modo que da una matrícula válida.
+
+El recorte es lo que más mejora el resultado: en la prueba del 9/12, sin
+recortar Tesseract leía «[4821 KjM |» y recortando leía «4821KJM». El marco de
+la matrícula se confunde con una letra.
+
+### 7.3 Resultados medidos
+
+`matriculas/prueba_lee_matricula.py` genera seis matrículas con tipografías de
+trazo grueso, mete rotación y desenfoque en la mitad y las pasa por el lector:
+
+```
+aciertos: 6/6 (mínimo exigido 5)
+```
+
+La primera versión dio **2 de 6**. La causa no era el lector: entre las 2030
+tipografías del sistema había decorativas y la prueba usaba cualquiera. Al
+limitar la prueba a tipografías legibles y probar cuatro recortes, subió a 6 de
+6. La lección es que el recorte y la calidad de la imagen importan más que el
+motor de OCR.
+
+### 7.4 Lo que no se ha probado
+
+- **Letra escrita a mano de verdad.** No se puede simular con una tipografía:
+  hace falta una foto de un papel con rotulador.
+- **Cámara en vivo.** Este PC no tiene webcam (`/dev/video*` vacío).
+- **Poca luz, reflejos o matrícula en ángulo.** Se probarán con fotos de móvil.
+
+La vuelta que sí funciona sin cámara: hacer la foto con el móvil, copiarla al
+SSD y pasarla por el lector. Si se graba un vídeo, `ffmpeg` extrae fotogramas y
+se pasan uno a uno. Está todo instalado.
+
+### 7.5 Cómo entra en el circuito
+
+`pont/circuito_local.py` usa el lector como primer paso: si no hay foto, genera
+una matrícula de ejemplo con Pillow; lee la matrícula; comprueba que está en la
+lista de pagadas —en la VM eso lo hace `AccessControl` contra MariaDB— y, si lo
+está, publica la orden. El caso denegado también está probado: una matrícula que
+no ha pagado no publica nada.
 
 ## 8. Integración con la aplicación
 
@@ -390,29 +483,135 @@ aplicación real. Mientras no se decida, el modo CLI
 
 ## 9. Pruebas realizadas
 
-Las pruebas de esta tabla se han ejecutado el 09/12/2026 sobre el material
-preparado, en el portátil. El broker y el contenedor todavía no se han
-arrancado: en el portátil no hay Docker y el destino es la VM
-`sprint2-ubuntu`.
+Todas las pruebas de esta tabla se han ejecutado en el portátil, el 9 y el 10 de
+diciembre de 2026. Las que necesitan la VM o la placa están marcadas como
+pendientes y no se presentan como hechas.
 
-| # | Prueba | Resultado |
+### 9.1 Lo que se ha ejecutado
+
+| # | Prueba | Orden | Resultado |
+|---|---|---|---|
+| 1 | Sintaxis del puente y del simulador | `python3 -m py_compile pont/*.py` | correcto |
+| 2 | Sintaxis y ayuda del guion de credenciales | `bash -n mqtt/crea-credencials.sh` | correcto |
+| 3 | YAML del broker | `yaml.safe_load` | 3 servicios, red externa correcta |
+| 4 | Protocolo MQTT: autenticación, QoS 1, comodines, retenidos, PING y basura | `python3 mqtt/prueba_mini_broker.py` | **24/24** |
+| 5 | Firmware del servo con PWM falso, CPython y MicroPython | `python3 esp32/prueba_en_pc.py` y `micropython esp32/prueba_en_pc.py` | **23/23** en los dos |
+| 6 | Secuencia del LED con un Pin falso | `python3 esp32/prueba_led_en_pc.py` | **2/2** |
+| 7 | Integración: firmware real bajo MicroPython, TCP | `python3 esp32/prueba_mqtt_en_pc.py` | **14/14** |
+| 8 | Integración: el mismo firmware bajo CPython, TCP | idem | **14/14** |
+| 9 | Integración: firmware bajo MicroPython con **TLS verificado** | idem | **14/14** |
+| 9.b | Integración: el mismo firmware con una **CA ajena**, que debe rechazarse | idem | **2/2** |
+| 10 | Circuito completo: foto -> OCR -> pago -> orden -> barrera -> cierre | `python3 pont/circuito_local.py` | ciclo completo, pulsos 0° -> 90° -> 0° |
+| 11 | Circuito denegado: matrícula que no ha pagado | `python3 pont/circuito_local.py --matricula 0000ZZZ` | denegado, sin orden |
+| 12 | Lector de matrículas con rotación y desenfoque | `python3 matriculas/prueba_lee_matricula.py` | **6/6** |
+| 12.b | Lector con una carpeta de 10 fotos, nombre = matrícula esperada | `python3 matriculas/prueba_lee_matricula.py --fotos CARPETA` | **10/10** con fotos generadas; con fotos reales del móvil, pendiente (T06) |
+| 13 | Broker Mosquitto en la VM: contenedor Up y en la red del Sprint 2 | `docker compose -f docker-compose.mqtt.yml ps` | **Up**, alias `mosquitto` en `tarraco-parkings_tarraco` |
+| 14 | Cadena TLS del broker verificada con la CA del grupo | `openssl s_client -verify_return_error` | **Verification: OK** |
+| 15 | Seguridad del broker: sin credenciales, mala contraseña, sin CA y ACL | `mqtt/prueba_seguridad.sh` | **8/8** |
+| 16 | Contrato completo con el cliente del ESP32 contra Mosquitto real | `mqtt/prueba_broker_real.py` | **12/12** |
+| 17 | Seguridad de la aplicación web (cabeceras, fuerza bruta, contraseñas) | `scripts/smoke-test.sh` (bloque 4.b) y el stack entero | **7/7** y **26/26** |
+| 17.b | Agente Wazuh de la aplicación dado de alta en el gestor | `agent_control -l` en el gestor | **ID 002, Active** |
+| 17.c | Decoders y reglas propias cargados y disparando | `siem/despliega_siem.sh` y `alerts.log` | **100101, 100102 y 100110 (nivel 12)** |
+| 17.d | El laboratorio cabe en la RAM del equipo | `tools/recursos_sprint3.sh estat` | **516 MB → 4 818 MB (modo SIEM) o 9 140 MB (modo mínimo)** |
+
+Las pruebas 7 a 9 comprueban, en cada escenario: estado retenido al suscribirse,
+orden QoS 1, pulso de 90°, apertura con la matrícula, cierre automático, pulso
+de 0°, estados y eventos en la aplicación, rechazo de una orden sin matrícula y
+aislamiento entre parkings. La prueba 9 usa un certificado propio generado con
+OpenSSL y conecta con `localhost`: si la CA no es la correcta, la conexión
+falla.
+
+### 9.2 Lo que sigue pendiente
+
+| # | Prueba | Por qué no se ha hecho |
 |---|---|---|
-| 1 | `python3 -m py_compile pont/pont_barrera.py pont/simulador_barrera.py` | correcto, sin errores de sintaxis |
-| 2 | `bash -n mqtt/crea-credencials.sh` | correcto |
-| 3 | `./mqtt/crea-credencials.sh --help` | imprime la ayuda y sale con 0 |
-| 4 | Lectura del YAML con PyYAML (`yaml.safe_load`) | correcto, 3 servicios, red externa |
-| 5 | `argparse` del puente y del simulador con `--help` | textos y valores por defecto correctos |
-| 6 | Arranque del broker en la VM | **PENDIENTE**, no hay Docker en el portátil |
-| 7 | Circuito `curl` a `POST /obre` con el simulador escuchando | **PENDIENTE**, depende de la 6 |
-| 8 | Medida de latencia de la orden y del movimiento del servo | **PENDIENTE**, depende del hardware |
+| 18 | Circuito con `curl` al puente real (`pont_barrera.py`) | falta paho en el host; el puente está escrito |
+| 19 | Ver girar el servo y encender el LED físico | falta la placa |
+| 20 | Leer una matrícula con cámara en vivo y con letra a mano | falta cámara y falta la foto |
+| 21 | Las 10 fotos reales del móvil de T06 (criterio 8/10) | faltan las fotos; el banco de medida ya está |
+| 22 | Medir la latencia de la orden y del movimiento | falta hardware |
+| 23 | Respuesta activa del SIEM (bloquear la IP de la regla 100110) | decidido no ponerlo: en una red de aula con IPs compartidas puede dejar fuera a quien no ha hecho nada |
 
-Las pruebas 1 a 5 están hechas y repetidas al escribir este documento. Las
-pruebas de seguridad (sin credenciales, credenciales malas, certificado
-correcto) están escritas en `mqtt/README.md` con los seis comandos y hay que
-ejecutarlas en la VM para poder marcarlas.
+**Lo que no se puede escribir en la memoria todavía:** que el servo gire, que el
+LED de la placa se encienda y que la cámara lea en vivo. Mosquitto ya arranca y
+el SIEM ya detecta; esas dos frases están ganadas y con números detrás.
 
-**PENDIENTE:** rellenar la tabla con las pruebas 6 a 8 en cuanto haya VM y
-ESP32, y guardar captura de las tres de seguridad.
+## 9.b. Detección: el SIEM
+
+La aplicación se protege sola; el SIEM vigila que las defensas funcionen y
+quién intenta saltárselas. Está en `siem/`, con el detalle completo.
+
+### Qué se vigila
+
+- **Integridad del código**, en tiempo real: `app/src`, `app/public`,
+  `app/docker`, `db` y el `docker-compose.yml`. La FIM de Wazuh no es en tiempo
+  real por defecto (mira cada 12 h) y un reinicio del agente con
+  `scan_on_start=yes` reconstruye la línea base y se come los cambios previos:
+  las dos cosas están corregidas a propósito.
+- **Eventos de la aplicación**: cinco campos fijos por línea en
+  `logs/seguridad.log` (`evento`, `email`, `ip`, `ruta`, `motivo`, con `na`
+  cuando no aplican).
+- **El broker**: conexiones rechazadas por credenciales.
+- **Disponibilidad**: estado de los contenedores cada dos minutos.
+
+### Las reglas
+
+Once reglas en el rango 100100-100199. Las que importan:
+
+| ID | Nivel | Qué detecta |
+|---|---|---|
+| 100101 | 5 | acceso fallido |
+| 100102 | 10 | cuenta bloqueada por intentos |
+| 100103 | 8 | CSRF inválido |
+| 100110 | **12** | fuerza bruta: 5 fallos en 2 min desde la misma IP |
+| 100111 | 10 | acceso correcto desde una IP con fallos previos |
+| 100120 | 6 | conexión MQTT rechazada |
+
+Con técnicas MITRE donde hay correspondencia real (T1110, T1190, T1078).
+
+### Lo que se midió
+
+```
+4 Rule: 100101 -> acceso fallido (cuenta inexistente)
+4 Rule: 100101 -> acceso fallido (contraseña)
+3 Rule: 100102 -> cuenta bloqueada por demasiados intentos
+1 Rule: 100110 -> posible fuerza bruta contra el login web (nivel 12)
+```
+
+La última es la que demuestra que hay correlación y no solo recolección.
+
+### Dos trampas de Wazuh 4.14 que costaron encontrarlas
+
+1. **Un solo decoder hijo por evento.** Repartir los campos entre varios hijos
+   no funciona: solo el primero que casa deja los suyos. Por eso la aplicación
+   usa cinco campos fijos y el decoder los captura en un único regex.
+2. **El decoder de Roundcube del ruleset se queda las líneas que empiezan por
+   `[fecha]`.** Un evento escrito con `error_log` nunca llegaba al decoder
+   propio. Va a un fichero aparte y empieza por `TARRACO-SEC`.
+
+### Recursos
+
+Con todo encendido el equipo se quedaba en 516 MB libres. Ver §9.c.
+
+## 9.c. Recursos del laboratorio
+
+`tools/recursos_sprint3.sh` (y su original en `Maquinas/_tools/`) gestiona qué
+está encendido:
+
+Medido en régimen estable, con los servicios asentados:
+
+| Modo | Máquinas | Reservado | Disponible |
+|---|---|---|---|
+| antes | las tres a 5/6/3 GB | 14 336 MB | 516 MB |
+| `siem` | app + gestor a 4 GB | 8 192 MB | 4 818 MB |
+| `minim` | solo app a 4 GB | 4 096 MB | 9 140 MB |
+
+La máquina que sobra entera es **`wazuh-cli`**: era el objetivo de la práctica
+PT8 del 0378, ya entregada, y el Sprint 3 tiene su propio agente en la máquina
+de la aplicación. Apagarla no rompe nada y libera 3 GB.
+
+Snort no se usa (ver `siem/README.md` §7): no aporta sobre lo que ya detecta
+Wazuh, el tráfico va cifrado y son 4,8 GB más de VMs.
 
 ## 10. Mejoras y limitaciones
 
@@ -424,7 +623,14 @@ ESP32, y guardar captura de las tres de seguridad.
   real iría en almacenamiento seguro y se rotaría.
 - El puente no tiene autenticación propia porque escucha solo en local. Si se
   publica en red, necesita un token.
-- La lectura de matrícula es la parte más frágil y aún no está elegida.
+- La lectura de matrícula está resuelta sobre imagen fija (6 de 6 con
+  tipografías legibles), pero no se ha probado con cámara en vivo ni con letra
+  escrita a mano: es la parte más frágil del conjunto.
+- El firmware está probado en el PC con PWM falso y contra el broker mínimo.
+  No se ha ejecutado en la placa: el giro del servo y el LED físico siguen sin
+  verificarse.
+- El broker mínimo de laboratorio no tiene ACL ni persistencia. La seguridad
+  del despliegue se prueba con Mosquitto en la VM, y esa prueba está pendiente.
 - El servidor acepta un cuerpo de hasta 4096 bytes y un JSON simple: no hay
   control de versiones del mensaje.
 

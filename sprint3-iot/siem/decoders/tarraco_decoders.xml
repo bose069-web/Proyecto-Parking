@@ -1,0 +1,56 @@
+<!--
+  Decoders de Tarraco Parkings · Sprint 3 (IOT)
+  ASIX2 0379 · Grupo 6
+
+  FORMATO QUE ESCRIBE LA APLICACIÓN
+  Una línea por evento en /opt/tarraco-parkings/logs/seguridad.log, con cinco
+  campos fijos en orden constante y los extra al final:
+
+    TARRACO-SEC [nivel=N ]evento=X email=Y ip=Z ruta=R motivo=M [extras]
+
+  El contrato es rígido a propósito. Wazuh 4.14 aplica **un solo decoder hijo**
+  por evento: no se pueden repartir los campos entre varios hijos, porque solo
+  el primero que casa deja sus campos. Por eso todos los campos van en un único
+  regex, y por eso la aplicación rellena los que no aplican con `na` en vez de
+  omitirlos.
+
+  El evento va al principio de la línea y a un fichero propio (sin el "[fecha]"
+  que PHP añade a error_log): así no lo captura antes el decoder genérico de
+  Roundcube del ruleset, que casa con cualquier línea que empiece por
+  "[dd-Mmm-aaaa ...]".
+
+  Nombres de campo: la IP va como `ip_origen` y no como `srcip` porque `srcip`
+  no se rellena desde un decoder propio; la correlación entre eventos se hace
+  con <same_field>ip_origen</same_field> en las reglas.
+-->
+
+<decoder name="tarraco-sec">
+  <prematch>TARRACO-SEC </prematch>
+  <regex>evento=(\S+) email=(\S+) ip=(\S+) ruta=(\S+) motivo=(\S+)</regex>
+  <order>evento, email, ip_origen, url, motivo</order>
+</decoder>
+
+<!--
+  Mosquitto. Su log en fichero tiene este aspecto:
+
+    1796917966: Client auto-XXXX disconnected, not authorised.
+    1796917966: New connection from 10.10.8.20:54321 on port 8883.
+
+  Todas las líneas empiezan por la marca de tiempo en segundos y dos puntos.
+-->
+
+<decoder name="tarraco-mosquitto">
+  <prematch>^\d+: </prematch>
+</decoder>
+
+<decoder name="tarraco-mosquitto-auth">
+  <parent>tarraco-mosquitto</parent>
+  <regex>Client (\S+) disconnected, not authorised</regex>
+  <order>cliente_mqtt</order>
+</decoder>
+
+<decoder name="tarraco-mosquitto-conn">
+  <parent>tarraco-mosquitto</parent>
+  <regex>New connection from (\S+):\d+ on port \d+</regex>
+  <order>ip_mqtt</order>
+</decoder>
