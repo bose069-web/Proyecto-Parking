@@ -49,6 +49,9 @@ services:
       - "${HTTPS_PORT:-443}:443"
     volumes:
       - ./certs:/etc/apache2/certs
+      # Los logs de la aplicación y de Apache van a un volumen del host para
+      # que el agente Wazuh los pueda leer: dentro del contenedor no los ve.
+      - ./logs:/var/log/tarraco
     networks:
       - tarraco
 

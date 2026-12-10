@@ -181,6 +181,75 @@ final class Security
         }
     }
 
+    /**
+     * Escribe un evento de seguridad en una línea, con un formato estable y
+     * una marca al principio. El SIEM (Wazuh) lo decodifica con una regla
+     * propia; el prefijo es lo que permite distinguirlo del ruido de PHP.
+     *
+     *   TARRACO-SEC evento=login_fallido origen=cliente email=... ip=... ruta=...
+     *
+     * No se registra nunca la contraseña, ni el hash, ni el contenido de la
+     * petición: solo lo que hace falta para investigar el incidente.
+     *
+     * Va a un fichero propio y no a error_log por dos razones: el mensaje
+     * queda al principio de la línea (sin el "[fecha]" que añade PHP), que es
+     * lo que necesita el decoder del SIEM; y los eventos de seguridad no se
+     * mezclan con los avisos de PHP.
+     */
+    public static function evento(string $evento, array $datos = [], int $nivel = 0): void
+    {
+        // Contrato con el SIEM: cinco campos fijos, siempre, en este orden.
+        //   TARRACO-SEC evento=... email=... ip=... ruta=... motivo=... [extras]
+        // Los que no aplican van como "na" para que el decoder del SIEM no
+        // tenga que adivinar posiciones. Un contrato estable vale más que un
+        // formato "bonito" que cambia según el evento.
+        $fijos = [
+            'evento' => $evento,
+            'email'  => $datos['email'] ?? 'na',
+            'ip'     => $datos['ip'] ?? self::ipCliente() ?: 'na',
+            'ruta'   => $datos['ruta'] ?? ($_SERVER['SCRIPT_NAME'] ?? 'na'),
+            'motivo' => $datos['motivo'] ?? 'na',
+        ];
+
+        $partes = ['TARRACO-SEC'];
+        if ($nivel > 0) {
+            $partes[] = 'nivel=' . $nivel;
+        }
+
+        foreach ($fijos as $clave => $valor) {
+            $partes[] = $clave . '=' . self::campo((string) $valor);
+        }
+
+        // Extras: lo que no esté en los cinco fijos. Van detrás y el SIEM los
+        // ignora salvo que una regla los pida.
+        foreach ($datos as $clave => $valor) {
+            if (!array_key_exists($clave, $fijos)) {
+                $partes[] = $clave . '=' . self::campo((string) $valor);
+            }
+        }
+
+        $linea = implode(' ', $partes) . "\n";
+        $destino = getenv('SECURITY_LOG') ?: '/var/log/tarraco/seguridad.log';
+
+        // Ni el evento puede acabar en la respuesta HTML, ni un fallo al
+        // escribir el log puede tumbar la petición del usuario.
+        if (@file_put_contents($destino, $linea, FILE_APPEND | LOCK_EX) === false) {
+            error_log(rtrim($linea));
+        }
+    }
+
+    /** Sanea un valor para que quepa en una línea clave=valor. */
+    private static function campo(string $valor): string
+    {
+        if ($valor === '') {
+            return 'na';
+        }
+
+        // Sin espacios, comillas ni saltos: el decoder separa por espacios.
+        $limpio = preg_replace('/[^A-Za-z0-9@._:\/-]/', '_', $valor);
+        return $limpio === '' ? 'na' : $limpio;
+    }
+
     /** IP del cliente, sin fiarse de cabeceras que el cliente pueda falsear. */
     public static function ipCliente(): string
     {

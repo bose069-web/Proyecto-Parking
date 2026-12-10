@@ -70,6 +70,12 @@ final class User
         $password = (string) ($data['password'] ?? '');
         $motivo = Security::motivoContrasenaInvalida($password, (string) ($data['email'] ?? ''));
         if ($motivo !== null) {
+            Security::evento('alta_rechazada', [
+                'motivo' => 'contrasena',
+                'email'  => mb_strtolower(trim((string) ($data['email'] ?? ''))),
+                'ip'     => Security::ipCliente(),
+                'detalle' => $motivo,
+            ], 3);
             $errors['password'] = $motivo;
         } elseif ($password !== ($data['password2'] ?? '')) {
             $errors['password2'] = 'Las dos contraseñas no coinciden.';

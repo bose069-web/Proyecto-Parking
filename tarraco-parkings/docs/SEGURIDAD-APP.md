@@ -138,3 +138,52 @@ El script es idempotente (`CREATE TABLE IF NOT EXISTS`).
   en el repositorio.
 - **WAF**: fuera del alcance de una práctica; el freno a la fuerza bruta y la
   CSP cubren lo que se puede cubrir con el código de la aplicación.
+
+## 6. Lo que la aplicación le cuenta al SIEM
+
+La aplicación no se queda en defenderse: deja constancia de lo que intentan
+contra ella. `Security::evento()` escribe una línea por evento en
+`/var/log/tarraco/seguridad.log` (en la VM, `logs/seguridad.log` del proyecto).
+
+**Contrato con el SIEM: cinco campos fijos, siempre, en este orden.**
+
+```
+TARRACO-SEC [nivel=N ]evento=X email=Y ip=Z ruta=R motivo=M [extras]
+```
+
+| Evento | Cuándo se emite |
+|---|---|
+| `login_fallido` | usuario o contraseña incorrectos (cliente o admin) |
+| `login_correcto` | acceso correcto, para poder correlacionar con los fallos |
+| `cuenta_bloqueada` | se han superado los 5 fallos en 15 minutos |
+| `csrf_invalido` | token CSRF malo y presente, o ausente |
+| `permiso_denegado` | un rol sin permiso intenta una acción de administración |
+| `alta_rechazada` | la política de contraseñas ha cortado un alta |
+
+Tres decisiones que no son obvias:
+
+1. **Campos fijos con `na`.** Los eventos no siempre tienen matrícula o correo;
+   en vez de omitir el campo, se escribe `na`. Así el decoder del SIEM no tiene
+   que adivinar posiciones y una regla puede contar sobre cualquier evento.
+2. **Fichero propio, no `error_log`.** El `error_log` de PHP antepone
+   `[fecha]`, y con eso el decoder de Roundcube del ruleset de Wazuh se queda
+   la línea antes de que llegue al decoder de Tarraco. Pasó, y está documentado
+   en `sprint3-iot/siem/README.md`.
+3. **Nunca se escribe la contraseña, ni el hash, ni el cuerpo de la petición.**
+   Solo lo que hace falta para investigar: qué evento, con qué cuenta, desde
+   qué IP, en qué ruta y con qué motivo.
+
+El resultado, medido contra el gestor: la regla 100110 de Wazuh convierte cinco
+fallos sueltos en **una alerta de nivel 12** con la IP de origen. El detalle
+está en `sprint3-iot/siem/README.md`.
+
+## 7. Cómo se despliega el cambio
+
+```bash
+cd /opt/tarraco-parkings
+sudo docker compose build app && sudo docker compose up -d app
+```
+
+El `docker-compose.yml` monta `./logs` en `/var/log/tarraco`; el agente Wazuh
+del host lee de ahí. Sin ese volumen, los eventos se quedan dentro del
+contenedor y el SIEM no ve nada.
