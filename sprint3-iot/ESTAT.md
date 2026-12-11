@@ -271,12 +271,12 @@ es idéntico al del repositorio.
 | T02 Broker en la VM | Pere | 10-11/12 | `docker compose up -d` y contenedor `Up` en la red | **HECHA**: `tarraco-mqtt` Up en `tarraco-parkings_tarraco`, con alias `mosquitto` |
 | T03 TLS con la IP real | Pere | 11/12 | `openssl s_client` muestra la CA del grupo y la IP en el SAN | **HECHA**: cadena verificada con `-verify_return_error` (OK), SAN con 192.168.98.16 |
 | T04 Usuarios, ACL y pruebas | Pere | 14/12 | Los seis comandos de `mqtt/README.md` y la ACL | **HECHA**: `mqtt/prueba_seguridad.sh` 8/8 y `mqtt/prueba_broker_real.py` 12/12 |
-| T05 Flashear y probar el LED | Dhruva | 10-11/12 | El LED del pin 2 parpadea con Viper IDE | **Parcial**: secuencia escrita y 2/2 con Pin falso; falta la placa |
+| T05 Flashear y probar el LED | Dhruva | 10-11/12 | El LED del pin 2 parpadea con Viper IDE | **HECHA**: MicroPython 1.26.1 y el LED de GPIO2 responde al patrón, confirmado a ojo |
 | T06 Lector con fotos del móvil | Boubacar | 10-16/12 | 8 de 10 fotos reales y búsqueda en `VEHICULO`/`RESERVA` | **Parcial**: 6/6 con matrículas generadas; faltan fotos reales y la BD |
-| T07 Simulador y puente con `curl` | Boubacar | 15/12 | Un `curl` a `POST /obre` mueve el simulador | **Parcial**: circuito medido con broker mínimo; falta `curl` + paho + TLS |
-| T08 Gancho en `AccessControl` | Pere | 15-16/12 | Entrada autorizada publica; denegada no publica | **Sin empezar**: solo el diseño de `pla/PLA-INTEGRACIO` |
-| T09 Servo y MQTT con TLS | Dhruva | 14-16/12 | El servo gira a 90° y vuelve solo | **Parcial**: firmware y cliente probados en el PC (44/44); falta el giro real |
-| T10 Integración extremo a extremo | Todos | 17-18/12 | Tres casos en directo con traza | **Pendiente**: depende de T06 a T09 |
+| T07 Simulador y puente con `curl` | Boubacar | 15/12 | Un `curl` a `POST /obre` mueve el simulador | **HECHA**: `curl` con paho y TLS contra Mosquitto, simulador movido y 401 sin token |
+| T08 Gancho en `AccessControl` | Pere | 15-16/12 | Entrada autorizada publica; denegada no publica | **HECHA**: enganchado en `entrada()` y `salida()`, token en el puente y 53/53 en el e2e |
+| T09 Servo y MQTT con TLS | Dhruva | 14-16/12 | El servo gira a 90° y vuelve solo | **HECHA**: en la placa, TLS verificado, SUBACK QoS 1 y el servo gira 0°→90°→0° |
+| T10 Integración extremo a extremo | Todos | 17-18/12 | Tres casos en directo con traza | **Parcial**: los tres casos medidos con la web real y la placa; falta la cámara en vivo |
 | T11 Vídeo | Dhruva | 18-21/12 | Vídeo de 1 a 3 min con la barrera moviéndose | **Pendiente** |
 | T12 Documentación técnica | Pere | 14/12-04/01 | Sin ningún `PENDIENTE` | **En curso**: apartados 1-11 escritos; quedan los huecos de placa y VM |
 | T13 Presentación y APA | Boubacar | 21/12-04/01 | Demo, seguridad, Gantt y bibliografía; APA validado | **Pendiente** |
@@ -393,3 +393,267 @@ bash Maquinas/_tools/recursos_sprint3.sh atura     # apagar todo
 Snort no se usa en el Sprint 3, y el porqué está en `siem/README.md` §7: no
 detecta nada que Wazuh no vea ya, el tráfico va cifrado y son 4,8 GB de VMs en
 un equipo justo de memoria.
+
+---
+
+## T07 y T08 cerradas contra el stack real (11/12/2026)
+
+Medido en la VM `sprint2-ubuntu` con Mosquitto, la aplicación y el puente
+corriendo a la vez. No es una simulación: los mensajes pasan por el broker de
+verdad, con TLS y ACL.
+
+### Lo que se cambió
+
+- **`AccessControl`** gana `avisarBarrera()` y la llama al final de `entrada()` y
+  de `salida()`, **después del commit** de la transacción. Si el puente no
+  responde, se anota en el log y la operación sigue: la barrera es una
+  comodidad, no un requisito para que la reserva sea válida.
+- **`config.php`** añade la sección `mqtt` con `puente_url` y `puente_token`,
+  vacíos por defecto. Con `puente_url` vacío la aplicación no avisa a nadie, que
+  es el comportamiento del Sprint 2 y el que se queda si no hay broker.
+- **`docker-compose.yml`** pasa `PONT_URL` y `PONT_TOKEN` al contenedor y añade
+  `host.docker.internal:host-gateway`, que es lo que permite al contenedor
+  llamar al puente que corre en el host (decisión A del apartado 8).
+- **`pont_barrera.py`** exige `X-Tarraco-Token` cuando `PONT_TOKEN` está
+  definido, con comparación en tiempo constante (`hmac.compare_digest`) y antes
+  de leer el cuerpo. Sin token configurado avisa por consola de que el puerto
+  queda abierto.
+
+### Lo medido
+
+| Prueba | Resultado |
+|---|---|
+| `curl` desde el contenedor **sin** token | **401** |
+| `curl` desde el contenedor **con** token | **200** y orden publicada |
+| Simulador tras la orden | `[SERVO] 0° -> 90°`, LED y estado `abierta` |
+| e2e completo de la aplicación (`tests/e2e_client.py`) | **53/53** |
+| Entrada autorizada por la web | **1** orden en `tarraco/barrera/1/obre` |
+| Salida autorizada por la web | **1** orden más |
+| Matrícula desconocida (denegada) | **0** órdenes |
+| Total de órdenes vistas por un suscriptor `admin-lab` | **2**, las dos de la matrícula autorizada |
+
+### Un fallo que no era del código
+
+El e2e daba 27/44 y fallaba en el login. La causa: el test se registraba con
+`Clave1234`, de nueve caracteres, y la política de contraseñas del Sprint 3
+exige diez. El alta se rechazaba con `alta_rechazada` y el login posterior
+contestaba «cuenta inexistente», que despista. Corregido el literal del test:
+**53/53**.
+
+### Lo que sigue sin probarse
+
+- El giro real del servo y el LED físico: falta la placa.
+- La lectura con cámara en vivo.
+- El AP de campo (`pedro`): el certificado tiene que llevar la IP del portátil
+  en esa red, no la del cable del aula.
+
+---
+
+## La placa, funcionando (11/12/2026)
+
+Primera sesión con hardware delante. **El servo se ha movido y el circuito
+completo ha ido de la web a la barrera.**
+
+### La placa
+
+- ESP32-D0WD-V3, revisión v3.0, 4 MB de flash, MAC `b8:d6:1a:ab:53:f4`.
+- Puerto `/dev/ttyUSB0`, chip CH340. El usuario está en `dialout`.
+- Antes de tocar nada se copió la flash entera a
+  `Maquinas/_work/sprint3-placa/flash-original-20261211.bin`
+  (sha256 `be31618e…fabf8db`), así que la placa se puede devolver a como estaba.
+- Flasheada con **MicroPython 1.26.1** (`ESP32_GENERIC-20250911-v1.26.1.bin`).
+- En el AP `pedro` coge **192.168.98.65**, misma LAN que la torre
+  (`192.168.98.16`), así que el certificado del broker no hubo que regenerarlo.
+- Servo **SG90 en GPIO13**, VCC al `5V` de la placa y GND al `GND`.
+
+### Lo medido
+
+| Prueba | Resultado |
+|---|---|
+| `Servo(13)`, 0° → 90° → 0° | **el servo gira** (confirmado a ojo, tres ciclos) |
+| LED de GPIO2, patrón 3 lentos + 3 rápidos + 1 largo | **confirmado a ojo**: se vieron las tres luces y la luz larga |
+| TLS contra Mosquitto 192.168.98.16:8883 | verificado con la CA, TLS 1.2 |
+| Suscripción a `tarraco/barrera/1/obre` | SUBACK QoS 1 |
+| Orden con `mosquitto_pub` (4821KJM) | `[ORDEN] abrir`, estado `abierta`, cierre a los 5 s |
+| Entrada autorizada desde la web (7621DHL) | la orden llega a la placa y abre |
+| Salida autorizada desde la web | idem |
+| Matrícula registrada sin reserva | **0 mensajes** en el tema de órdenes |
+| Matrícula desconocida (0000ZZZ) | **0 mensajes** en el tema de órdenes |
+
+### Cinco fallos del firmware que solo se ven con la placa
+
+Estaban en el código que en el PC pasaba 44/44. Los cinco están corregidos y
+documentados en `esp32/LEEME-PLACA.md` §7.b:
+
+1. `ntptime.sntp_sync` no existe en 1.26.1: el reloj se quedaba en 2000 y el
+   TLS rechazaba el certificado por «starts in the future». Ahora `settime()`.
+2. `time.time()` no vale para plazos: el RTC salta al sincronizar por NTP y un
+   `fin` calculado antes del salto queda en el pasado. Ahora `ticks_ms`.
+3. `ETIMEDOUT` es 116 (y −116 con mbedtls), no estaba en la lista: cada
+   timeout se tomaba por conexión perdida. Reconectaba en bucle.
+4. `recv()` devuelve `None` al expirar; se confundía con «el broker cerró».
+5. Un timeout de lectura deja el socket TLS sin poder escribir (−116). Ahora
+   se espera con `poll` y se lee en modo no bloqueante, nunca con timeout.
+
+Y uno de la aplicación, ajeno a la placa: `tests/e2e_client.py` se registraba
+con una contraseña de 9 caracteres y la política del Sprint 3 exige 10. Con
+eso el alta se rechazaba y el login decía «cuenta inexistente». Corregido:
+**53/53**.
+
+### Lo que queda
+
+- Cámara en vivo y letra escrita a mano.
+- Grabar el vídeo de T11 con esta barrera.
+
+Las fases 1 y 2 del enunciado (LED y servo) quedan verificadas a ojo con
+`esp32/prueba_visual.py`, que hace las dos en una pasada y dura un minuto.
+
+---
+
+## Verificación de la cadena completa desde la web (11/12/2026, 17:46)
+
+Dos pasadas del e2e con la placa conectada. **El servo actuó las dos veces.**
+
+| Eslabón | Evidencia |
+|---|---|
+| Web → aplicación | `tests/e2e_client.py` → **53/53**, con «la entrada se autoriza» y «la salida se registra» |
+| Aplicación → puente | log del puente: `Orden publicada: parking=1 matricula=1218WUB`, dos veces (entrada y salida) |
+| Puente → broker | PUBLISH a `barrera-1` en `tarraco/barrera/1/obre` con PUBACK |
+| Broker → placa | la placa publica `estado` y `evento` tras cada orden |
+| Placa → servo | apertura y cierre a **5 s exactos** de distancia (epoch 1797011163 → 1797011168) |
+| Estado retenido final | `{"estado":"cerrada","barrera":"esp32","matricula":"1218WUB"}` |
+
+Que el estado diga `"barrera": "esp32"` es lo que distingue la placa real del
+simulador: el simulador se identifica como `"sim"`.
+
+### El puente, con guion propio
+
+El puente era un proceso suelto: si se reiniciaba la VM, no volvía y la web
+seguía funcionando pero el servo no se movía, sin ningún error en pantalla.
+Ahora hay `tools/arranca_puente.sh` (`arranca`, `estat`, `atura`), probado
+parando el proceso y levantándolo otra vez: el e2e volvió a dar 53/53 y el
+servo volvió a moverse.
+
+### El guion de la demo
+
+`DEMO.md`: qué arrancar y en qué orden, los casos que se enseñan (abre;
+denegado por reserva pendiente; denegado por matrícula desconocida), qué decir
+mientras se hace y una tabla de fallos con su arreglo.
+
+---
+
+## La barrera con una cuenta de cliente, no de administrador (11/12/2026)
+
+Duda razonable del grupo: «la barrera necesita una reserva sin pagar, pero la
+web cobra al momento, así que no acciona». **Es al revés**, y se comprobó con
+la placa delante.
+
+### La condición real
+
+`AccessControl::reservaParaEntrada()` exige `estado = 'ACTIVA'`, que es el
+estado **pagado**. Una reserva en `PENDIENTE_PAGO` se deniega con «La reserva
+existe pero el pago no está confirmado». La web confirma el pago simulado en la
+misma transacción en que crea la reserva (`Reservation::crear()` →
+`Payment::registrar()` → `estado = 'ACTIVA'`), así que el pago inmediato no
+salta ningún paso: **es el paso que habilita la entrada**.
+
+### La condición que sí puede romper una demo
+
+La ventana de tiempo. La entrada exige que la reserva empiece en menos de 30
+minutos y que no haya terminado. Medido:
+
+| Reserva | Resultado |
+|---|---|
+| dentro de 10 min | **autorizado**, servo abre y cierra a los 5 s |
+| dentro de 180 min | **denegado**: «Tu reserva empieza a las 21:55; podrás entrar a partir de las 21:25» |
+
+### La prueba, entera como cliente
+
+`tools/prueba_cliente.py` hace el recorrido de un alumno: registro, login,
+alta de vehículo, reserva, entrada y salida. **9/9** con la reserva a 10
+minutos, y **8/8** con la de 180 minutos esperando la denegación.
+
+Evidencia en el broker de la pasada autorizada (matrícula 0453HGB):
+
+```
+1797011666  Sending PUBLISH to barrera-1 ... 'tarraco/barrera/1/obre'
+1797011667  Received PUBLISH from barrera-1 ... 'tarraco/barrera/1/estado'   (abierta)
+1797011672  Received PUBLISH from barrera-1 ... 'tarraco/barrera/1/estado'   (cerrada)
+```
+
+Cinco segundos entre abrir y cerrar, y el estado retenido acaba en
+`{"estado":"cerrada","barrera":"esp32","matricula":"0453HGB"}`.
+
+### La máquina de estados está protegida
+
+`trg_reserva_transicion` (disparador de `RESERVA`) solo admite
+`PENDIENTE_PAGO → ACTIVA|CANCELADA`, `ACTIVA → EN_CURSO|CANCELADA|NO_PRESENTADA`
+y `EN_CURSO → FINALIZADA|CON_EXCESO`. Intentar poner a mano una reserva en
+`PENDIENTE_PAGO` para forzar el caso «sin pagar» devuelve
+`ERROR 1644: Transicion de estado de reserva no permitida`. No hay atajo ni
+para probar ni para hacer trampas.
+
+---
+
+## La placa, borrada y reflasheada con 1.29.0 (11/12/2026, final de clase)
+
+Al final de la clase, el profesor conectó la placa a Viper IDE para ver el
+proyecto en la plataforma del módulo. El explorador de ficheros no mostró los
+ficheros, y se borró la flash y se volvió a grabar el firmware: ahora la placa
+lleva **MicroPython 1.29.0** (`ESP32_GENERIC-20260824-v1.29.0.bin`) y el
+sistema de ficheros está **vacío**.
+
+El código no se ha perdido: está en `sprint3-IOT/` y en el repositorio. Lo que
+se ha perdido es el estado de la placa (los seis ficheros que había en la
+raíz). La copia `flash-original-20261211.bin` es del firmware original de
+fábrica, **no** de los ficheros, así que no sirve para recuperar el proyecto.
+El detalle completo está en `docs/CANVI-FIRMWARE-20261211.md`.
+
+### Lo que se ha preparado desde casa
+
+- `esp32/boot.py` · diagnóstico de arranque: versión, causa del reset y lista
+  de ficheros de la raíz. No bloquea el REPL.
+- `esp32/main.py` · ya no arranca siempre. Lee `AUTARRANQUE` de `config.py`;
+  por defecto `False`, para que Viper IDE pueda listar y ejecutar los ficheros.
+  Con `True`, arranca sola como antes.
+- `esp32/config_ejemplo.py` y `esp32/config.py` · añaden `AUTARRANQUE = False`.
+- `esp32/viper/` · paquete listo para enganchar en Viper IDE: los ocho ficheros
+  (boot, main, config, barrera, mqtt_min, cliente_barrera, ca.crt y prueba_led),
+  la guía `GUIA-VIPER-IDE.md` y la prueba `prueba_pack_en_pc.py`.
+- `esp32/arranca_en_pc.py` · corregido para Windows: normaliza `\` y `/` en
+  `__file__`, así el escenario CPython de `prueba_mqtt_en_pc.py` también corre
+  en este PC.
+
+### Lo medido desde casa (sin placa)
+
+| Prueba | Resultado |
+|---|---|
+| `esp32/viper/prueba_pack_en_pc.py` | **60/60** en el disco; **57/57** y 2 avisos en un clon limpio, donde faltan `config.py` y `ca.crt` |
+| Copias del paquete idénticas a los originales (sha256) | **8/8** |
+| `esp32/prueba_en_pc.py` | **23/23** |
+| `esp32/prueba_led_en_pc.py` | **2/2** |
+| `mqtt/prueba_mini_broker.py` | **24/24** |
+| `esp32/prueba_mqtt_en_pc.py`, escenario CPython | **14/14** |
+
+El `prueba_mqtt_en_pc.py` completo no se ha podido ejecutar aquí: este PC no
+tiene el binario `micropython`. Los escenarios de MicroPython y TLS se midieron
+el 11/12 en el portátil de clase (44/44) y no se presentan como repetidos.
+
+### Qué hay que hacer en la primera sesión con placa
+
+1. Pegar los ocho ficheros en Viper IDE, `main.py` el último (guía
+   `esp32/viper/GUIA-VIPER-IDE.md`).
+2. Comprobar el banner de `boot.py` con la lista de ficheros y el REPL libre.
+3. Ejecutar `prueba_led.py` y ver el LED de GPIO2.
+4. Revisar `config.py` y arrancar la barrera a mano; comprobar TLS, SUBACK y
+   estado retenido.
+5. Probar el servo y una orden desde la web.
+6. Anotar los resultados aquí, en una sección nueva con la fecha.
+
+### Estado de T05 y T09
+
+Las dos se dieron por hechas el 11/12/2026 con **1.26.1**. El firmware de la
+barrera no se ha tocado, pero la placa ya no lleva 1.26.1: hasta que se repita
+la prueba en Viper IDE con 1.29.0, T05 y T09 quedan **pendientes de
+re-verificar**. La ventana de hardware del plan (antes del 21/12) sigue
+cubriendo la semana del 14 al 18.

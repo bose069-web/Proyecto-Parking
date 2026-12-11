@@ -41,7 +41,7 @@ import sys
 import time
 
 import mqtt_min
-from barrera import Barrera, Servo
+from barrera import Barrera, Led, Servo
 
 # Valores de arranque. Los de verdad se ponen en config.py o por argumentos.
 CONFIG = {
@@ -55,6 +55,8 @@ CONFIG = {
     "ca": "ca.crt",
     "parking": 1,
     "pin": 13,
+    "pin_led": 2,
+    "led_activo_bajo": False,
     "segundos": 5.0,
     "tiempo_limite": 0.0,
 }
@@ -70,6 +72,7 @@ Uso: cliente_barrera.py [opciones]
   --ca FICHERO          certificado de la CA   (config.py: CA)
   --parking N           número de parking      (config.py: PARKING)
   --pin N               pin del servo          (config.py: PIN_SERVO)
+  --pin-led N           pin del LED de estado  (config.py: PIN_LED; 0 = sin LED)
   --segundos N          tiempo abierta         (config.py: SEGUNDOS_ABIERTA)
   --tiempo-limite N     segundos y termina; 0 = sin límite
 """
@@ -123,9 +126,23 @@ def sincroniza_reloj(espera=10):
         traza("[RELOJ] sin ntptime (modo PC); se usa el reloj del sistema")
         return True
 
+    # Hay dos generaciones de la API y no coinciden:
+    #   - `ntptime.settime()` existe en todas las versiones de MicroPython;
+    #   - `ntptime.sntp_sync(host)` y `ntptime.time()` son de las recientes.
+    # En la placa (v1.26.1) `sntp_sync` NO existe, así que se prueba primero
+    # lo que hay y se cae a `settime()`, que es el camino que funciona.
+    tiene_sntp_sync = hasattr(ntptime, "sntp_sync")
+
     for intento in range(3):
         try:
-            ntptime.sntp_sync("pool.ntp.org")
+            if tiene_sntp_sync:
+                ntptime.sntp_sync("pool.ntp.org")
+            else:
+                ntptime.host = "pool.ntp.org"
+                ntptime.settime()
+            anio = time.localtime()[0]
+            if anio < 2020:
+                raise OSError("el RTC sigue en %d" % anio)
             traza("[RELOJ] sincronizado: %s" % (time.localtime(),))
             return True
         except (OSError, AttributeError) as exc:
@@ -173,7 +190,7 @@ def config_de_argv(argv=None):
             nombre = arg[2:].replace("-", "_")
             valor = argv[i + 1]
             if nombre in cfg:
-                if nombre in ("puerto", "parking", "pin"):
+                if nombre in ("puerto", "parking", "pin", "pin_led"):
                     valor = int(valor)
                 elif nombre in ("segundos", "tiempo_limite"):
                     valor = float(valor)
@@ -228,6 +245,15 @@ def main(cfg=None):
     servo = Servo(int(cfg["pin"]))
     barrera = Barrera(servo, parking, float(cfg["segundos"]))
     traza("[SERVO] en posicion cerrada")
+
+    # LED de estado: encendido mientras la barrera está abierta. Al arrancar
+    # parpadea tres veces, que es la comprobación de la fase 1 del enunciado
+    # sobre la placa de verdad.
+    led = None
+    if int(cfg.get("pin_led") or 0) > 0:
+        led = Led(int(cfg["pin_led"]), bool(cfg.get("led_activo_bajo")))
+        led.parpadea(3, 0.2)
+        traza("[LED] en GPIO%d, parpadeo de arranque hecho" % int(cfg["pin_led"]))
 
     cliente = mqtt_min.ClienteMQTT(
         "barrera-%d" % parking,
@@ -323,6 +349,12 @@ def main(cfg=None):
                 else:
                     traza("[BARRERA] cerrada")
 
+            if led is not None:
+                if barrera.estado == "abierta":
+                    led.encender()
+                else:
+                    led.apagar()
+
             cerrada = barrera.comprobar_cierre()
             if cerrada and cliente.conectado:
                 if publica_seguro(cliente, parking, "estado", {
@@ -345,8 +377,6 @@ def main(cfg=None):
             if cfg["tiempo_limite"] and time.time() - inicio >= float(cfg["tiempo_limite"]):
                 traza("[FIN] tiempo de prueba cumplido")
                 break
-    except KeyboardInterrupt:
-        traza("[FIN] interrumpido")
     finally:
         cliente.desconectar()
         servo.suelta()

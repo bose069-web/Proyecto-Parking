@@ -2,8 +2,10 @@
 
 **ASIX2 0379 · Grupo 6 · Sprint 3 · Barrera IoT con ESP32 y MQTT**
 Estado del documento: diseño decidido, código escrito y pruebas medidas el
-10/12/2026 en el portátil. Los huecos que dependen de la placa o de la VM siguen
-marcados como PENDIENTE. Última actualización: 10/12/2026.
+10/12/2026 en el portátil y el 11/12/2026 en la VM con el broker real. Los
+huecos que dependen de la placa o de la cámara siguen marcados como PENDIENTE.
+Última actualización: 11/12/2026 (noche: cambio de firmware a 1.29.0 y nuevo
+despliegue con Viper IDE, §6.7).
 
 > **Nota de formato (TRAMPA 66).** Este `.md` es la fuente del documento, no el
 > documento que se entrega. El PDF del 0379 va en formato APA y no lo genera
@@ -89,8 +91,9 @@ Las tres piezas comparten la red Docker `tarraco-parkings_tarraco`, que ya crea
 el stack del Sprint 2. El broker se levanta con su propio
 `docker-compose.mqtt.yml` y se engancha a esa red como red externa.
 
-**PENDIENTE:** decidir si el puente corre en el host o dentro de la red Docker
-(apartado 8), y dibujar el diagrama definitivo para el PDF.
+El puente corre **en el host**, no en la red Docker, y la aplicación lo llama
+por `host.docker.internal:8099` (decisión A del apartado 8, medida el
+11/12/2026). Queda dibujar el diagrama definitivo para el PDF.
 
 ## 3. Tecnologías utilizadas
 
@@ -106,16 +109,16 @@ el stack del Sprint 2. El broker se levanta con su propio
 | MicroPython | 1.22.1 en el PC (puerto unix); binario del ESP32 por confirmar | firmware del ESP32 |
 | ESP32 | placa por confirmar (DevKit / WROOM-32) | hardware de la barrera |
 | Servo | SG90 o similar, 0 a 90 grados | movimiento de la barrera |
-| LED | el de la propia placa, GPIO2 | comprobación del firmware y estado |
+| LED | GPIO2, el de la propia placa (o uno externo con 330 Ω) | parpadeo de arranque y encendido mientras la barrera está abierta |
 | curl | el del sistema | pruebas del puente |
 | Tesseract y Pillow | 5.3.4 y 12.3.0, instalados y probados; sin OpenCV | lectura de matrícula sobre imagen |
 
 Las versiones de MicroPython y de la placa son las dos únicas que no se pueden
 fijar sin tener el hardware delante.
 
-**PENDIENTE:** confirmar en la VM las versiones de Docker y Compose (`docker
-version`, `docker compose version`) y la versión exacta de MicroPython que se
-flashea.
+Docker y Compose están medidos en la VM el 11/12/2026: **Docker 29.1.3** y
+**Compose 2.40.3**. La versión de MicroPython que se flashee es lo único que
+queda por fijar, y depende de la placa.
 
 ## 4. Servidor MQTT
 
@@ -249,19 +252,24 @@ El criterio de T03 se verificó con `openssl s_client -verify_return_error`:
 
 ### 6.1 Qué se copia a la placa
 
-Cinco ficheros, todos en la raíz del sistema de ficheros:
+Ocho ficheros, todos en la raíz del sistema de ficheros:
 
 | Fichero | Papel |
 |---|---|
 | `barrera.py` | servo, ángulos y máquina de estados de la barrera; no sabe nada de red |
 | `mqtt_min.py` | cliente MQTT 3.1.1 escrito a mano; sustituye al `umqtt` que no está instalado |
 | `cliente_barrera.py` | programa principal: WiFi, MQTT, órdenes, estado y eventos |
-| `config.py` | WiFi, broker, contraseña, parking y pin; **no se sube al repositorio** |
+| `config.py` | WiFi, broker, contraseña, parking, pin y `AUTARRANQUE`; **no se sube al repositorio** |
 | `ca.crt` | certificado de la CA del broker, para verificar el servidor con TLS |
+| `boot.py` | diagnóstico de arranque: versión, causa del reset y lista de ficheros; no bloquea |
+| `main.py` | decide si arranca la barrera según `AUTARRANQUE`; por defecto no |
+| `prueba_led.py` | la prueba del LED del enunciado; se ejecuta aparte, no como `main.py` |
 
 `../esp32/config_ejemplo.py` es la plantilla de `config.py`. El `.gitignore` de
-`sprint3-iot/` excluye `config.py`, `certs/` y `passwd`. El cableado, el flasheo
-y el orden de las pruebas están en `../esp32/LEEME-PLACA.md`.
+`sprint3-iot/` excluye `config.py`, `certs/` y `passwd`; el paquete de Viper
+IDE tiene su propio `.gitignore` para la copia de `config.py`. El cableado, el
+flasheo y el orden de las pruebas están en `../esp32/LEEME-PLACA.md`. El paquete
+listo para enganchar en Viper IDE y su guía están en `../esp32/viper/`.
 
 ### 6.2 Firmware del servo
 
@@ -272,7 +280,9 @@ otra orden mientras está abierta y se cierra sola al cumplirse el tiempo. No
 publica nada: eso lo hace el programa principal, para poder probarla sola.
 
 La comprobación del LED de la fase 1 está en `prueba_led.py`: enciende y apaga
-GPIO2 tres veces. Va aparte porque el LED es una prueba del montaje, no parte
+GPIO2 tres veces. El firmware de la barrera usa ese mismo LED como indicador de
+estado: parpadea al arrancar y queda encendido mientras la barrera está
+abierta. Va aparte porque el LED es una prueba del montaje, no parte
 del control de la barrera.
 
 ### 6.3 Cliente MQTT escrito a mano
@@ -332,16 +342,95 @@ En el PC, con el mismo `barrera.py` y un `machine` falso:
   cierre, el pulso de 0°, los eventos y que una orden de otro parking no llega.
 - **2 comprobaciones** de la secuencia del LED con un Pin falso.
 
-Lo que **no** está probado: que el servo gire, que el LED de la placa concreta
-se encienda, que el `ca.crt` funcione en el binario del ESP32 y que el WiFi de
-la placa aguante. Todo eso necesita la placa. El comando de flasheo sigue sin
-ejecutarse:
+**Probado en la placa el 11/12/2026.** ESP32-D0WD-V3 de 4 MB, MicroPython
+1.26.1 y un SG90 en GPIO13. Resultados medidos:
+
+| Comprobación | Resultado |
+|---|---|
+| Flasheo de MicroPython 1.26.1 | correcto; el REPL responde |
+| WiFi al AP de campo | conecta, 192.168.98.65, RSSI −62 dBm |
+| Reloj por NTP | sincroniza y el certificado deja de rechazarse |
+| TLS con la CA del grupo | verificado, TLS 1.2 |
+| Suscripción a `tarraco/barrera/1/obre` | SUBACK QoS 1 |
+| El servo gira | 0° → 90° → 0°, con el pulso de 50 Hz del firmware |
+| El LED de GPIO2 enciende y apaga | confirmado a ojo, seis parpadeos en dos tandas |
+| Orden desde la web (entrada autorizada) | la barrera abre y vuelve a cerrar |
 
 ```bash
-# PENDIENTE DE PROBAR: sin el ESP32 en la mesa no se ha ejecutado.
-esptool.py --chip esp32 --port /dev/ttyUSB0 erase_flash
-esptool.py --chip esp32 --port /dev/ttyUSB0 write_flash -z 0x1000 esp32-20240602-v1.23.0.bin
+# Ejecutado el 11/12/2026 con la placa del aula.
+python3 -m esptool --port /dev/ttyUSB0 --baud 460800 erase-flash
+python3 -m esptool --port /dev/ttyUSB0 --baud 460800 write-flash 0x1000 \
+    ESP32_GENERIC-20250911-v1.26.1.bin
 ```
+
+Antes de flashear se copió la flash original entera (4 MB) y se guardó su
+sha256, de modo que la placa se puede devolver a su estado anterior.
+
+> **Estas medidas son del firmware 1.26.1.** El 11/12/2026, al final de la
+> clase, la placa se borró y se reflasheó con MicroPython **1.29.0** para poder
+> verla en Viper IDE. El código de la barrera no se ha tocado, pero las
+> comprobaciones de esta tabla están pendientes de repetir con el firmware nuevo
+> (ver §6.7 y `CANVI-FIRMWARE-20261211.md` §8).
+
+### 6.6 Cinco defectos que solo aparecen con hardware
+
+El mismo firmware pasaba las 44 comprobaciones del PC y falló en la placa por
+cinco motivos distintos, todos corregidos:
+
+1. `ntptime.sntp_sync` no existe en MicroPython 1.26.1. El reloj se quedaba en
+   2000 y mbedtls rechazaba el certificado por «starts in the future». Se usa
+   `ntptime.settime()`, presente en todas las versiones.
+2. `time.time()` no sirve para medir plazos en el ESP32: es la hora del RTC y
+   salta al sincronizar por NTP, de modo que un plazo calculado antes del
+   salto queda en el pasado y la espera termina sin leer. Se sustituyó por
+   `time.ticks_ms()` y `time.ticks_diff()`, monótonos.
+3. `ETIMEDOUT` vale 116 en el ESP32 y −116 con mbedtls; no estaba entre los
+   códigos de «todavía no hay datos», así que un timeout se interpretaba como
+   conexión perdida.
+4. `recv()` devuelve `None` al expirar, no `b""`; el código lo trataba como
+   cierre del broker.
+5. Un timeout de lectura deja el socket TLS inservible para escribir (−116).
+   Se midieron los tres modos y solo funcionan el no bloqueante y `poll`; el
+   cliente ahora espera con `poll` y lee sin bloquear.
+
+Estos cinco puntos son la razón de que la sección 6.5 dijera «pendiente de
+probar»: sin placa no se podían ver, y ahora están medidos y documentados en
+`esp32/LEEME-PLACA.md` §7.b.
+
+### 6.7 Cambio de firmware y despliegue con Viper IDE (11/12/2026)
+
+Al final de la clase del 11/12/2026, la placa se conectó a Viper IDE
+(`https://viper-ide.org/`) para verla en la plataforma que usa el módulo. El
+explorador de ficheros no mostró los ficheros y se borró la flash; después se
+grabó **MicroPython 1.29.0** (`ESP32_GENERIC-20260824-v1.29.0.bin`). El
+sistema de ficheros quedó vacío.
+
+El código no se perdió: está en el repositorio y en el disco. Lo que se perdió
+fue el estado de la placa. La copia `flash-original-20261211.bin` es del
+firmware original de fábrica, no de los ficheros del proyecto. El registro
+completo, con la hipótesis de por qué no se veían los ficheros, está en
+`CANVI-FIRMWARE-20261211.md`.
+
+El despliegue cambia de `mpremote` a **Viper IDE** y el arranque se hace
+explícito:
+
+- `boot.py` solo imprime diagnóstico (versión, causa del reset y lista de
+  ficheros). No conecta WiFi ni se queda en bucle, así que el REPL queda libre.
+- `main.py` lee `AUTARRANQUE` de `config.py`. Con `False` (valor por defecto)
+  no importa siquiera `cliente_barrera`; con `True` arranca la barrera como
+  antes y Ctrl-C devuelve el REPL.
+- El paquete con los ocho ficheros y la guía de clase está en
+  `../esp32/viper/`.
+
+Esta decisión cambia el comportamiento por defecto: se pierde el «se enchufa y
+funciona» y se gana que la placa sea inspeccionable. Para la demo y el vídeo se
+pone `AUTARRANQUE = True`; para revisar el proyecto en clase, `False`.
+
+La verificación sin placa del 11/12/2026 dio 60/60 en
+`esp32/viper/prueba_pack_en_pc.py`, 23/23 del servo, 2/2 del LED, 24/24 del
+broker mínimo y 14/14 del escenario CPython de integración. Las pruebas que
+necesitan la placa (LED y servo físicos, TLS de 1.29.0 y una orden desde la
+web) quedan pendientes para la primera sesión.
 
 ## 7. Lectura de matrícula
 
@@ -422,7 +511,8 @@ resultado de la transacción en una variable, avisar si ha ido bien y devolver
 lo mismo que antes.
 
 ```php
-// PENDIENTE: propuesto, no aplicado. El Sprint 2 no se toca.
+// Aplicado el 11/12/2026. La URL y el token salen de `app_config('mqtt.*')`,
+// no están escritos aquí: con `puente_url` vacío la aplicación no avisa a nadie.
 public static function entrada(int $idParking, string $matricula, ?int $soloCliente = null): array
 {
     // ... lo que ya hay ...
@@ -464,22 +554,29 @@ private static function avisarBarrera(int $idParking, string $matricula): void
 }
 ```
 
-Falta decidir cómo llega el contenedor `tarraco-app` al puente. El puente
-escucha en `127.0.0.1:8099` del host y `127.0.0.1` dentro de un contenedor es el
-propio contenedor. Las dos opciones son:
+**Decisión: A, y está aplicada y medida.** El contenedor `tarraco-app` llama al
+puente por `host.docker.internal:8099`, que en Linux se resuelve con
+`extra_hosts: ["host.docker.internal:host-gateway"]` en el servicio `app`. La
+razón para no elegir B: el puente necesita `paho-mqtt` y el certificado del
+broker, y meterlo en Docker obliga a construir y mantener una imagen más para
+un servicio que solo habla con el host.
 
-- **A.** Publicar el puente en el host y llamarlo con
-  `http://host.docker.internal:8099/obre`, añadiendo
-  `extra_hosts: ["host.docker.internal:host-gateway"]` al servicio `app`.
-- **B.** Meter el puente en la red `tarraco-parkings_tarraco` y llamarlo por el
-  nombre del contenedor, sin publicar puertos.
+El puente escucha en `0.0.0.0:8099` y **exige la cabecera `X-Tarraco-Token`**,
+comparada con `hmac.compare_digest`. Sin esa cabecera responde 401 antes de leer
+el cuerpo, así que un cliente sin token no llega ni a enviar una matrícula.
 
-La opción B es más limpia y no expone el puente fuera de Docker, pero obliga a
-construir una imagen pequeña para el puente.
+Medido el 11/12/2026, con el stack y el broker reales:
 
-**PENDIENTE:** elegir A o B, aplicar el cambio en una rama y probarlo con la
-aplicación real. Mientras no se decida, el modo CLI
-(`python3 pont_barrera.py --obre 1 1234ABC`) permite enseñar el circuito.
+| Prueba | Resultado |
+|---|---|
+| `curl` desde el contenedor sin token | 401 |
+| `curl` desde el contenedor con token | 200 y orden publicada |
+| e2e de la aplicación (`tests/e2e_client.py`) | 53/53 |
+| Entrada autorizada desde la web | publica en `tarraco/barrera/1/obre` |
+| Matrícula desconocida | no publica nada y queda en `REGISTRO_ACCESO` |
+
+La salida también avisa a la barrera: el vehículo tiene que poder salir sin que
+nadie pulse nada. Son dos mensajes, uno por movimiento autorizado.
 
 ## 9. Pruebas realizadas
 
@@ -526,15 +623,21 @@ falla.
 | # | Prueba | Por qué no se ha hecho |
 |---|---|---|
 | 18 | Circuito con `curl` al puente real (`pont_barrera.py`) | falta paho en el host; el puente está escrito |
-| 19 | Ver girar el servo y encender el LED físico | falta la placa |
+| 19 | Ver girar el servo y encender el LED físico | **hecho el 11/12/2026**: el servo acciona y el LED de GPIO2 enciende, los dos confirmados a ojo |
 | 20 | Leer una matrícula con cámara en vivo y con letra a mano | falta cámara y falta la foto |
 | 21 | Las 10 fotos reales del móvil de T06 (criterio 8/10) | faltan las fotos; el banco de medida ya está |
+| 24 | Circuito completo web → aplicación → MQTT → ESP32 | **hecho el 11/12/2026**: entrada y salida autorizadas abren; sin reserva y desconocida no publican nada |
 | 22 | Medir la latencia de la orden y del movimiento | falta hardware |
 | 23 | Respuesta activa del SIEM (bloquear la IP de la regla 100110) | decidido no ponerlo: en una red de aula con IPs compartidas puede dejar fuera a quien no ha hecho nada |
 
-**Lo que no se puede escribir en la memoria todavía:** que el servo gire, que el
-LED de la placa se encienda y que la cámara lea en vivo. Mosquitto ya arranca y
-el SIEM ya detecta; esas dos frases están ganadas y con números detrás.
+**Lo que no se puede escribir en la memoria todavía:** que la cámara lee en
+vivo y que acierta con letra escrita a mano. Todo lo demás ya está ganado con
+números y con la placa delante: el broker arranca, el SIEM detecta, el TLS se
+verifica en el ESP32, el servo gira y el LED enciende.
+
+La comprobación conjunta de las fases 1 y 2 está en `esp32/prueba_visual.py`:
+seis parpadeos del LED, tres ciclos del servo y otros seis parpadeos, en un
+minuto y sin broker.
 
 ## 9.b. Detección: el SIEM
 

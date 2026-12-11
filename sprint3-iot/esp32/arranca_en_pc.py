@@ -23,6 +23,11 @@ except (AttributeError, ValueError):
     pass
 
 BASE = __file__
+# `__file__` puede venir con separadores de Windows (\\) o de POSIX (/).
+# Se normaliza a / para que el mismo lanzador sirva en el portátil de clase
+# (Linux) y en el PC de casa (Windows). Sin esto, en Windows BASE quedaba en
+# "." y no se encontraban ni machine_falso ni mqtt_min.
+BASE = BASE.replace("\\", "/")
 if "/" in BASE:
     BASE = BASE.rsplit("/", 1)[0]
 else:

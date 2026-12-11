@@ -1,5 +1,6 @@
 # Secretos y material generado: no se sube.
 esp32/config.py
+esp32/viper/config.py
 mqtt/mosquitto/certs/
 mqtt/mosquitto/passwd
 

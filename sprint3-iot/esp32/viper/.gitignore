@@ -1,0 +1,7 @@
+# Secretos y material de PKI: no se suben.
+config.py
+ca.crt
+
+# Basura de Python y de las pruebas.
+__pycache__/
+*.pyc

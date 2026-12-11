@@ -53,8 +53,27 @@ PINGRESP = 13
 DISCONNECT = 14
 
 # Códigos de error de socket que significan "todavía no hay datos".
-_ESPERAS = (11, 110, 10035, -11, -110)   # EAGAIN, ETIMEDOUT, WSAEWOULDBLOCK
-# mbedtls devuelve el errno en negativo (-110), por eso están las dos formas.
+# En el ESP32 el timeout de un socket sale como ETIMEDOUT = 116, y mbedtls lo
+# devuelve en negativo (-116). Sin el 116 el cliente interpretaba un simple
+# timeout como conexión perdida y reconectaba en bucle (pasó el 11/12/2026).
+_ESPERAS = (11, 110, 116, 10035, -11, -110, -116)  # EAGAIN, ETIMEDOUT, WSAEWOULDBLOCK
+# mbedtls devuelve el errno en negativo, por eso están las dos formas.
+
+# Reloj monótono para TODOS los plazos. `time.time()` no sirve aquí: en el
+# ESP32 es la hora del RTC, y el firmware la pone en hora por NTP justo antes
+# de conectar. Si el reloj salta a mitad de una espera, el plazo queda en el
+# pasado y el bucle termina sin haber leído nada. Pasó en la placa el
+# 11/12/2026: el CONNACK se perdió porque `fin` había quedado 24 s atrás.
+# `ticks_ms` es monótono y no salta; en CPython se usa `monotonic`.
+try:
+    _ahora_ms = time.ticks_ms
+    _ms_desde = time.ticks_diff
+except AttributeError:                     # CPython
+    def _ahora_ms():
+        return int(time.monotonic() * 1000)
+
+    def _ms_desde(ahora, antes):
+        return ahora - antes
 
 
 class ErrorMQTT(Exception):
@@ -184,7 +203,7 @@ class ClienteMQTT:
             self.cerrar()
             raise ErrorMQTT("el broker rechaza la conexión: %s" % _motivo_connack(codigo))
         self.conectado = True
-        self.ultimo_envio = time.time()
+        self.ultimo_envio = _ahora_ms()
 
     def _envuelve_tls(self, sock):
         if ssl is None:
@@ -272,9 +291,10 @@ class ClienteMQTT:
         if qos == 0:
             return 0
 
-        fin = time.time() + espera
-        while time.time() < fin:
-            self._recibe(min(0.2, fin - time.time()))
+        fin = _ahora_ms() + int(espera * 1000)
+        while _ms_desde(_ahora_ms(), fin) < 0:
+            restante = max(0.0, _ms_desde(fin, _ahora_ms()) / 1000.0)
+            self._recibe(min(0.2, restante))
             self._atiende_pendientes()
             if self._puback == pid:
                 return pid
@@ -289,9 +309,10 @@ class ClienteMQTT:
         cuerpo = _entero2(pid) + _cadena(filtro) + bytes((qos,))
         self._envia(bytes((SUBSCRIBE << 4 | 0x02,)) + _longitud(len(cuerpo)) + cuerpo)
 
-        fin = time.time() + espera
-        while time.time() < fin:
-            self._recibe(min(0.2, fin - time.time()))
+        fin = _ahora_ms() + int(espera * 1000)
+        while _ms_desde(_ahora_ms(), fin) < 0:
+            restante = max(0.0, _ms_desde(fin, _ahora_ms()) / 1000.0)
+            self._recibe(min(0.2, restante))
             self._atiende_pendientes()
             if self._suback is not None:
                 concedido = self._suback
@@ -313,29 +334,36 @@ class ClienteMQTT:
     def _recibe(self, espera):
         if self._sock is None or espera <= 0:
             return
-        vigilado = self._sock if hasattr(self._sock, "settimeout") else self._crudo
-        if vigilado is not None:
-            vigilado.settimeout(espera)
-        try:
-            # El SSLSocket de MicroPython no tiene recv(), sino read(). En
-            # CPython existen los dos y se usa recv().
-            if hasattr(self._sock, "recv"):
+
+        # Dos caminos, porque los dos TLS no se comportan igual.
+        #
+        # CPython (y cualquier socket normal): recv() con timeout. Al expirar
+        # lanza, se captura y se sigue; el socket queda utilizable.
+        #
+        # SSLSocket de MicroPython: NO se le pone timeout de lectura. En esta
+        # placa un read que expira devuelve ETIMEDOUT (-116) y deja el socket
+        # inservible para escribir: el siguiente write falla con el mismo
+        # -116. Medido el 11/12/2026 con los tres modos (timeout, no bloqueante
+        # y poll). Por eso se espera con poll() y se lee sin bloquear.
+        if hasattr(self._sock, "settimeout"):
+            self._sock.settimeout(espera)
+            try:
                 datos = self._sock.recv(1024)
-            else:
-                datos = self._lee_tls(max(1, int(espera * 1000)))
-        except OSError as exc:
-            if _es_timeout(exc):
-                return
-            self.cerrar()
-            raise ErrorMQTT("error leyendo del broker: %s" % exc)
-        if not datos:
-            if hasattr(self._sock, "recv"):
+            except OSError as exc:
+                if _es_timeout(exc):
+                    return
+                self.cerrar()
+                raise ErrorMQTT("error leyendo del broker: %s" % exc)
+            if not datos:
                 # En un socket normal, recv() vacío es que el broker ha cerrado.
                 self.cerrar()
                 raise ErrorMQTT("el broker ha cerrado la conexión")
-            # En el TLS de MicroPython, vacío puede ser "todavía no hay nada".
+            self._buf += datos
             return
-        self._buf += datos
+
+        datos = self._lee_tls(max(1, int(espera * 1000)))
+        if datos:
+            self._buf += datos
 
     def _lee_tls(self, espera_ms):
         """Lee de un SSLSocket de MicroPython, sin timeouts a medias.
@@ -356,19 +384,26 @@ class ClienteMQTT:
             vigilante.register(self._crudo, select.POLLIN)
             if not vigilante.poll(espera_ms):
                 return b""
+
+        # A partir de aquí se lee sin bloquear. Nunca con timeout: en esta
+        # placa deja el socket TLS sin poder escribir.
+        if self._crudo is not None:
             self._crudo.setblocking(False)
 
         datos = b""
         try:
-            while len(datos) < 4096:
+            while len(datos) < 8192:
                 try:
-                    trozo = self._sock.read(1)
+                    if hasattr(self._sock, "recv"):
+                        trozo = self._sock.recv(1024)
+                    else:
+                        trozo = self._sock.read(1)
                 except OSError as exc:
-                    codigo = exc.args[0] if exc.args else None
-                    if _es_timeout(exc) or codigo in (11, -11):
+                    if _es_timeout(exc):
                         break
                     raise
-                if not trozo:
+                if trozo is None or not trozo:
+                    # None = todavía no hay nada (no bloqueante). b"" = cerrado.
                     break
                 datos += trozo
         finally:
@@ -442,11 +477,12 @@ class ClienteMQTT:
 
     def _espera_paquete(self, tipo_esperado, espera):
         """Lee hasta encontrar un paquete del tipo pedido (atiende los demás)."""
-        fin = time.time() + espera
-        while time.time() < fin:
+        fin = _ahora_ms() + int(espera * 1000)
+        while _ms_desde(_ahora_ms(), fin) < 0:
             paquete = self._siguiente_paquete()
             if paquete is None:
-                self._recibe(min(0.2, max(0.0, fin - time.time())))
+                restante = max(0.0, _ms_desde(fin, _ahora_ms()) / 1000.0)
+                self._recibe(min(0.2, restante))
                 continue
             if paquete[0] == tipo_esperado:
                 return paquete
@@ -478,12 +514,12 @@ class ClienteMQTT:
         except OSError as exc:
             self.cerrar()
             raise ErrorMQTT("error escribiendo al broker: %s" % exc)
-        self.ultimo_envio = time.time()
+        self.ultimo_envio = _ahora_ms()
 
     def _latido(self):
         if self.keepalive <= 0:
             return
-        if time.time() - self.ultimo_envio >= self.keepalive * 0.75:
+        if _ms_desde(_ahora_ms(), self.ultimo_envio) >= self.keepalive * 750:
             self._envia(bytes((PINGREQ << 4, 0)))
 
     def _siguiente_pid(self):

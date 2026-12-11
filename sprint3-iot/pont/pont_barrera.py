@@ -19,6 +19,8 @@ La configuración va por variables de entorno:
     MQTT_CA     ruta al ca.crt             (por defecto mosquitto/certs/ca.crt)
     MQTT_USER   usuario                    (por defecto tarraco-app)
     MQTT_PASS   contraseña                 (obligatoria, no tiene valor por defecto)
+    PONT_TOKEN  secreto compartido con la aplicación (recomendado; si falta,
+                el endpoint queda abierto a quien alcance el puerto)
 
 TLS es obligatorio: el cliente no arranca si no puede cargar la CA. No hay
 opción de conectar en claro ni de desactivar la verificación.
@@ -35,6 +37,7 @@ ASIX2 0379 · Sprint 3 (IOT) · Grupo 6
 from __future__ import annotations
 
 import argparse
+import hmac
 import json
 import os
 import signal
@@ -202,8 +205,13 @@ def normaliza_matricula(valor: Any) -> str:
     return limpia
 
 
-def crea_manejador(barreras: ClienteBarreras):
-    """Devuelve la clase del handler HTTP con el cliente MQTT ya enlazado."""
+def crea_manejador(barreras: ClienteBarreras, token: str = ""):
+    """Devuelve la clase del handler HTTP con el cliente MQTT ya enlazado.
+
+    Si `token` no está vacío, POST /obre exige la cabecera
+    `X-Tarraco-Token` con ese valor. La comparación es en tiempo constante:
+    el token no se filtra por el tiempo de respuesta.
+    """
 
     class Manejador(BaseHTTPRequestHandler):
         server_version = "TarracoBridge/1.0"
@@ -241,6 +249,21 @@ def crea_manejador(barreras: ClienteBarreras):
             if self.path.rstrip("/") != "/obre":
                 self._error(HTTPStatus.NOT_FOUND, "Ruta no encontrada. Solo existe POST /obre.")
                 return
+
+            # Autenticación del nodo antes de leer el cuerpo: un cliente sin
+            # token no llega ni a enviar una matrícula.
+            if token:
+                # A bytes: compare_digest rechaza str con caracteres no ASCII,
+                # y una cabecera puede traer cualquier cosa.
+                recibido = self.headers.get("X-Tarraco-Token", "").encode("utf-8", "surrogateescape")
+                if not hmac.compare_digest(recibido, token.encode("utf-8")):
+                    print(
+                        f"{marca_de_tiempo()} RECHAZADO {self.address_string()}: "
+                        "token de dispositivo ausente o incorrecto",
+                        flush=True,
+                    )
+                    self._error(HTTPStatus.UNAUTHORIZED, "Token de dispositivo inválido o ausente.")
+                    return
 
             try:
                 longitud = int(self.headers.get("Content-Length", "0"))
@@ -281,16 +304,26 @@ def crea_manejador(barreras: ClienteBarreras):
                 self._error(HTTPStatus.SERVICE_UNAVAILABLE, str(exc))
                 return
 
-            print(f"Orden publicada: parking={parking} matricula={matricula}", flush=True)
+            print(
+                f"{marca_de_tiempo()} Orden publicada: parking={parking} matricula={matricula}",
+                flush=True,
+            )
             self._responde(HTTPStatus.OK, {"ok": True, "publicado": resultado})
 
     return Manejador
 
 
-def sirve_http(barreras: ClienteBarreras, host: str, puerto: int) -> int:
-    servidor = ThreadingHTTPServer((host, puerto), crea_manejador(barreras))
+def sirve_http(barreras: ClienteBarreras, host: str, puerto: int, token: str = "") -> int:
+    servidor = ThreadingHTTPServer((host, puerto), crea_manejador(barreras, token))
     servidor.daemon_threads = True
     print(f"Servidor HTTP escuchando en http://{host}:{puerto}", flush=True)
+    if not token:
+        print(
+            "AVISO: PONT_TOKEN no está definido. Cualquiera que alcance este\n"
+            "       puerto puede abrir la barrera. Definelo también en la\n"
+            "       aplicación (misma variable) para que las dos hablen igual.",
+            flush=True,
+        )
     print(f"  POST http://{host}:{puerto}/obre  {{\"parking\": 1, \"matricula\": \"1234ABC\"}}", flush=True)
     print(f"  GET  http://{host}:{puerto}/salud", flush=True)
 
@@ -325,8 +358,10 @@ def construye_parser() -> argparse.ArgumentParser:
         ),
         epilog=(
             "Variables de entorno: MQTT_HOST (localhost), MQTT_PORT (8883), "
-            "MQTT_CA (mqtt/mosquitto/certs/ca.crt), MQTT_USER (tarraco-app) "
-            "y MQTT_PASS (obligatoria). El TLS no se puede desactivar.\n\n"
+            "MQTT_CA (mqtt/mosquitto/certs/ca.crt), MQTT_USER (tarraco-app), "
+            "MQTT_PASS (obligatoria) y PONT_TOKEN (secreto compartido con la "
+            "aplicación; sin él el puerto queda abierto). El TLS no se puede "
+            "desactivar.\n\n"
             "Ejemplo: MQTT_PASS=... python3 pont_barrera.py --obre 1 1234ABC"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -392,7 +427,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     try:
-        return sirve_http(barreras, args.http_host, args.http_port)
+        return sirve_http(barreras, args.http_host, args.http_port, os.environ.get("PONT_TOKEN", ""))
     except OSError as exc:
         sys.stderr.write(
             f"ERROR: no se puede escuchar en {args.http_host}:{args.http_port}: {exc}\n"

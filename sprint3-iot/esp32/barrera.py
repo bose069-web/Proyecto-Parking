@@ -28,6 +28,20 @@ FRECUENCIA_HZ = 50
 PULSO_MIN_NS = 500_000
 PULSO_MAX_NS = 2_500_000
 
+# Reloj monótono para el cierre automático. `time.time()` es la hora del RTC
+# del ESP32 y salta cuando el firmware la pone en hora por NTP: con la hora,
+# el plazo de cierre se calcula contra un reloj que se mueve y la barrera se
+# cerraría antes de tiempo (o no se cerraría nunca).
+try:
+    _ahora_ms = time.ticks_ms
+    _ms_desde = time.ticks_diff
+except AttributeError:                     # CPython, para las pruebas del PC
+    def _ahora_ms():
+        return int(time.monotonic() * 1000)
+
+    def _ms_desde(ahora, antes):
+        return ahora - antes
+
 ANGULO_CERRADO = 0
 ANGULO_ABIERTO = 90
 
@@ -102,13 +116,13 @@ class Barrera:
         if self.estado == "abierta":
             # Volver a abrir reinicia el temporizador: si pasan dos coches
             # seguidos, la barrera no se cierra en la cara del segundo.
-            self._cierra_en = time.time() + self.segundos_abierta
+            self._cierra_en = _ahora_ms() + int(self.segundos_abierta * 1000)
             return {"ok": True, "estado": self.estado, "nota": "ya estaba abierta"}
 
         self.servo.mover(ANGULO_ABIERTO)
         self.estado = "abierta"
         self.matricula = matricula
-        self._cierra_en = time.time() + self.segundos_abierta
+        self._cierra_en = _ahora_ms() + int(self.segundos_abierta * 1000)
         return {"ok": True, "estado": self.estado, "matricula": matricula}
 
     def cerrar(self):
@@ -124,7 +138,7 @@ class Barrera:
     def comprobar_cierre(self):
         """Cierra la barrera si se ha cumplido el tiempo. Se llama en el bucle."""
         if self.estado == "abierta" and self._cierra_en is not None:
-            if time.time() >= self._cierra_en:
+            if _ms_desde(_ahora_ms(), self._cierra_en) >= 0:
                 return self.cerrar()
         return None
 
@@ -136,3 +150,31 @@ class Barrera:
             "matricula": self.matricula,
             "angulo": self.servo.angulo,
         }
+
+
+class Led:
+    """Un LED conectado a un pin, para indicar el estado de la barrera.
+
+    `activo_bajo` se pone a True si el LED de la placa se enciende con nivel
+    bajo (pasa en algunas DevKit). En el ESP32 del aula el LED azul de GPIO2
+    se enciende con nivel alto.
+    """
+
+    def __init__(self, pin, activo_bajo=False):
+        self.pin = Pin(pin, Pin.OUT)
+        self.activo_bajo = activo_bajo
+        self.apagar()
+
+    def encender(self):
+        self.pin.value(0 if self.activo_bajo else 1)
+
+    def apagar(self):
+        self.pin.value(1 if self.activo_bajo else 0)
+
+    def parpadea(self, veces=3, pausa=0.25):
+        """Enciende y apaga `veces`. Sirve para confirmar el montaje al arrancar."""
+        for _ in range(veces):
+            self.encender()
+            time.sleep(pausa)
+            self.apagar()
+            time.sleep(pausa)
