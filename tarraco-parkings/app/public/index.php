@@ -13,9 +13,9 @@ render_header('Reserva de plazas de parking en Tarragona', 'inicio');
         <p class="eyebrow">Tarraco Parkings · Tarragona</p>
         <h1>Tu plaza, reservada antes de llegar.</h1>
         <p>
-            Consulta la disponibilidad de los tres aparcamientos, reserva por horas y
-            gestiona la entrada y la salida con la matrícula. El precio se calcula al
-            instante: horas por tarifa más un 10 % de gestión.
+            Consulta la disponibilidad en tiempo real, reserva por horas y gestiona la
+            entrada y la salida con la matrícula. El precio se calcula al instante:
+            horas por tarifa más un 10 % de gestión.
         </p>
         <div class="hero-actions">
             <?php if (Auth::cliente()): ?>

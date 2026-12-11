@@ -82,7 +82,7 @@ render_header('Mi perfil', 'perfil');
                 </div>
                 <div class="field">
                     <label for="email">Correo electrónico</label>
-                    <input type="email" id="email" name="email" value="<?= e(old('email', $cliente['email'])) ?>" required>
+                    <input type="email" id="email" name="email" value="<?= e(old('email', $cliente['email'])) ?>" required autocomplete="email">
                 </div>
                 <div class="field">
                     <label for="telefono">Teléfono</label>

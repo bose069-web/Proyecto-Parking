@@ -141,5 +141,40 @@
         timer = window.setTimeout(refreshQuote, 350);
     });
 
+    // La salida no puede quedar antes de la entrada. El límite del segundo campo
+    // se mueve con el primero y, si la salida se queda corta, se propone una
+    // hora más. El servidor lo vuelve a comprobar: esto solo evita el viaje
+    // de ida y vuelta con un error que se podía ver antes.
+    var campoEntrada = quoteForm.querySelector('[name="entrada"]');
+    var campoSalida = quoteForm.querySelector('[name="salida"]');
+
+    function dosDigitos(n) {
+        return (n < 10 ? '0' : '') + n;
+    }
+
+    function aValorLocal(fecha) {
+        return fecha.getFullYear() + '-' + dosDigitos(fecha.getMonth() + 1) + '-' +
+            dosDigitos(fecha.getDate()) + 'T' + dosDigitos(fecha.getHours()) + ':' +
+            dosDigitos(fecha.getMinutes());
+    }
+
+    function ajustaSalida() {
+        if (!campoEntrada || !campoSalida || !campoEntrada.value) {
+            return;
+        }
+        campoSalida.min = campoEntrada.value;
+        if (campoSalida.value && campoSalida.value <= campoEntrada.value) {
+            var inicio = new Date(campoEntrada.value);
+            if (!isNaN(inicio.getTime())) {
+                inicio.setHours(inicio.getHours() + 1);
+                campoSalida.value = aValorLocal(inicio);
+            }
+        }
+    }
+
+    if (campoEntrada) {
+        campoEntrada.addEventListener('change', ajustaSalida);
+    }
+
     refreshQuote();
 }());

@@ -132,12 +132,16 @@ php tests/check_sql_params.php      # marcadores SQL y parámetros cuadran
 python3 tests/check_schema.py       # 11 tablas, FKs e índices coherentes
 python3 tests/check_links.py        # enlaces y assets internos
 python3 tools/verifica-sintaxis.py  # estructura de los PHP, si no hay php -l
+python3 tools/revisa-usabilidad.py  # etiquetas, enlaces y fechas de las vistas
 node tools/gen-modelo.mjs           # regenera los diagramas del modelo
 ```
 
 `verifica-sintaxis.py` no sustituye a `php -l`: comprueba que paréntesis,
 corchetes y llaves cierran en orden y que no hay cadenas sin terminar, que es lo
-que sí se puede mirar sin intérprete. `gen-modelo.mjs` reutiliza el motor
+que sí se puede mirar sin intérprete. `revisa-usabilidad.py` lee el marcado de
+las vistas y busca controles sin etiqueta, enlaces con texto genérico y campos
+de fecha sin límite; el resultado está en `docs/usabilidad.md`.
+`gen-modelo.mjs` reutiliza el motor
 Graphviz del Sprint 1, así que necesita el árbol completo del SSD; los diagramas
 ya están en `docs/img/` y no hace falta ejecutarlo para arrancar la aplicación.
 

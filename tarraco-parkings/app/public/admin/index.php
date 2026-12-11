@@ -81,6 +81,8 @@ render_header('Panel de administración', 'admin', true);
     </div>
 </div>
 
+<h2 style="margin-top: 1.6rem; margin-bottom: .8rem;">Ocupación por parking</h2>
+
 <div class="grid grid-3" style="margin-top:1.2rem;">
     <?php foreach ($parkings as $p): ?>
         <?php

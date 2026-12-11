@@ -119,8 +119,15 @@ $parkings  = Parking::allActive();
 $vehiculos = Vehicle::listByCliente($idCliente);
 
 $seleccionParking = (int) ($_POST['id_parking'] ?? $_GET['parking'] ?? 0);
-$entradaDefault   = (new DateTimeImmutable('+1 hour'))->format('Y-m-d\TH:i');
-$salidaDefault    = (new DateTimeImmutable('+4 hours'))->format('Y-m-d\TH:i');
+// Por defecto la reserva empieza dentro de cinco minutos y dura tres horas. Antes
+// empezaba dentro de una hora, y eso hacía que el recorrido natural «reservo y
+// entro» terminara en «Acceso denegado: tu reserva empieza a las …», porque la
+// entrada solo se permite desde 30 minutos antes. Cinco minutos dejan margen
+// para elegir vehículo y revisar el precio sin que la reserva nazca caducada.
+$entradaDefault   = (new DateTimeImmutable('+5 minutes'))->format('Y-m-d\TH:i');
+$salidaDefault    = (new DateTimeImmutable('+5 minutes +3 hours'))->format('Y-m-d\TH:i');
+// `min` del campo: el navegador no ofrece horas que el servidor va a rechazar.
+$minimoEntrada    = (new DateTimeImmutable('now'))->format('Y-m-d\TH:i');
 
 $error = null;
 
@@ -195,12 +202,16 @@ render_header('Nueva reserva', 'reservas');
 
                     <div class="field">
                         <label for="entrada">Entrada prevista</label>
-                        <input type="datetime-local" id="entrada" name="entrada" value="<?= e($valores['entrada']) ?>" required>
+                        <input type="datetime-local" id="entrada" name="entrada"
+                               value="<?= e($valores['entrada']) ?>" min="<?= e($minimoEntrada) ?>" required>
+                        <span class="hint">Podrás entrar desde 30 minutos antes de esta hora.</span>
                     </div>
 
                     <div class="field">
                         <label for="salida">Salida prevista</label>
-                        <input type="datetime-local" id="salida" name="salida" value="<?= e($valores['salida']) ?>" required>
+                        <input type="datetime-local" id="salida" name="salida"
+                               value="<?= e($valores['salida']) ?>" min="<?= e($minimoEntrada) ?>" required>
+                        <span class="hint">Se cobra por horas completas o fracción.</span>
                     </div>
 
                     <div class="field field-full">
