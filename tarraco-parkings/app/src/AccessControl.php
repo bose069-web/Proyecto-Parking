@@ -49,7 +49,7 @@ final class AccessControl
             throw new DomainException('Escribe una matrícula.');
         }
 
-        return Database::transaction(function (PDO $pdo) use ($idParking, $placa, $vehiculo): array {
+        $resultado = Database::transaction(function (PDO $pdo) use ($idParking, $placa, $vehiculo): array {
             if ($vehiculo === null) {
                 $id = self::registrar($pdo, $idParking, null, null, $placa, 'ENTRADA', false,
                     'La matrícula no corresponde a ningún vehículo registrado.');
@@ -156,6 +156,15 @@ final class AccessControl
                 'id'      => $id,
             ];
         });
+
+        // La orden sale después del commit: publicar dentro de la transacción
+        // alargaría el bloqueo de las filas y, si el puente no responde, la
+        // reserva se quedaría a medias.
+        if ($resultado['ok'] === true) {
+            self::avisarBarrera($idParking, $placa);
+        }
+
+        return $resultado;
     }
 
     /**
@@ -177,7 +186,7 @@ final class AccessControl
         if ($placa === '') {
             throw new DomainException('Escribe una matrícula.');
         }
-        return Database::transaction(function (PDO $pdo) use ($idParking, $placa, $vehiculo): array {
+        $resultado = Database::transaction(function (PDO $pdo) use ($idParking, $placa, $vehiculo): array {
             if ($vehiculo === null) {
                 $id = self::registrar($pdo, $idParking, null, null, $placa, 'SALIDA', false,
                     'La matrícula no corresponde a ningún vehículo registrado.');
@@ -292,6 +301,14 @@ final class AccessControl
                 'id'      => $id,
             ];
         });
+
+        // La barrera tiene que abrirse también al salir. Mismo criterio que en
+        // la entrada: solo si la operación ha ido bien y ya está confirmada.
+        if ($resultado['ok'] === true) {
+            self::avisarBarrera($idParking, $placa);
+        }
+
+        return $resultado;
     }
 
     public static function historial(?int $idParking = null, int $limit = 100): array
@@ -402,6 +419,77 @@ final class AccessControl
         }
 
         return (int) $defecto['id_metodo_pago'];
+    }
+
+    /**
+     * Avisa al puente de que la barrera del parking tiene que abrirse.
+     *
+     * La barrera es una comodidad, no un requisito: si el puente no responde,
+     * la entrada ya está registrada y confirmada, así que se anota el fallo y
+     * se sigue. Nunca lanza una excepción ni deja la operación a medias.
+     *
+     * Se desactiva dejando `mqtt.puente_url` vacío (es el valor por defecto en
+     * el Sprint 2, donde no hay broker). En la VM se enciende desde el `.env`.
+     */
+    private static function avisarBarrera(int $idParking, string $matricula): void
+    {
+        $url = trim((string) app_config('mqtt.puente_url', ''));
+        if ($url === '') {
+            return;
+        }
+        if (!function_exists('curl_init')) {
+            error_log('Barrera: la extensión curl de PHP no está disponible; no se avisa al puente.');
+            return;
+        }
+
+        $token  = (string) app_config('mqtt.puente_token', '');
+        $cuerpo = json_encode(
+            ['parking' => $idParking, 'matricula' => $matricula],
+            JSON_UNESCAPED_UNICODE
+        );
+
+        try {
+            $ch = curl_init($url);
+            $opciones = [
+                CURLOPT_POST              => true,
+                CURLOPT_POSTFIELDS        => (string) $cuerpo,
+                CURLOPT_HTTPHEADER        => ['Content-Type: application/json'],
+                CURLOPT_RETURNTRANSFER    => true,
+                CURLOPT_CONNECTTIMEOUT_MS => 500,
+                CURLOPT_TIMEOUT_MS        => 2000,
+                // El puente es un servicio interno: no debe pasar por un proxy
+                // de salida ni seguir redirecciones.
+                CURLOPT_PROXY             => '',
+                CURLOPT_FOLLOWLOCATION    => false,
+            ];
+            if ($token !== '') {
+                $opciones[CURLOPT_HTTPHEADER][] = 'X-Tarraco-Token: ' . $token;
+            }
+            curl_setopt_array($ch, $opciones);
+
+            $respuesta = curl_exec($ch);
+            $codigo    = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+            $fallo     = curl_error($ch);
+            curl_close($ch);
+        } catch (Throwable $e) {
+            error_log(sprintf(
+                'Barrera parking=%d matricula=%s: error al llamar al puente: %s',
+                $idParking,
+                $matricula,
+                $e->getMessage()
+            ));
+            return;
+        }
+
+        if ($respuesta === false || $codigo !== 200) {
+            error_log(sprintf(
+                'Barrera parking=%d matricula=%s: el puente no ha abierto (HTTP %d%s)',
+                $idParking,
+                $matricula,
+                $codigo,
+                $fallo !== '' ? ', ' . $fallo : ''
+            ));
+        }
     }
 
     private static function registrar(

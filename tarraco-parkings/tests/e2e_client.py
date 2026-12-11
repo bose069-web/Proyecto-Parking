@@ -142,7 +142,10 @@ def main() -> int:
     # La cuenta y el vehículo son propios de esta ejecución: así la prueba no
     # depende de los datos semilla ni de lo que hayan dejado otras pasadas.
     email = f"e2e.{int(time.time())}@example.com"
-    clave = "Clave1234"
+    # 10 caracteres como mínimo: es la política de contraseñas del Sprint 3
+    # (Security::validaContrasena). Con 9 el alta se rechaza y el login
+    # posterior falla por «cuenta inexistente», que despista.
+    clave = "Clave12345"
     matricula = matricula_unica()
     print(f"    cuenta {email} · matrícula {matricula}")
 

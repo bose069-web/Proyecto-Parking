@@ -23,4 +23,11 @@ return [
         // Minutos que una reserva pendiente de pago bloquea su plaza.
         'bloqueo_pendiente' => 15,
     ],
+    // Puente HTTP -> MQTT del Sprint 3. Si `puente_url` está vacío, la
+    // aplicación no avisa a ninguna barrera: es el comportamiento del Sprint 2
+    // y el que se usa cuando no hay broker. En la VM se rellena desde el .env.
+    'mqtt' => [
+        'puente_url'   => getenv('PONT_URL') ?: '',
+        'puente_token' => getenv('PONT_TOKEN') ?: '',
+    ],
 ];
