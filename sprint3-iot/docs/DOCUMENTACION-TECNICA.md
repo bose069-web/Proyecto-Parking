@@ -602,7 +602,31 @@ el estado del aviso a la barrera, que la web muestra en el resultado.
 
 Medido en la VM el 14/12/2026 con el simulador de barrera: `prueba_cliente.py
 --comproba-barrera` **15/15**, dos órdenes y dos ciclos de servo en el log del
-simulador, y `tests/e2e_client.py` **57/57**.
+simulador, y `tests/e2e_client.py` **57/57** (después **64/64** al añadir las
+pruebas de horario de 8.2).
+
+### 8.2 Horario semanal y salida del vehículo
+
+`PARKING` guarda `dias_semana` (días ISO 1-7 separados por comas),
+`hora_apertura` y `hora_cierre`; los tres a `NULL` significan abierto 24 h.
+El formulario de alta/edición permite elegir «Abierto 24 horas» o «Horario
+semanal» (por ejemplo, lunes a miércoles de 10:00 a 16:00).
+
+- `Reservation::crear()` y `quote.php` rechazan una reserva que no cae entera
+  en un día de apertura y dentro de la franja.
+- `AccessControl::entrada()` deniega la entrada con el parking cerrado.
+- `AccessControl::salida()` **no** consulta el horario: un vehículo que está
+  dentro puede salir a cualquier hora, también antes de la hora prevista o con
+  el parking cerrado.
+- El panel del cliente (**Mi panel**, **Mis reservas**, detalle de la reserva y
+  *Control de acceso*) ofrece **Registrar entrada** o **Registrar salida** y
+  propone el parking y la matrícula; una estancia `EN_CURSO` sigue visible en el
+  panel aunque haya pasado la hora de salida prevista.
+
+Medido el 14/12/2026 en la VM: `tests/e2e_client.py` **64/64** (7 comprobaciones
+nuevas de horario), reserva en día cerrado y fuera de franja rechazadas,
+entrada en parking cerrado denegada y salida con parking cerrado y hora
+prevista pasada aceptada sin exceso.
 
 ## 9. Pruebas realizadas
 

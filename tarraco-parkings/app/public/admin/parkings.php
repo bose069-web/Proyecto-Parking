@@ -64,6 +64,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 $editando = isset($_GET['edit']) ? Parking::find((int) $_GET['edit']) : null;
 $parkings = Parking::all();
 
+$horarioActual  = $editando ? Parking::horarioSemanal($editando) : null;
+$modoSemanal    = $horarioActual !== null;
+$diasMarcados   = $horarioActual['dias'] ?? array_keys(Parking::DIAS_SEMANA);
+$aperturaValor  = $horarioActual['apertura'] ?? '09:00';
+$cierreValor    = $horarioActual['cierre'] ?? '20:00';
+
 render_header('Parkings', 'parkings', true);
 ?>
 
@@ -121,10 +127,37 @@ render_header('Parkings', 'parkings', true);
                         <span class="hint">Tarifa general que se aplica al parking.</span>
                     </div>
                 <?php endif; ?>
+                <div class="field field-full">
+                    <label for="modo_horario">Horario de apertura</label>
+                    <select id="modo_horario" name="modo_horario">
+                        <option value="24h" <?= !$modoSemanal ? 'selected' : '' ?>>Abierto 24 horas</option>
+                        <option value="semanal" <?= $modoSemanal ? 'selected' : '' ?>>Horario semanal</option>
+                    </select>
+                    <span class="hint">Con «Horario semanal» solo se admiten reservas y entradas en los días y la franja indicados. La salida se permite siempre, aunque el parking esté cerrado.</span>
+                </div>
                 <div class="field">
-                    <label for="horario">Horario</label>
-                    <input type="text" id="horario" name="horario" maxlength="80"
-                           value="<?= e($editando['horario'] ?? '24 h') ?>">
+                    <label for="hora_apertura">Hora de apertura</label>
+                    <input type="time" id="hora_apertura" name="hora_apertura"
+                           value="<?= e($aperturaValor) ?>">
+                </div>
+                <div class="field">
+                    <label for="hora_cierre">Hora de cierre</label>
+                    <input type="time" id="hora_cierre" name="hora_cierre"
+                           value="<?= e($cierreValor) ?>">
+                </div>
+                <div class="field field-full">
+                    <fieldset style="border:1px solid var(--line);border-radius:8px;padding:.6rem .8rem;margin:0;">
+                        <legend class="hint" style="padding:0 .3rem;">Días de apertura</legend>
+                        <div style="display:flex;flex-wrap:wrap;gap:.6rem 1rem;">
+                            <?php foreach (Parking::DIAS_SEMANA as $num => $nombre): ?>
+                                <label class="check" style="margin:0;">
+                                    <input type="checkbox" name="dias_semana[]" value="<?= (int) $num ?>"
+                                        <?= in_array($num, $diasMarcados, true) ? 'checked' : '' ?>>
+                                    <span><?= e($nombre) ?></span>
+                                </label>
+                            <?php endforeach; ?>
+                        </div>
+                    </fieldset>
                 </div>
                 <div class="field">
                     <label for="latitud">Latitud</label>

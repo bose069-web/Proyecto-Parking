@@ -82,6 +82,8 @@ render_header('Mis reservas', 'reservas');
                 <?php foreach ($reservas as $r): ?>
                     <?php
                     $cancelable = Reservation::esCancelable($r);
+                    $enlaceAcceso = '/access-control.php?parking=' . (int) $r['id_parking']
+                        . '&matricula=' . rawurlencode((string) $r['matricula']);
                     ?>
                     <tr>
                         <td class="mono"><?= e($r['codigo_reserva']) ?></td>
@@ -92,6 +94,11 @@ render_header('Mis reservas', 'reservas');
                         <td class="num"><?= money($r['importe_total']) ?></td>
                         <td><span class="badge badge-<?= e($r['estado']) ?>"><?= e(etiqueta_estado($r['estado'])) ?></span></td>
                         <td class="num">
+                            <?php if ($r['estado'] === 'ACTIVA'): ?>
+                                <a class="btn btn-primary btn-small" href="<?= e($enlaceAcceso) ?>">Registrar entrada<span class="sr-only"> de la reserva <?= e($r['codigo_reserva']) ?></span></a>
+                            <?php elseif ($r['estado'] === 'EN_CURSO'): ?>
+                                <a class="btn btn-primary btn-small" href="<?= e($enlaceAcceso) ?>">Registrar salida<span class="sr-only"> de la reserva <?= e($r['codigo_reserva']) ?></span></a>
+                            <?php endif; ?>
                             <a class="btn btn-ghost btn-small" href="/reservation.php?id=<?= (int) $r['id_reserva'] ?>">Ver detalle<span class="sr-only"> de la reserva <?= e($r['codigo_reserva']) ?></span></a>
                             <a class="btn btn-ghost btn-small" href="/reservation-pdf.php?id=<?= (int) $r['id_reserva'] ?>"
                                target="_blank" rel="noopener" title="Resguardo en PDF">PDF<span class="sr-only"> de la reserva <?= e($r['codigo_reserva']) ?></span></a>

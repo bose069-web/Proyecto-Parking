@@ -73,9 +73,11 @@ if (Auth::admin() === null) {
 }
 
 $parkingNombre = '';
+$parkingHorario = '';
 foreach ($parkings as $p) {
     if ((int) $p['id_parking'] === $idParking) {
         $parkingNombre = $p['nombre'];
+        $parkingHorario = (string) $p['horario'];
     }
 }
 
@@ -102,10 +104,13 @@ render_header('Control de acceso', 'acceso');
                     <select id="id_parking" name="id_parking" required>
                         <?php foreach ($parkings as $p): ?>
                             <option value="<?= (int) $p['id_parking'] ?>" <?= $idParking === (int) $p['id_parking'] ? 'selected' : '' ?>>
-                                <?= e($p['nombre']) ?>
+                                <?= e($p['nombre']) ?><?php if ($p['horario'] !== '24 h'): ?> · <?= e($p['horario']) ?><?php endif; ?>
                             </option>
                         <?php endforeach; ?>
                     </select>
+                    <?php if ($parkingHorario !== ''): ?>
+                        <span class="hint">Horario: <?= e($parkingHorario) ?>.</span>
+                    <?php endif; ?>
                 </div>
 
                 <div class="field">
@@ -181,8 +186,9 @@ render_header('Control de acceso', 'acceso');
             <code>EN_CURSO</code>, la plaza queda ocupada y se envía la orden de apertura a la
             barrera: registrar la entrada es el paso entre «reserva pagada» y «vehículo dentro».
             La salida exige una reserva <code>EN_CURSO</code> y se puede registrar en cualquier
-            momento, también antes de la hora prevista y sin coste adicional. A partir de
-            15 minutos de retraso se cobra el exceso por horas completas.
+            momento, también antes de la hora prevista, aunque el parking esté cerrado y sin
+            coste adicional. A partir de 15 minutos de retraso se cobra el exceso por horas
+            completas. La entrada solo se permite con el parking abierto según su horario.
         </div>
     </section>
 

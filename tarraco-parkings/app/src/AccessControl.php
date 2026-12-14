@@ -49,7 +49,27 @@ final class AccessControl
             throw new DomainException('Escribe una matrícula.');
         }
 
-        $resultado = Database::transaction(function (PDO $pdo) use ($idParking, $placa, $vehiculo): array {
+        $resultado = Database::transaction(function (PDO $pdo) use ($idParking, $parking, $placa, $vehiculo): array {
+            // La entrada solo se permite con el parking abierto según su horario
+            // semanal. Si no tiene horario estructurado, está abierto 24 h.
+            // La salida (abajo) no mira el horario: un coche dentro tiene que
+            // poder salir a cualquier hora, aunque el parking esté cerrado.
+            $ahoraParking = (string) $pdo->query('SELECT NOW()')->fetchColumn();
+            if (!Parking::abiertoEn($parking, $ahoraParking)) {
+                $motivo = 'El parking está cerrado ahora. Horario: ' . Parking::horarioDe($parking) . '.';
+                $id = self::registrar($pdo, $idParking,
+                    $vehiculo !== null ? (int) $vehiculo['id_vehiculo'] : null, null,
+                    $placa, 'ENTRADA', false, $motivo);
+
+                return [
+                    'ok'      => false,
+                    'mensaje' => $motivo,
+                    'reserva' => null,
+                    'exceso'  => null,
+                    'id'      => $id,
+                ];
+            }
+
             if ($vehiculo === null) {
                 $id = self::registrar($pdo, $idParking, null, null, $placa, 'ENTRADA', false,
                     'La matrícula no corresponde a ningún vehículo registrado.');
@@ -180,6 +200,10 @@ final class AccessControl
     }
 
     /**
+     * Registra la salida de un vehículo. No mira el horario del parking ni la
+     * hora prevista: si el coche está dentro, se puede sacar a cualquier hora
+     * (antes de lo previsto no cobra exceso; pasados 15 minutos, sí).
+     *
      * @return array{ok:bool, mensaje:string, reserva:?array, exceso:?array, id:int, barrera?:array}
      */
     public static function salida(int $idParking, string $matricula, ?int $soloCliente = null): array

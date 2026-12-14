@@ -28,6 +28,11 @@ try {
         throw new DomainException('Revisa las fechas de entrada y salida.');
     }
 
+    $errorHorario = Parking::errorHorarioReserva($parking, $entrada, $salida);
+    if ($errorHorario !== null) {
+        throw new DomainException($errorHorario);
+    }
+
     $plaza = Parking::plazaDisponible(
         $idParking,
         Parking::tiposCompatibles((string) $vehiculo['tipo_vehiculo']),

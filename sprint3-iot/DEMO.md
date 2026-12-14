@@ -164,6 +164,11 @@ sudo docker exec tarraco-mqtt mosquitto_pub \
 - Si se cae la red, la placa **reintenta cada 5 segundos** y vuelve sola.
 - Si el puente no responde, la entrada **se registra igual**: la barrera es una
   comodidad, no un requisito para que la reserva sea válida.
+- Un parking puede tener **horario semanal** (por ejemplo, lunes a miércoles de
+  10:00 a 16:00). Las reservas y la entrada solo se admiten dentro de ese
+  horario; la **salida se permite siempre**, también antes de la hora prevista,
+  con el parking cerrado y desde los paneles de usuario: **Registrar salida**
+  en *Mi panel*, *Mis reservas*, el detalle de la reserva o *Control de acceso*.
 
 ## Lo que puede fallar en plena demo
 

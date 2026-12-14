@@ -53,6 +53,13 @@ final class Reservation
             throw new DomainException('La reserva no puede durar más de 30 días.');
         }
 
+        // Si el parking tiene horario semanal, la franja entera tiene que caer
+        // dentro de un día de apertura y de su franja horaria.
+        $errorHorario = Parking::errorHorarioReserva($parking, $entrada, $salida);
+        if ($errorHorario !== null) {
+            throw new DomainException($errorHorario);
+        }
+
         // Aceptar las condiciones es obligatorio y se comprueba aquí, no solo en
         // el formulario: el POST se puede fabricar a mano. Va después de validar
         // los datos para que el primer error que vea el cliente sea el suyo.
@@ -189,7 +196,7 @@ final class Reservation
     public static function find(int $id, ?int $idCliente = null): ?array
     {
         $sql = 'SELECT r.*,
-                       p.nombre AS parking_nombre, p.direccion, p.ciudad,
+                       p.nombre AS parking_nombre, p.direccion, p.ciudad, p.horario AS parking_horario,
                        pl.codigo_plaza, pl.tipo_plaza,
                        v.matricula, v.marca, v.modelo,
                        t.precio_hora, t.porcentaje_gestion,
@@ -354,6 +361,10 @@ final class Reservation
 
     public static function proxima(int $idCliente): ?array
     {
+        // Un coche que ya está dentro (EN_CURSO) se muestra siempre, aunque
+        // haya pasado la hora de salida prevista: tiene que poder salir desde
+        // el panel a cualquier hora. Una reserva ACTIVA solo se propone si la
+        // franja aún no ha terminado.
         $stmt = Database::connection()->prepare(
             "SELECT r.*, p.nombre AS parking_nombre, pl.codigo_plaza, v.matricula
                FROM RESERVA r
@@ -361,9 +372,11 @@ final class Reservation
                LEFT JOIN PLAZA pl ON pl.id_plaza = r.id_plaza
                JOIN VEHICULO v ON v.id_vehiculo = r.id_vehiculo
               WHERE r.id_cliente = :id
-                AND r.estado IN ('ACTIVA','EN_CURSO')
-                AND r.fecha_hora_salida_prevista >= NOW()
-              ORDER BY r.fecha_hora_entrada_prevista
+                AND (
+                    r.estado = 'EN_CURSO'
+                    OR (r.estado = 'ACTIVA' AND r.fecha_hora_salida_prevista >= NOW())
+                )
+              ORDER BY (r.estado = 'EN_CURSO') DESC, r.fecha_hora_entrada_prevista
               LIMIT 1"
         );
         $stmt->execute(['id' => $idCliente]);
@@ -427,6 +440,14 @@ final class Reservation
             $salida  = self::normalizarFecha((string) ($data['salida'] ?? ''));
             if ($entrada === null || $salida === null || strtotime($salida) <= strtotime($entrada)) {
                 throw new DomainException('Las fechas no son válidas.');
+            }
+
+            $parkingReserva = Parking::find((int) $reserva['id_parking']);
+            if ($parkingReserva !== null) {
+                $errorHorario = Parking::errorHorarioReserva($parkingReserva, $entrada, $salida);
+                if ($errorHorario !== null) {
+                    throw new DomainException($errorHorario);
+                }
             }
 
             $idPlaza = isset($data['id_plaza']) && $data['id_plaza'] !== ''

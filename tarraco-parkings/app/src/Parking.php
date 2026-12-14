@@ -10,6 +10,17 @@ declare(strict_types=1);
  */
 final class Parking
 {
+    /** Días de la semana en ISO-8601: 1 lunes ... 7 domingo. */
+    public const DIAS_SEMANA = [
+        1 => 'Lunes',
+        2 => 'Martes',
+        3 => 'Miércoles',
+        4 => 'Jueves',
+        5 => 'Viernes',
+        6 => 'Sábado',
+        7 => 'Domingo',
+    ];
+
     public static function allActive(): array
     {
         $stmt = Database::connection()->query(
@@ -33,6 +44,232 @@ final class Parking
         $row = $stmt->fetch();
 
         return $row ?: null;
+    }
+
+    /**
+     * Horario semanal estructurado del parking, o null si abre 24 horas.
+     *
+     * @return array{dias:list<int>, apertura:string, cierre:string}|null
+     */
+    public static function horarioSemanal(array $parking): ?array
+    {
+        $apertura = trim((string) ($parking['hora_apertura'] ?? ''));
+        $cierre   = trim((string) ($parking['hora_cierre'] ?? ''));
+        $diasTxt  = trim((string) ($parking['dias_semana'] ?? ''));
+        if ($apertura === '' || $cierre === '' || $diasTxt === '') {
+            return null;
+        }
+
+        $dias = [];
+        foreach (explode(',', $diasTxt) as $d) {
+            $n = (int) trim($d);
+            if ($n >= 1 && $n <= 7) {
+                $dias[$n] = $n;
+            }
+        }
+        if ($dias === []) {
+            return null;
+        }
+        sort($dias);
+
+        return [
+            'dias'     => array_values($dias),
+            'apertura' => substr($apertura, 0, 5),
+            'cierre'   => substr($cierre, 0, 5),
+        ];
+    }
+
+    /**
+     * Texto legible de un horario semanal. Null = abierto 24 horas.
+     *
+     * @param array{dias:list<int>, apertura:string, cierre:string}|null $horario
+     */
+    public static function textoHorario(?array $horario): string
+    {
+        if ($horario === null) {
+            return '24 h';
+        }
+
+        $dias = $horario['dias'];
+        $nombres = self::DIAS_SEMANA;
+        $cuantos = count($dias);
+        $contiguos = $cuantos >= 3 && ($dias[$cuantos - 1] - $dias[0] === $cuantos - 1);
+
+        if ($cuantos === 7) {
+            $etiqueta = 'Todos los días';
+        } elseif ($contiguos) {
+            $etiqueta = $nombres[$dias[0]] . ' a ' . mb_strtolower($nombres[$dias[$cuantos - 1]], 'UTF-8');
+        } elseif ($cuantos === 2) {
+            $etiqueta = $nombres[$dias[0]] . ' y ' . mb_strtolower($nombres[$dias[1]], 'UTF-8');
+        } elseif ($cuantos === 1) {
+            $etiqueta = $nombres[$dias[0]];
+        } else {
+            $ultimo = array_pop($dias);
+            $partes = array_map(static fn (int $d): string => $nombres[$d], $dias);
+            $etiqueta = implode(', ', $partes) . ' y ' . mb_strtolower($nombres[$ultimo], 'UTF-8');
+        }
+
+        return $etiqueta . ' de ' . $horario['apertura'] . ' a ' . $horario['cierre'];
+    }
+
+    /** Texto del horario de un parking tal como lo devuelve la base. */
+    public static function horarioDe(array $parking): string
+    {
+        return self::textoHorario(self::horarioSemanal($parking));
+    }
+
+    /**
+     * Lee el horario del formulario. Acepta los campos nuevos (modo_horario,
+     * dias_semana[], hora_apertura, hora_cierre) y, por compatibilidad, que
+     * solo venga el antiguo campo de texto `horario`: entonces es 24 horas.
+     *
+     * @return array{ok:bool, error:?string, horario:?array}
+     */
+    public static function leerHorario(array $data): array
+    {
+        $modo = (string) ($data['modo_horario'] ?? '');
+        $hayEstructura = !empty($data['dias_semana'])
+            || trim((string) ($data['hora_apertura'] ?? '')) !== ''
+            || trim((string) ($data['hora_cierre'] ?? '')) !== '';
+        $semanal = $modo === 'semanal' || ($modo === '' && $hayEstructura);
+
+        if (!$semanal) {
+            return ['ok' => true, 'error' => null, 'horario' => null];
+        }
+
+        $diasRaw = $data['dias_semana'] ?? [];
+        if (is_string($diasRaw)) {
+            $diasRaw = explode(',', $diasRaw);
+        }
+        if (!is_array($diasRaw)) {
+            $diasRaw = [];
+        }
+
+        $dias = [];
+        foreach ($diasRaw as $d) {
+            $n = (int) $d;
+            if ($n >= 1 && $n <= 7) {
+                $dias[$n] = $n;
+            }
+        }
+        if ($dias === []) {
+            return [
+                'ok' => false,
+                'error' => 'Marca al menos un día de apertura del parking.',
+                'horario' => null,
+            ];
+        }
+        sort($dias);
+
+        $apertura = self::normalizaHora((string) ($data['hora_apertura'] ?? ''));
+        $cierre   = self::normalizaHora((string) ($data['hora_cierre'] ?? ''));
+        if ($apertura === null || $cierre === null) {
+            return [
+                'ok' => false,
+                'error' => 'Indica la hora de apertura y la de cierre en formato HH:MM.',
+                'horario' => null,
+            ];
+        }
+        if ($apertura >= $cierre) {
+            return [
+                'ok' => false,
+                'error' => 'La hora de cierre tiene que ser posterior a la hora de apertura.',
+                'horario' => null,
+            ];
+        }
+
+        return [
+            'ok' => true,
+            'error' => null,
+            'horario' => [
+                'dias'     => array_values($dias),
+                'apertura' => $apertura,
+                'cierre'   => $cierre,
+            ],
+        ];
+    }
+
+    private static function normalizaHora(string $valor): ?string
+    {
+        $valor = trim($valor);
+        if (!preg_match('/^([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/', $valor, $m)) {
+            return null;
+        }
+
+        return sprintf('%02d:%02d', (int) $m[1], (int) $m[2]);
+    }
+
+    /**
+     * Columnas de PARKING derivadas del horario semanal. `horario` guarda el
+     * texto legible; los otros tres campos, la restricción real.
+     *
+     * @return array{horario:string, dias_semana:?string, hora_apertura:?string, hora_cierre:?string}
+     */
+    private static function columnasHorario(?array $horario): array
+    {
+        if ($horario === null) {
+            return [
+                'horario'      => '24 h',
+                'dias_semana'  => null,
+                'hora_apertura' => null,
+                'hora_cierre'  => null,
+            ];
+        }
+
+        return [
+            'horario'      => mb_substr(self::textoHorario($horario), 0, 80),
+            'dias_semana'  => implode(',', $horario['dias']),
+            'hora_apertura' => $horario['apertura'] . ':00',
+            'hora_cierre'  => $horario['cierre'] . ':00',
+        ];
+    }
+
+    /** Devuelve un error si la franja de la reserva cae fuera del horario, o null. */
+    public static function errorHorarioReserva(array $parking, string $entrada, string $salida): ?string
+    {
+        $horario = self::horarioSemanal($parking);
+        if ($horario === null) {
+            return null;
+        }
+
+        $texto = self::textoHorario($horario);
+        $in    = new DateTimeImmutable($entrada);
+        $out   = new DateTimeImmutable($salida);
+
+        $diaIn  = (int) $in->format('N');
+        $diaOut = (int) $out->format('N');
+        if (!in_array($diaIn, $horario['dias'], true) || !in_array($diaOut, $horario['dias'], true)) {
+            return 'El parking está cerrado ese día. Horario: ' . $texto . '.';
+        }
+        if ($in->format('Y-m-d') !== $out->format('Y-m-d')) {
+            return 'Con este horario la reserva tiene que empezar y terminar el mismo día. Horario: ' . $texto . '.';
+        }
+
+        $horaIn  = $in->format('H:i');
+        $horaOut = $out->format('H:i');
+        if ($horaIn < $horario['apertura'] || $horaOut > $horario['cierre']) {
+            return 'La reserva está fuera del horario del parking (' . $texto . ').';
+        }
+
+        return null;
+    }
+
+    /** Indica si el parking está abierto en un instante dado. */
+    public static function abiertoEn(array $parking, string $fechaHora): bool
+    {
+        $horario = self::horarioSemanal($parking);
+        if ($horario === null) {
+            return true;
+        }
+
+        $dt = new DateTimeImmutable($fechaHora);
+        if (!in_array((int) $dt->format('N'), $horario['dias'], true)) {
+            return false;
+        }
+
+        $hora = $dt->format('H:i');
+
+        return $hora >= $horario['apertura'] && $hora < $horario['cierre'];
     }
 
     /** Tipos de plaza que puede usar cada tipo de vehículo. */
@@ -200,8 +437,9 @@ final class Parking
         if (mb_strlen(trim($data['descripcion'] ?? '')) > 255) {
             $errors['descripcion'] = 'La descripción no puede superar los 255 caracteres.';
         }
-        if (mb_strlen(trim($data['horario'] ?? '')) > 80) {
-            $errors['horario'] = 'El horario no puede superar los 80 caracteres.';
+        $horario = self::leerHorario($data);
+        if (!$horario['ok']) {
+            $errors['horario'] = (string) $horario['error'];
         }
         if (!is_numeric($data['capacidad_total'] ?? '') || (int) $data['capacidad_total'] < 1) {
             $errors['capacidad_total'] = 'La capacidad debe ser un número mayor que cero.';
@@ -240,11 +478,14 @@ final class Parking
         // Sin plazas no se puede reservar y sin tarifa no hay precio, así que
         // un parking a medias es un parking que no sirve: mejor no crearlo.
         return Database::transaction(function (PDO $pdo) use ($data): int {
+            $columnas = self::columnasHorario(self::leerHorario($data)['horario']);
             $stmt = $pdo->prepare(
                 'INSERT INTO PARKING
-                    (nombre, direccion, ciudad, descripcion, capacidad_total, horario, latitud, longitud, activo)
+                    (nombre, direccion, ciudad, descripcion, capacidad_total, horario,
+                     dias_semana, hora_apertura, hora_cierre, latitud, longitud, activo)
                  VALUES
-                    (:nombre, :direccion, :ciudad, :descripcion, :capacidad, :horario, :lat, :lon, :activo)'
+                    (:nombre, :direccion, :ciudad, :descripcion, :capacidad, :horario,
+                     :dias_semana, :hora_apertura, :hora_cierre, :lat, :lon, :activo)'
             );
             $stmt->execute([
                 'nombre'      => trim($data['nombre']),
@@ -252,7 +493,10 @@ final class Parking
                 'ciudad'      => trim($data['ciudad']),
                 'descripcion' => trim($data['descripcion'] ?? '') ?: null,
                 'capacidad'   => (int) $data['capacidad_total'],
-                'horario'     => trim($data['horario'] ?? '') ?: '24 h',
+                'horario'     => $columnas['horario'],
+                'dias_semana' => $columnas['dias_semana'],
+                'hora_apertura' => $columnas['hora_apertura'],
+                'hora_cierre' => $columnas['hora_cierre'],
                 'lat'         => ($data['latitud'] ?? '') !== '' ? (float) $data['latitud'] : null,
                 'lon'         => ($data['longitud'] ?? '') !== '' ? (float) $data['longitud'] : null,
                 'activo'      => isset($data['activo']) ? 1 : 0,
@@ -336,11 +580,14 @@ final class Parking
         }
 
         Database::transaction(function (PDO $pdo) use ($id, $data, $capacidad, $existentes): void {
+            $columnas = self::columnasHorario(self::leerHorario($data)['horario']);
             $stmt = $pdo->prepare(
                 'UPDATE PARKING
                     SET nombre = :nombre, direccion = :direccion, ciudad = :ciudad,
                         descripcion = :descripcion, capacidad_total = :capacidad,
-                        horario = :horario, latitud = :lat, longitud = :lon, activo = :activo
+                        horario = :horario, dias_semana = :dias_semana,
+                        hora_apertura = :hora_apertura, hora_cierre = :hora_cierre,
+                        latitud = :lat, longitud = :lon, activo = :activo
                   WHERE id_parking = :id'
             );
             $stmt->execute([
@@ -349,7 +596,10 @@ final class Parking
                 'ciudad'      => trim($data['ciudad']),
                 'descripcion' => trim($data['descripcion'] ?? '') ?: null,
                 'capacidad'   => $capacidad,
-                'horario'     => trim($data['horario'] ?? '') ?: '24 h',
+                'horario'     => $columnas['horario'],
+                'dias_semana' => $columnas['dias_semana'],
+                'hora_apertura' => $columnas['hora_apertura'],
+                'hora_cierre' => $columnas['hora_cierre'],
                 'lat'         => ($data['latitud'] ?? '') !== '' ? (float) $data['latitud'] : null,
                 'lon'         => ($data['longitud'] ?? '') !== '' ? (float) $data['longitud'] : null,
                 'activo'      => isset($data['activo']) ? 1 : 0,

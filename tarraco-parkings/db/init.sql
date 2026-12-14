@@ -98,6 +98,11 @@ CREATE TABLE PARKING (
   descripcion      VARCHAR(255)      NULL,
   capacidad_total  INT UNSIGNED  NOT NULL,
   horario          VARCHAR(80)   NOT NULL DEFAULT '24 h',
+  -- Horario semanal estructurado. NULL en los tres campos = abierto 24 h.
+  -- dias_semana guarda días ISO-8601 separados por comas (1 lunes ... 7 domingo).
+  dias_semana      VARCHAR(20)       NULL,
+  hora_apertura    TIME              NULL,
+  hora_cierre      TIME              NULL,
   latitud          DECIMAL(10,7)     NULL,
   longitud         DECIMAL(10,7)     NULL,
   activo           TINYINT(1)    NOT NULL DEFAULT 1,
@@ -352,14 +357,15 @@ CREATE TABLE INTENTO_LOGIN (
 
 -- 3 parkings de Tarragona ---------------------------------------------
 INSERT INTO PARKING
-  (id_parking, nombre, direccion, ciudad, descripcion, capacidad_total, horario, latitud, longitud, activo)
+  (id_parking, nombre, direccion, ciudad, descripcion, capacidad_total, horario, dias_semana, hora_apertura, hora_cierre, latitud, longitud, activo)
 VALUES
   (1, 'Parc Central', 'Av. Vidal i Barraquer, 15', 'Tarragona',
-   'Aparcamiento subterráneo en el centro de la ciudad, junto al mercado.', 12, '24 h', 41.1194280, 1.2456710, 1),
+   'Aparcamiento subterráneo en el centro de la ciudad, junto al mercado.', 12, '24 h', NULL, NULL, NULL, 41.1194280, 1.2456710, 1),
   (2, 'Port Esportiu', 'Moll de Llevant, s/n', 'Tarragona',
-   'Aparcamiento descubierto junto al puerto deportivo.', 12, '24 h', 41.1068440, 1.2400980, 1),
+   'Aparcamiento descubierto junto al puerto deportivo.', 12, '24 h', NULL, NULL, NULL, 41.1068440, 1.2400980, 1),
   (3, 'Estació de Trens', 'Pl. Pedrera, s/n', 'Tarragona',
-   'Aparcamiento disuasorio de la estación, con plazas para moto.', 12, '06:00 - 23:00', 41.1209090, 1.2439960, 1);
+   'Aparcamiento disuasorio de la estación, con plazas para moto.', 12, 'Todos los días de 06:00 a 23:00',
+   '1,2,3,4,5,6,7', '06:00:00', '23:00:00', 41.1209090, 1.2439960, 1);
 
 -- 36 plazas: 12 por parking -------------------------------------------
 INSERT INTO PLAZA (id_plaza, id_parking, codigo_plaza, planta, tipo_plaza, estado) VALUES

@@ -65,6 +65,7 @@ if (isset($_GET['id'])) {
             <dl class="dl">
                 <div><dt>Parking</dt><dd><?= e($reserva['parking_nombre']) ?></dd></div>
                 <div><dt>Dirección</dt><dd><?= e($reserva['direccion']) ?>, <?= e($reserva['ciudad']) ?></dd></div>
+                <div><dt>Horario</dt><dd><?= e($reserva['parking_horario'] ?? '24 h') ?></dd></div>
                 <div><dt>Plaza</dt><dd><?= e($reserva['codigo_plaza'] ?? 'Por asignar') ?> (<?= e($reserva['tipo_plaza'] ?? '—') ?>)</dd></div>
                 <div><dt>Vehículo</dt><dd><span class="mono"><?= e($reserva['matricula']) ?></span> · <?= e(trim(($reserva['marca'] ?? '') . ' ' . ($reserva['modelo'] ?? ''))) ?></dd></div>
                 <div><dt>Entrada prevista</dt><dd><?= fecha($reserva['fecha_hora_entrada_prevista']) ?></dd></div>
@@ -209,10 +210,11 @@ render_header('Nueva reserva', 'reservas');
                             <option value="">Selecciona un parking</option>
                             <?php foreach ($parkings as $p): ?>
                                 <option value="<?= (int) $p['id_parking'] ?>" <?= $valores['id_parking'] === (int) $p['id_parking'] ? 'selected' : '' ?>>
-                                    <?= e($p['nombre']) ?> — <?= plural(Parking::plazasLibres((int) $p['id_parking']), 'libre', 'libres') ?>
+                                    <?= e($p['nombre']) ?> — <?= plural(Parking::plazasLibres((int) $p['id_parking']), 'libre', 'libres') ?> · <?= e($p['horario']) ?>
                                 </option>
                             <?php endforeach; ?>
                         </select>
+                        <span class="hint">Las reservas tienen que caer dentro del horario de apertura del parking.</span>
                     </div>
 
                     <div class="field">

@@ -746,3 +746,50 @@ MicroPython 1.29.0 y el sistema de ficheros vacío. En la primera sesión con
 placa: pegar `esp32/viper/` con la guía `GUIA-VIPER-IDE.md`, `AUTARRANQUE =
 True` para la demo y comprobar LED, servo, TLS y una orden desde la web. Hasta
 entonces, lo medido es con el **simulador**, no con el servo físico.
+
+---
+
+## Horario semanal de los parkings y salida desde el panel del cliente (14/12/2026, tarde)
+
+Segunda pasada del día, sin placa (se sigue usando el simulador de barrera).
+
+### Horario semanal
+
+- `PARKING` gana `dias_semana` (días ISO 1-7 separados por comas),
+  `hora_apertura` y `hora_cierre`. Los tres a `NULL` = abierto 24 h, que es
+  como quedan los parkings que ya existían. Migración idempotente:
+  `db/migracion-horarios-20261214.sql`; el seed (`db/init.sql`) incluye las
+  columnas y el parking 3 pasa a horario estructurado de 06:00 a 23:00.
+- El alta/edición de parkings permite «Abierto 24 horas» o «Horario semanal»
+  con casillas de días y horas de apertura/cierre. Ejemplo probado: **lunes a
+  miércoles de 10:00 a 16:00** → texto «Lunes a miércoles de 10:00 a 16:00».
+- `Reservation::crear()` y `quote.php` rechazan reservas fuera de los días o de
+  la franja con el motivo y el horario. `AccessControl::entrada()` deniega la
+  entrada con el parking cerrado («El parking está cerrado ahora. Horario:
+  …»). `AccessControl::salida()` **no** mira el horario.
+
+### Salida desde los paneles de usuario
+
+- `Reservation::proxima()` devuelve siempre una estancia `EN_CURSO`, aunque
+  haya pasado la hora de salida prevista (antes desaparecía del panel).
+- **Mi panel** y **Mis reservas** muestran el botón directo **Registrar
+  entrada** / **Registrar salida** con el parking y la matrícula ya puestos;
+  el detalle de la reserva y *Control de acceso* hacen lo mismo.
+- La salida se puede registrar en cualquier momento, también antes de la hora
+  prevista (sin exceso) y con el parking cerrado.
+
+### Medido en la VM (14/12/2026, tarde)
+
+| Prueba | Resultado |
+|---|---|
+| `tests/e2e_client.py` | **64/64** (7 comprobaciones nuevas de horario) |
+| Reserva en jueves o lunes 17-18 en parking L-X 10-16 | rechazada con el motivo y el horario |
+| Reserva en martes 10-12 en el mismo parking | aceptada, `ACTIVA` |
+| Entrada en parking cerrado ahora | denegada: «El parking está cerrado ahora. Horario: Lunes de 10:00 a 11:00.» |
+| Salida con parking cerrado y salida prevista pasada | aceptada: «Dentro del tiempo previsto», `FINALIZADA`, aviso a la barrera |
+| Botón «Registrar salida» en Mi panel y Mis reservas | visible con `EN_CURSO`; el acceso lo propone relleno |
+| `scripts/smoke-test.sh` | **26/26** |
+| `php -l` de los 8 PHP tocados | sin errores |
+
+Sigue pendiente lo mismo que antes: re-verificar la placa física con
+MicroPython 1.29.0 (LED, servo, TLS y una orden desde la web).

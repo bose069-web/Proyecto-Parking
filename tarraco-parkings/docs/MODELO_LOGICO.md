@@ -98,7 +98,10 @@ Recinto con plazas. Solo se guardan datos descriptivos y de capacidad: no hay in
 | ciudad | VARCHAR(50) | | No | Ciudad |
 | descripcion | VARCHAR(255) | | Sí | Texto informativo |
 | capacidad_total | INT UNSIGNED | | No | Plazas del recinto |
-| horario | VARCHAR(80) | | No | Horario de apertura |
+| horario | VARCHAR(80) | | No | Texto legible del horario que se muestra en la web |
+| dias_semana | VARCHAR(20) | | Sí | Días de apertura en ISO-8601 separados por comas (1 lunes … 7 domingo). NULL = sin restricción |
+| hora_apertura | TIME | | Sí | Hora de apertura de la franja diaria. NULL = abierto 24 h |
+| hora_cierre | TIME | | Sí | Hora de cierre de la franja diaria. NULL = abierto 24 h |
 | latitud | DECIMAL(10,7) | | Sí | Coordenada |
 | longitud | DECIMAL(10,7) | | Sí | Coordenada |
 | activo | TINYINT(1) | | No | Visible para los clientes |

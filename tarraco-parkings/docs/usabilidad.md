@@ -179,3 +179,44 @@ Comprobado en la VM el 14/12/2026: `tests/e2e_client.py` **57/57** y
 `tools/prueba_cliente.py --comproba-barrera` **15/15**, con dos órdenes de
 apertura en el simulador de barrera. Sigue pendiente la prueba con la placa
 física (MicroPython 1.29.0) y el recorrido en un móvil de verdad.
+
+## Actualización 14/12/2026 (tarde) · horario semanal y salida desde el panel
+
+Dos cosas que faltaban en el flujo de usuario:
+
+- **Horario semanal real en los parkings.** El campo «Horario» era solo un
+  texto de 80 caracteres que no restringía nada. Ahora el alta y la edición
+  tienen «Abierto 24 horas» o «Horario semanal»: días de la semana (casillas),
+  hora de apertura y hora de cierre. Se guarda en `dias_semana`,
+  `hora_apertura` y `hora_cierre` (migración
+  `db/migracion-horarios-20261214.sql`), y el texto `horario` se genera para
+  mostrarlo en la portada y en el desplegable de reserva. Un parking puede
+  quedar, por ejemplo, de **lunes a miércoles de 10:00 a 16:00**.
+  - Una reserva fuera de los días o de la franja se rechaza con el motivo y el
+    horario; el cálculo en vivo (`quote.php`) devuelve el mismo error antes de
+    enviar el formulario.
+  - La entrada en el control de acceso exige que el parking esté abierto en ese
+    momento. La **salida no mira el horario**: si el coche está dentro, se
+    puede sacar a cualquier hora, también con el parking cerrado.
+- **Salida desde los paneles de usuario.** El panel del cliente ya tenía
+  «Registrar entrada/salida» en la reserva en curso, pero `Reservation::proxima()`
+  ocultaba las reservas `EN_CURSO` cuya hora de salida prevista ya había pasado.
+  Ahora una estancia `EN_CURSO` se muestra siempre en el panel y en el acceso,
+  y **Mis reservas** añade el botón directo **Registrar entrada** (si está
+  `ACTIVA`) o **Registrar salida** (si está `EN_CURSO`) con el parking y la
+  matrícula ya puestos.
+
+Comprobado en la VM el 14/12/2026:
+
+- `tests/e2e_client.py`: **64/64** (7 comprobaciones nuevas: alta con horario
+  semanal, formulario que conserva días y horas, horario visible al reservar,
+  día cerrado, fuera de franja y reserva válida).
+- A mano con la cuenta `pere.brau@example.com` y el vehículo `1234JKL`:
+  parking lunes-miércoles 10-16 → reserva en jueves rechazada; lunes 17-18
+  rechazada; martes 10-12 aceptada; entrada en parking cerrado denegada con
+  «El parking está cerrado ahora. Horario: …»; salida registrada con éxito
+  desde el panel con el parking cerrado y la hora de salida prevista ya pasada
+  (sin exceso, dentro de los 15 minutos de gracia), con el botón visible en
+  **Mi panel** y **Mis reservas**, y la barrera avisada.
+- `scripts/smoke-test.sh`: **26/26**. `php -l` sin errores en los ocho PHP
+  tocados. `revisa-usabilidad.py`: 0 hallazgos por corregir.

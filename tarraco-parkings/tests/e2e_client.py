@@ -73,6 +73,15 @@ def dni_unico() -> str:
     return f"{n:08d}X"
 
 
+def proximo_dia(iso_dia: int, hora: str) -> str:
+    """Fecha datetime-local del próximo día de la semana (1=lunes ... 7=domingo)."""
+    hoy = datetime.now()
+    delta = (iso_dia - hoy.isoweekday()) % 7
+    if delta == 0:
+        delta = 7
+    return (hoy + timedelta(days=delta)).strftime("%Y-%m-%d") + "T" + hora
+
+
 def registrar_cliente(s, base: str, email: str, clave: str) -> None:
     """Da de alta una cuenta nueva desde el formulario público."""
     r = s.get(base + "/register.php", timeout=15)
@@ -405,6 +414,68 @@ def main() -> int:
         check("el parking nuevo cotiza con su tarifa",
               datos.get("ok") is True and datos.get("precio_hora", "").startswith("2,25"),
               str(datos)[:160])
+
+    # ------------------------------------------ 7.b. horario semanal
+    print("\n7.b. Horario semanal del parking")
+    horario_nombre = "Parking Horario " + str(int(time.time()) % 100000)
+    r = adm.get(base + "/admin/parkings.php", timeout=15)
+    t6 = csrf(r.text)
+    r = adm.post(base + "/admin/parkings.php",
+                 data={"accion": "crear", "nombre": horario_nombre,
+                       "direccion": "Calle del Horario, 1", "ciudad": "Tarragona",
+                       "capacidad_total": "2", "precio_hora": "2.00",
+                       "modo_horario": "semanal",
+                       "dias_semana[]": ["1", "2", "3"],
+                       "hora_apertura": "10:00", "hora_cierre": "16:00",
+                       "activo": "1", "_csrf": t6},
+                 timeout=20, allow_redirects=True)
+    check("el parking con horario semanal se crea",
+          "Parking creado" in r.text and horario_nombre in r.text, r.text[:180])
+    m = re.search(re.escape(horario_nombre) + r".*?/admin/parkings\.php\?edit=(\d+)", r.text, re.S)
+    id_horario = m.group(1) if m else None
+    check("el parking con horario tiene identificador", id_horario is not None)
+
+    if id_horario:
+        r = adm.get(f"{base}/admin/parkings.php?edit={id_horario}", timeout=15)
+        check("el formulario conserva el horario semanal (días y horas)",
+              'value="semanal" selected' in r.text
+              and len(re.findall(r'name="dias_semana\[\]" value="[123]"[^>]*checked', r.text)) == 3
+              and 'value="10:00"' in r.text and 'value="16:00"' in r.text,
+              "no se conservan días u horas al editar")
+
+        r = s.get(base + "/reservation.php", timeout=15)
+        check("el horario semanal se muestra al reservar",
+              f"{horario_nombre} — 2 libres · Lunes a miércoles de 10:00 a 16:00" in r.text,
+              "el desplegable no muestra el horario")
+
+        cerrado = proximo_dia(4, "11:00")
+        r = s.post(base + "/reservation.php",
+                   data={"id_parking": id_horario, "id_vehiculo": id_vehiculo,
+                         "entrada": cerrado, "salida": cerrado.replace("11:00", "12:00"),
+                         "condiciones": "1", "_csrf": csrf(r.text)},
+                   timeout=20)
+        check("una reserva en día cerrado se rechaza",
+              "cerrado ese día" in r.text.lower(), r.text[:160])
+
+        fuera = proximo_dia(1, "17:00")
+        r = s.post(base + "/reservation.php",
+                   data={"id_parking": id_horario, "id_vehiculo": id_vehiculo,
+                         "entrada": fuera, "salida": fuera.replace("17:00", "18:00"),
+                         "condiciones": "1", "_csrf": csrf(r.text)},
+                   timeout=20)
+        check("una reserva fuera de la franja horaria se rechaza",
+              "fuera del horario" in r.text.lower(), r.text[:160])
+
+        valida = proximo_dia(2, "10:00")
+        r = s.post(base + "/reservation.php",
+                   data={"id_parking": id_horario, "id_vehiculo": id_vehiculo,
+                         "entrada": valida, "salida": valida.replace("10:00", "12:00"),
+                         "observaciones": "Prueba de horario",
+                         "condiciones": "1", "_csrf": csrf(r.text)},
+                   timeout=20)
+        check("una reserva dentro del horario se acepta",
+              "Reserva confirmada" in r.text and re.search(r"TR-\d{4}-[0-9A-F]{8}", r.text) is not None,
+              r.text[:200])
 
     # ------------------------------------------------ 8. baja de una plaza
     print("\n8. Retirada de una plaza")

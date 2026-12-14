@@ -203,6 +203,15 @@ En **Parkings** puedes crear un parking o editar los existentes: nombre,
 dirección, ciudad, capacidad, horario, coordenadas, descripción y si está
 activo.
 
+El **horario** puede ser «Abierto 24 horas» (lo habitual) o un **horario
+semanal**: se marcan los días de apertura (lunes a domingo) y una franja de
+hora de apertura a hora de cierre, por ejemplo de lunes a miércoles de 10:00 a
+16:00. Con horario semanal, las reservas solo se aceptan si toda la franja cae
+en un día de apertura y dentro de esa franja; la entrada en el control de
+acceso también exige que el parking esté abierto en ese momento. La **salida**
+no depende del horario: un vehículo dentro puede registrarla a cualquier hora,
+con el parking abierto o cerrado.
+
 Al crear uno se le piden también el **precio por hora**, y el sistema genera en
 el acto sus plazas y su tarifa general. Así el parking nuevo se puede reservar
 sin tocar la base de datos.
