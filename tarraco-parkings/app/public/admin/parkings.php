@@ -7,12 +7,14 @@ Auth::checkAdmin();
 $idAdmin = (int) Auth::idAdmin();
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
-    Auth::requireRole(['SUPERADMIN', 'ADMIN']);
     verify_csrf();
     $accion = (string) ($_POST['accion'] ?? '');
 
     try {
         if ($accion === 'crear') {
+            if (!Auth::esGlobal()) {
+                Auth::denegarPermiso('Solo un administrador global puede crear parkings.');
+            }
             $nuevo = Parking::create($_POST);
             Audit::log($idAdmin, 'PARKING', $nuevo, 'CREAR', null, [
                 'nombre' => $_POST['nombre'] ?? null,
@@ -24,6 +26,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
         if ($accion === 'actualizar') {
             $id = (int) ($_POST['id_parking'] ?? 0);
+            if (!Auth::puedeGestionarParking($id)) {
+                Auth::denegarPermiso(Auth::tieneParking($id)
+                    ? 'Tu rol permite consultar el parking, pero no modificarlo.'
+                    : 'Ese parking no está asignado a tu cuenta.');
+            }
             $antes = Parking::find($id);
             Parking::update($id, $_POST);
             Audit::log($idAdmin, 'PARKING', $id, 'MODIFICAR', $antes, [
@@ -37,6 +44,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
         if ($accion === 'estado_plaza') {
             $idPlaza = (int) ($_POST['id_plaza'] ?? 0);
+            $stmt = Database::connection()->prepare('SELECT id_parking FROM PLAZA WHERE id_plaza = :id LIMIT 1');
+            $stmt->execute(['id' => $idPlaza]);
+            $idParkingPlaza = (int) $stmt->fetchColumn();
+            if (!Auth::puedeGestionarParking($idParkingPlaza)) {
+                Auth::denegarPermiso(Auth::tieneParking($idParkingPlaza)
+                    ? 'Tu rol permite consultar el parking, pero no modificarlo.'
+                    : 'Ese parking no está asignado a tu cuenta.');
+            }
             $estado  = (string) ($_POST['estado'] ?? '');
             Parking::cambiarEstadoPlaza($idPlaza, $estado);
             Audit::log($idAdmin, 'PLAZA', $idPlaza, 'MODIFICAR', null, ['estado' => $estado]);
@@ -47,13 +62,19 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         }
 
         if ($accion === 'tarifa') {
+            $idParkingTarifa = (int) ($_POST['id_parking'] ?? 0);
+            if (!Auth::puedeGestionarParking($idParkingTarifa)) {
+                Auth::denegarPermiso(Auth::tieneParking($idParkingTarifa)
+                    ? 'Tu rol permite consultar el parking, pero no modificarlo.'
+                    : 'Ese parking no está asignado a tu cuenta.');
+            }
             $idTarifa = Parking::crearTarifa($_POST);
             Audit::log($idAdmin, 'TARIFA', $idTarifa, 'CREAR', null, [
-                'id_parking' => (int) ($_POST['id_parking'] ?? 0),
+                'id_parking' => $idParkingTarifa,
                 'precio_hora' => $_POST['precio_hora'] ?? null,
             ]);
             flash('success', 'Tarifa añadida. Se aplicará a las reservas nuevas.');
-            redirect('/admin/parkings.php?edit=' . (int) ($_POST['id_parking'] ?? 0));
+            redirect('/admin/parkings.php?edit=' . $idParkingTarifa);
         }
     } catch (DomainException $e) {
         flash('danger', $e->getMessage());
@@ -62,7 +83,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 }
 
 $editando = isset($_GET['edit']) ? Parking::find((int) $_GET['edit']) : null;
-$parkings = Parking::all();
+if ($editando !== null && !Auth::tieneParking((int) $editando['id_parking'])) {
+    flash('danger', 'Ese parking no está asignado a tu cuenta.');
+    redirect('/admin/parkings.php');
+}
+$parkings = array_values(array_filter(
+    Parking::all(),
+    static fn (array $p): bool => Auth::tieneParking((int) $p['id_parking'])
+));
+$puedeGestionar = $editando !== null
+    ? Auth::puedeGestionarParking((int) $editando['id_parking'])
+    : false;
+$puedeCrear = Auth::esGlobal();
 
 $horarioActual  = $editando ? Parking::horarioSemanal($editando) : null;
 $modoSemanal    = $horarioActual !== null;
@@ -75,7 +107,7 @@ render_header('Parkings', 'parkings', true);
 
 <div class="page-head">
     <div>
-        <p class="eyebrow">Panel de gestión</p>
+        <p class="eyebrow">Panel de gestión · <?= e(Auth::etiquetaRol()) ?></p>
         <h1>Parkings</h1>
         <p>Datos, plazas y tarifas. Al crear un parking se generan sus plazas y su tarifa general.</p>
     </div>
@@ -84,12 +116,32 @@ render_header('Parkings', 'parkings', true);
 <div class="grid grid-2" style="align-items:start;">
     <section class="card">
         <div class="card-head">
-            <h2><?= $editando ? 'Editar parking' : 'Nuevo parking' ?></h2>
+            <h2>
+                <?php if ($editando): ?>
+                    <?= $puedeGestionar ? 'Editar parking' : 'Parking (solo consulta)' ?>
+                <?php elseif ($puedeCrear): ?>
+                    Nuevo parking
+                <?php else: ?>
+                    Consulta
+                <?php endif; ?>
+            </h2>
             <?php if ($editando): ?>
-                <a class="btn btn-ghost btn-small" href="/admin/parkings.php">Cancelar</a>
+                <a class="btn btn-ghost btn-small" href="/admin/parkings.php">Volver</a>
             <?php endif; ?>
         </div>
 
+        <?php if ($editando && !$puedeGestionar): ?>
+            <p class="hint">Tu rol permite consultar este parking, pero no modificarlo.</p>
+            <dl class="dl">
+                <div><dt>Nombre</dt><dd><?= e($editando['nombre']) ?></dd></div>
+                <div><dt>Dirección</dt><dd><?= e($editando['direccion']) ?>, <?= e($editando['ciudad']) ?></dd></div>
+                <div><dt>Capacidad</dt><dd><?= (int) $editando['capacidad_total'] ?> plazas</dd></div>
+                <div><dt>Horario</dt><dd><?= e($editando['horario']) ?></dd></div>
+                <div><dt>Coordenadas</dt><dd><?= e(trim((string) ($editando['latitud'] ?? '') . ', ' . (string) ($editando['longitud'] ?? ''), ', ')) ?: '—' ?></dd></div>
+                <div><dt>Descripción</dt><dd><?= e($editando['descripcion'] ?? '—') ?></dd></div>
+                <div><dt>Estado</dt><dd><?= (int) $editando['activo'] === 1 ? 'Activo' : 'Inactivo' ?></dd></div>
+            </dl>
+        <?php elseif ($puedeCrear || $puedeGestionar): ?>
         <form method="post" action="/admin/parkings.php" novalidate>
             <?= csrf_field() ?>
             <input type="hidden" name="accion" value="<?= $editando ? 'actualizar' : 'crear' ?>">
@@ -185,10 +237,15 @@ render_header('Parkings', 'parkings', true);
                 <button class="btn btn-primary" type="submit"><?= $editando ? 'Guardar cambios' : 'Crear parking' ?></button>
             </div>
         </form>
+        <?php else: ?>
+            <div class="note">
+                Tu rol no permite crear parkings. Selecciona uno de la lista para consultar sus datos.
+            </div>
+        <?php endif; ?>
     </section>
 
     <section class="card">
-        <div class="card-head"><h2>Parkings (<?= count($parkings) ?>)</h2></div>
+        <div class="card-head"><h2><?= Auth::parkingsPermitidos() !== null ? 'Parkings asignados' : 'Parkings' ?> (<?= count($parkings) ?>)</h2></div>
         <div class="table-wrap">
             <table class="data compacta">
                 <caption><span class="sr-only">Parkings</span></caption>
@@ -211,7 +268,7 @@ render_header('Parkings', 'parkings', true);
                             </span>
                         </td>
                         <td class="num">
-                            <a class="btn btn-ghost btn-small" href="/admin/parkings.php?edit=<?= (int) $p['id_parking'] ?>">Editar</a>
+                            <a class="btn btn-ghost btn-small" href="/admin/parkings.php?edit=<?= (int) $p['id_parking'] ?>"><?= Auth::puedeGestionarParking((int) $p['id_parking']) ? 'Editar' : 'Ver' ?></a>
                         </td>
                     </tr>
                 <?php endforeach; ?>
@@ -236,7 +293,7 @@ render_header('Parkings', 'parkings', true);
                     <thead>
                         <tr>
                             <th scope="col">Código</th><th scope="col">Planta</th>
-                            <th scope="col">Tipo</th><th scope="col">Estado</th><th scope="col">Acciones</th>
+                            <th scope="col">Tipo</th><th scope="col">Estado</th><?php if ($puedeGestionar): ?><th scope="col">Acciones</th><?php endif; ?>
                         </tr>
                     </thead>
                     <tbody>
@@ -246,6 +303,7 @@ render_header('Parkings', 'parkings', true);
                             <td><?= (int) $pl['planta'] ?></td>
                             <td><?= e($pl['tipo_plaza']) ?></td>
                             <td><span class="badge badge-<?= e($pl['estado']) ?>"><?= e($pl['estado']) ?></span></td>
+                            <?php if ($puedeGestionar): ?>
                             <td>
                                 <?php if ($pl['estado'] === 'OCUPADA'): ?>
                                     <span class="hint">En uso</span>
@@ -265,6 +323,7 @@ render_header('Parkings', 'parkings', true);
                                     </form>
                                 <?php endif; ?>
                             </td>
+                            <?php endif; ?>
                         </tr>
                     <?php endforeach; ?>
                     </tbody>
@@ -317,6 +376,7 @@ render_header('Parkings', 'parkings', true);
                 </table>
             </div>
 
+            <?php if ($puedeGestionar): ?>
             <form method="post" action="/admin/parkings.php" class="inline-form" style="margin-top:.9rem;">
                 <?= csrf_field() ?>
                 <input type="hidden" name="accion" value="tarifa">
@@ -335,6 +395,7 @@ render_header('Parkings', 'parkings', true);
                        value="<?= date('Y-m-d') ?>" required>
                 <button class="btn btn-primary btn-small" type="submit">Añadir tarifa</button>
             </form>
+            <?php endif; ?>
         <?php endif; ?>
     </section>
 </div>

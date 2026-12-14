@@ -12,6 +12,13 @@ $filtros = [
     'accion' => (string) ($_GET['accion'] ?? ''),
 ];
 
+// Los administradores de ámbito limitado solo ven las acciones de sus
+// parkings (parkings, reservas, plazas y tarifas).
+$permitidos = Auth::parkingsPermitidos();
+if ($permitidos !== null) {
+    $filtros['parkings'] = $permitidos;
+}
+
 $registros = Audit::recientes(100, $filtros);
 $valores   = Audit::valores();
 
@@ -41,6 +48,9 @@ render_header('Auditoría', 'auditoria', true);
         <p class="eyebrow">Panel de gestión</p>
         <h1>Auditoría</h1>
         <p>Quién cambió qué y cuándo. Las 100 últimas acciones, la más reciente primero.</p>
+        <?php if (Auth::parkingsPermitidos() !== null): ?>
+            <p class="hint">Solo se muestran las acciones de los parkings asignados a tu cuenta.</p>
+        <?php endif; ?>
     </div>
 </div>
 

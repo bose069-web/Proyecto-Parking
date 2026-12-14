@@ -7,10 +7,17 @@ Auth::checkAdmin();
 $idAdmin = (int) Auth::idAdmin();
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
-    // OPERADOR puede consultar y filtrar, pero no modificar ni cancelar.
-    Auth::requireRole(['SUPERADMIN', 'ADMIN']);
+    // OPERADOR y AUXILIAR_PARKING consultan, pero no modifican ni cancelan.
+    if (!Auth::puedeEditarReservas()) {
+        Auth::denegarPermiso('Tu rol es de solo consulta: no puede modificar ni cancelar reservas.');
+    }
     verify_csrf();
     $accion = (string) ($_POST['accion'] ?? '');
+    $idReservaPost = (int) ($_POST['id_reserva'] ?? 0);
+    $reservaPost = $idReservaPost > 0 ? Reservation::find($idReservaPost) : null;
+    if ($reservaPost !== null && !Auth::puedeGestionarParking((int) $reservaPost['id_parking'])) {
+        Auth::denegarPermiso('Esa reserva pertenece a un parking que no tienes asignado.');
+    }
 
     try {
         if ($accion === 'actualizar') {
@@ -34,16 +41,35 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     }
 }
 
+$permitidos = Auth::parkingsPermitidos();
 $filtros = [
     'estado'  => (string) ($_GET['estado'] ?? ''),
     'parking' => (string) ($_GET['parking'] ?? ''),
     'q'       => (string) ($_GET['q'] ?? ''),
 ];
+// Un administrador de parking no puede filtrar por un parking que no es suyo:
+// se ignora el filtro en vez de enseñar una lista vacía que parece un fallo.
+if ($filtros['parking'] !== '' && !Auth::tieneParking((int) $filtros['parking'])) {
+    $filtros['parking'] = '';
+}
+if ($permitidos !== null) {
+    $filtros['parkings'] = $permitidos;
+}
 
 $reservas = Reservation::adminList($filtros);
-$parkings = Parking::all();
+$parkings = array_values(array_filter(
+    Parking::all(),
+    static fn (array $p): bool => Auth::tieneParking((int) $p['id_parking'])
+));
 $editando = isset($_GET['edit']) ? Reservation::find((int) $_GET['edit']) : null;
-$plazas   = $editando ? Parking::plazasDeParking((int) $editando['id_parking']) : [];
+if ($editando !== null && !Auth::tieneParking((int) $editando['id_parking'])) {
+    flash('danger', 'Esa reserva pertenece a un parking que no tienes asignado.');
+    redirect('/admin/reservations.php');
+}
+$puedeEditar = $editando !== null
+    && Auth::puedeEditarReservas()
+    && Auth::puedeGestionarParking((int) $editando['id_parking']);
+$plazas   = $puedeEditar ? Parking::plazasDeParking((int) $editando['id_parking']) : [];
 
 $entradaEdit = $editando ? date('Y-m-d\TH:i', strtotime($editando['fecha_hora_entrada_prevista'])) : '';
 $salidaEdit  = $editando ? date('Y-m-d\TH:i', strtotime($editando['fecha_hora_salida_prevista'])) : '';
@@ -53,13 +79,33 @@ render_header('Reservas', 'reservas', true);
 
 <div class="page-head">
     <div>
-        <p class="eyebrow">Panel de gestión</p>
+        <p class="eyebrow">Panel de gestión · <?= e(Auth::etiquetaRol()) ?></p>
         <h1>Reservas</h1>
         <p>Se pueden modificar fechas y plaza, y cancelar. Nunca se borran.</p>
     </div>
 </div>
 
-<?php if ($editando): ?>
+<?php if ($editando && !$puedeEditar): ?>
+    <section class="card">
+        <div class="card-head">
+            <h2><?= e($editando['codigo_reserva']) ?> (solo consulta)</h2>
+            <a class="btn btn-ghost btn-small" href="/admin/reservations.php">Cerrar</a>
+        </div>
+        <p class="hint">Tu rol permite consultar la reserva, pero no modificarla ni cancelarla.</p>
+        <dl class="dl">
+            <div><dt>Cliente</dt><dd><?= e($editando['cliente_nombre'] . ' ' . $editando['cliente_apellidos']) ?></dd></div>
+            <div><dt>Correo</dt><dd><?= e($editando['cliente_email']) ?></dd></div>
+            <div><dt>Vehículo</dt><dd class="mono"><?= e($editando['matricula']) ?></dd></div>
+            <div><dt>Parking</dt><dd><?= e($editando['parking_nombre']) ?></dd></div>
+            <div><dt>Estado</dt><dd><span class="badge badge-<?= e($editando['estado']) ?>"><?= e(etiqueta_estado($editando['estado'])) ?></span></dd></div>
+            <div><dt>Entrada prevista</dt><dd><?= fecha($editando['fecha_hora_entrada_prevista']) ?></dd></div>
+            <div><dt>Salida prevista</dt><dd><?= fecha($editando['fecha_hora_salida_prevista']) ?></dd></div>
+            <div><dt>Importe</dt><dd><?= money($editando['importe_total']) ?></dd></div>
+        </dl>
+    </section>
+<?php endif; ?>
+
+<?php if ($puedeEditar): ?>
     <section class="card">
         <div class="card-head">
             <h2>Editar <?= e($editando['codigo_reserva']) ?></h2>
@@ -189,7 +235,9 @@ render_header('Reservas', 'reservas', true);
                         <td class="num"><?= money($r['importe_total']) ?></td>
                         <td><span class="badge badge-<?= e($r['estado']) ?>"><?= e(etiqueta_estado($r['estado'])) ?></span></td>
                         <td class="num">
-                            <?php if (in_array($r['estado'], ['PENDIENTE_PAGO', 'ACTIVA'], true)): ?>
+                            <?php if (in_array($r['estado'], ['PENDIENTE_PAGO', 'ACTIVA'], true)
+                                      && Auth::puedeEditarReservas()
+                                      && Auth::puedeGestionarParking((int) $r['id_parking'])): ?>
                                 <a class="btn btn-ghost btn-small" href="/admin/reservations.php?edit=<?= (int) $r['id_reserva'] ?>">Editar</a>
                                 <form method="post" action="/admin/reservations.php" class="inline-form"
                                       data-confirm="¿Cancelar la reserva <?= e($r['codigo_reserva']) ?>?">
@@ -198,6 +246,8 @@ render_header('Reservas', 'reservas', true);
                                     <input type="hidden" name="id_reserva" value="<?= (int) $r['id_reserva'] ?>">
                                     <button class="btn btn-danger btn-small" type="submit">Cancelar</button>
                                 </form>
+                            <?php elseif (!Auth::puedeEditarReservas() || !Auth::puedeGestionarParking((int) $r['id_parking'])): ?>
+                                <a class="btn btn-ghost btn-small" href="/admin/reservations.php?edit=<?= (int) $r['id_reserva'] ?>">Ver<span class="sr-only"> la reserva <?= e($r['codigo_reserva']) ?></span></a>
                             <?php endif; ?>
                         </td>
                     </tr>

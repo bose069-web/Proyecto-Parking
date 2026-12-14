@@ -4,6 +4,9 @@ declare(strict_types=1);
 require_once __DIR__ . '/../../src/bootstrap.php';
 
 Auth::checkAdmin();
+if (!in_array(Auth::rol(), ['SUPERADMIN', 'ADMIN', 'OPERADOR'], true)) {
+    Auth::denegarPermiso('La gestión de clientes es global: tu cuenta no tiene acceso.');
+}
 $idAdmin = (int) Auth::idAdmin();
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && ($_POST['accion'] ?? '') === 'cambiar_estado') {

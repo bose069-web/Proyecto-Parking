@@ -34,6 +34,8 @@ USE tarraco_parkings;
 
 -- Se borran en orden inverso a las dependencias.
 DROP TABLE IF EXISTS REGISTRO_AUDITORIA;
+DROP TABLE IF EXISTS ADMIN_PARKING;
+DROP TABLE IF EXISTS INTENTO_LOGIN;
 DROP TABLE IF EXISTS PAGO;
 DROP TABLE IF EXISTS REGISTRO_ACCESO;
 DROP TABLE IF EXISTS RESERVA;
@@ -295,7 +297,7 @@ CREATE TABLE ADMINISTRADOR (
   nombre         VARCHAR(80)   NOT NULL,
   email          VARCHAR(120)  NOT NULL,
   password_hash  VARCHAR(255)  NOT NULL,
-  rol            ENUM('SUPERADMIN','ADMIN','OPERADOR') NOT NULL DEFAULT 'ADMIN',
+  rol            ENUM('SUPERADMIN','ADMIN','ADMIN_PARKING','AUXILIAR_PARKING','OPERADOR') NOT NULL DEFAULT 'ADMIN',
   activo         TINYINT(1)    NOT NULL DEFAULT 1,
   fecha_alta     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id_admin),
@@ -303,6 +305,29 @@ CREATE TABLE ADMINISTRADOR (
   KEY idx_admin_activo (activo, rol)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   COMMENT='Tabla separada de CLIENTE: un administrador no es un cliente con permisos.';
+
+-- ---------------------------------------------------------------------
+-- 10.b ADMIN_PARKING · parkings que puede gestionar cada administrador
+--
+--  Solo se usa para los roles de ámbito limitado: ADMIN_PARKING (gestiona) y
+--  AUXILIAR_PARKING (consulta y registra accesos). Los roles globales
+--  (SUPERADMIN, ADMIN, OPERADOR) no tienen filas aquí: su ámbito es todo el
+--  sistema. Un administrador de parking sin fila no ve ningún parking.
+-- ---------------------------------------------------------------------
+CREATE TABLE ADMIN_PARKING (
+  id_admin    INT UNSIGNED NOT NULL,
+  id_parking  INT UNSIGNED NOT NULL,
+  fecha_alta  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id_admin, id_parking),
+  KEY idx_admin_parking_parking (id_parking),
+  CONSTRAINT fk_admin_parking_admin
+    FOREIGN KEY (id_admin) REFERENCES ADMINISTRADOR (id_admin)
+    ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT fk_admin_parking_parking
+    FOREIGN KEY (id_parking) REFERENCES PARKING (id_parking)
+    ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  COMMENT='Asignación de parkings a administradores de ámbito limitado.';
 
 -- ---------------------------------------------------------------------
 -- 11. REGISTRO_AUDITORIA · traza de las acciones administrativas
@@ -439,7 +464,21 @@ INSERT INTO ADMINISTRADOR (id_admin, nombre, email, password_hash, rol, activo, 
   (1, 'Administrador Tarraco', 'admin@tarraco.local',
    '$2y$12$aJLXsIuB5ShUgWMwwkSvau.tWF2kuRHdSKnKmZVJS07LGF3agJWka', 'SUPERADMIN', 1, '2026-09-01 08:00:00'),
   (2, 'Operador de tráfico',   'operador@tarraco.local',
-   '$2y$12$IUZ4PJ1StCCnVQZjWuUlpO/C47BoWth39lo/tBZpWFNzSZbQWgIwy', 'OPERADOR', 1, '2026-09-10 08:00:00');
+   '$2y$12$IUZ4PJ1StCCnVQZjWuUlpO/C47BoWth39lo/tBZpWFNzSZbQWgIwy', 'OPERADOR', 1, '2026-09-10 08:00:00'),
+  (3, 'Administrador Parc Central', 'admin.parc@tarraco.local',
+   '$2y$12$0E/NJboNgSgZPp500Z37De7xX6AmdIMHnrr1zT27txcFPg1QhMkKG', 'ADMIN_PARKING', 1, '2026-12-14 09:00:00'),
+  (4, 'Auxiliar Parc Central', 'aux.parc@tarraco.local',
+   '$2y$12$fEDW0ht5ZFNcHAa/gYZRU.jB4Ls38SgyPlJBwIuavpYh6GFn4zq7S', 'AUXILIAR_PARKING', 1, '2026-12-14 09:05:00'),
+  (5, 'Administrador Port Esportiu', 'admin.port@tarraco.local',
+   '$2y$12$wEHMdUuVNylCfofE2EfxauMLueHle2xGCWQc9R.T4c7/pI7R31jnG', 'ADMIN_PARKING', 1, '2026-12-14 09:10:00'),
+  (6, 'Gestor global', 'gestor@tarraco.local',
+   '$2y$12$okpRgVlGa/v67BPtluOm/eldNZ942Dm3fv.MYuqvXjXouC74vNK9C', 'ADMIN', 1, '2026-12-14 09:15:00');
+
+-- Parkings asignados a los administradores de ámbito limitado.
+INSERT INTO ADMIN_PARKING (id_admin, id_parking) VALUES
+  (3, 1),
+  (4, 1),
+  (5, 2);
 
 -- 10 vehículos: dos por cliente ---------------------------------------
 INSERT INTO VEHICULO (id_vehiculo, id_cliente, matricula, marca, modelo, color, tipo_vehiculo, activo) VALUES

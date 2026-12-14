@@ -180,7 +180,7 @@ def main() -> int:
     warnings: list[str] = []
 
     tables = parse_tables(sql)
-    expected = 11
+    expected = 13
     if len(tables) != expected:
         errors.append(f"Se esperaban {expected} tablas y hay {len(tables)}: {sorted(tables)}")
 
@@ -268,7 +268,7 @@ def main() -> int:
                 errors.append(f"{name}.{col}: columna de hardware prohibida por los profesores")
 
     # 7. Recuento mínimo de datos de prueba.
-    minimums = {"PARKING": 3, "TARIFA": 5, "ADMINISTRADOR": 2, "CLIENTE": 5, "VEHICULO": 10, "RESERVA": 20}
+    minimums = {"PARKING": 3, "TARIFA": 5, "ADMINISTRADOR": 6, "ADMIN_PARKING": 3, "CLIENTE": 5, "VEHICULO": 10, "RESERVA": 20}
     for table, minimum in minimums.items():
         if counts.get(table, 0) < minimum:
             errors.append(f"{table}: {counts.get(table, 0)} filas, se esperaban al menos {minimum}")

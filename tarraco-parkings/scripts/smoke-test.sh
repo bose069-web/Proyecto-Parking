@@ -67,8 +67,8 @@ q() {
 }
 
 tablas=$(q "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$DB_NAME' AND table_type='BASE TABLE';")
-# 12 desde el Sprint 3: las 11 del Sprint 2 más INTENTO_LOGIN.
-[[ "$tablas" == "12" ]] && ok "hay 12 tablas" || fallo "hay $tablas tablas, se esperaban 12"
+# 13: las 11 del Sprint 2, INTENTO_LOGIN y ADMIN_PARKING.
+[[ "$tablas" == "13" ]] && ok "hay 13 tablas" || fallo "hay $tablas tablas, se esperaban 13"
 
 # Las 20 del seed son el mínimo. Usar la aplicación crea más, y eso no es un
 # fallo: la prueba solo comprueba que los datos de ejemplo están cargados.

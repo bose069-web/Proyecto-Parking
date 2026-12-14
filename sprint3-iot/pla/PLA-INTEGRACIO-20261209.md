@@ -1,9 +1,15 @@
 # Plan de integración · datos del PC de la compañera y roles por parking
 
 **Sprint 3 (IOT) · ASIX2 0379 · Grupo 6.** Escrito el **09/12/2026**, con menos de una
-hora de clase por delante. **Esto es un plan, no código aplicado:** nada de lo que hay
-aquí está implementado todavía. Sirve para empezar la próxima sesión sin volver a
-decidir lo que ya está decidido.
+hora de clase por delante. **Actualización del 14/12/2026:** los roles por parking de este plan ya están
+implementados y probados (`ADMIN_PARKING`, `AUXILIAR_PARKING`, página de
+administración de cuentas y ámbito en cada consulta; ver `ESTAT.md`). El resto
+del documento —la API para el PC de la compañera, el token de dispositivo y el
+nodo con cámara— sigue siendo un plan.
+
+**Escrito el 09/12/2026 como plan, no código aplicado en su momento:** nada de lo
+que hay aquí estaba implementado todavía. Sirve para empezar la próxima sesión
+sin volver a decidir lo que ya está decidido.
 
 ---
 

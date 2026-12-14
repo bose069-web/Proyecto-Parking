@@ -22,12 +22,12 @@ Las dos indicaciones de los profesores después de la presentación del Sprint 1
 
 ## 2. Vista general
 
-El modelo tiene **11 entidades, 15 relaciones y 15 claves foráneas**. Se organiza en cuatro bloques:
+El modelo tiene **12 entidades, 16 relaciones y 17 claves foráneas**. Se organiza en cuatro bloques:
 
 - **Cuentas:** `CLIENTE`, `VEHICULO`, `METODO_PAGO`.
 - **Oferta:** `PARKING`, `PLAZA`, `TARIFA`.
 - **Operación:** `RESERVA`, `PAGO`, `REGISTRO_ACCESO`.
-- **Gestión:** `ADMINISTRADOR`, `REGISTRO_AUDITORIA`.
+- **Gestión:** `ADMINISTRADOR`, `ADMIN_PARKING`, `REGISTRO_AUDITORIA`.
 
 `RESERVA` es el centro del modelo. Concentra cinco claves foráneas (cliente, vehículo, parking, plaza y tarifa) y de ella cuelgan los pagos y los registros de acceso.
 
@@ -209,11 +209,23 @@ Cuenta del panel de gestión. Es una tabla separada de `CLIENTE` a propósito: u
 | nombre | VARCHAR(80) | | No | Nombre |
 | email | VARCHAR(120) | UQ | No | Usuario |
 | password_hash | VARCHAR(255) | | No | Hash bcrypt |
-| rol | ENUM('SUPERADMIN','ADMIN','OPERADOR') | | No | Nivel |
+| rol | ENUM('SUPERADMIN','ADMIN','ADMIN_PARKING','AUXILIAR_PARKING','OPERADOR') | | No | Nivel y alcance |
 | activo | TINYINT(1) | | No | Baja lógica |
 | fecha_alta | DATETIME | | No | Alta |
 
-### 3.11 REGISTRO_AUDITORIA
+Los roles de ámbito limitado (`ADMIN_PARKING` y `AUXILIAR_PARKING`) se relacionan con sus parkings a través de `ADMIN_PARKING`. Los roles globales (`SUPERADMIN`, `ADMIN`, `OPERADOR`) no tienen filas en esa tabla.
+
+### 3.11 ADMIN_PARKING
+
+Asignación de parkings a un administrador de ámbito limitado. Es la tabla puente de una relación N:M entre `ADMINISTRADOR` y `PARKING`.
+
+| Atributo | Tipo | Clave | Nulo | Para qué |
+|---|---|---|---|---|
+| id_admin | INT UNSIGNED | PK, FK | No | Administrador asignado |
+| id_parking | INT UNSIGNED | PK, FK | No | Parking asignado |
+| fecha_alta | DATETIME | | No | Momento de la asignación |
+
+### 3.12 REGISTRO_AUDITORIA
 
 Traza de las acciones administrativas. Responde a quién cambió qué y cuándo.
 
@@ -252,6 +264,7 @@ La notación es `mínima : máxima` en cada extremo. Una relación `1 : 0..*` si
 | 13 | VEHICULO protagoniza REGISTRO_ACCESO | 0..1 : 0..* | `REGISTRO_ACCESO.id_vehiculo` | Una matrícula desconocida también se registra |
 | 14 | PARKING ocurre en REGISTRO_ACCESO | 1 : 0..* | `REGISTRO_ACCESO.id_parking` | Todo acceso ocurre en un parking |
 | 15 | ADMINISTRADOR ejecuta REGISTRO_AUDITORIA | 0..1 : 0..* | `REGISTRO_AUDITORIA.id_admin` | El sistema también puede dejar traza |
+| 16 | ADMINISTRADOR gestiona PARKING | 0..* : 0..* | `ADMIN_PARKING.id_admin` y `ADMIN_PARKING.id_parking` | Solo para ADMIN_PARKING y AUXILIAR_PARKING; un rol global no tiene filas |
 
 Las relaciones 12 y 13 son opcionales en el lado del acceso porque el sistema registra intentos con matrículas que no existen. Esa es la razón de que `id_vehiculo` y `id_reserva` admitan nulos.
 
@@ -377,7 +390,7 @@ docker compose up -d
 
 | Sprint 1 | Sprint 2 | Motivo |
 |---|---|---|
-| 10 entidades, incluida `DISPOSITIVO` | 11 entidades, sin `DISPOSITIVO` | Los profesores pidieron eliminar todo el hardware |
+| 10 entidades, incluida `DISPOSITIVO` | 12 entidades, sin `DISPOSITIVO` | Los profesores pidieron eliminar todo el hardware |
 | `REGISTRO_ACCESO.id_dispositivo` | No existe | No hay lector físico que identificar |
 | `barrera_abierta` en el acceso | No existe | No se controla ninguna barrera |
 | Sin tabla de administradores | `ADMINISTRADOR` | El panel necesitaba cuentas propias |

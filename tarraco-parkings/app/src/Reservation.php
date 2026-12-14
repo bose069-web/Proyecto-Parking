@@ -405,6 +405,21 @@ final class Reservation
             $sql .= ' AND r.id_parking = :parking';
             $params['parking'] = (int) $filtros['parking'];
         }
+        // Ámbito de un administrador de parking: solo los parkings asignados.
+        // Una lista vacía significa «ninguno», no «todos».
+        if (isset($filtros['parkings']) && is_array($filtros['parkings'])) {
+            $ids = array_values(array_unique(array_map('intval', $filtros['parkings'])));
+            if ($ids === []) {
+                $sql .= ' AND 1 = 0';
+            } else {
+                $ph = [];
+                foreach ($ids as $i => $id) {
+                    $ph[] = ':pk' . $i;
+                    $params['pk' . $i] = $id;
+                }
+                $sql .= ' AND r.id_parking IN (' . implode(', ', $ph) . ')';
+            }
+        }
         if (!empty($filtros['q'])) {
             $sql .= ' AND (r.codigo_reserva LIKE :q OR v.matricula LIKE :q2 OR c.email LIKE :q3)';
             $like = '%' . trim((string) $filtros['q']) . '%';
@@ -592,25 +607,70 @@ final class Reservation
         });
     }
 
-    /** @return array<string,int|float> */
-    public static function adminResumen(): array
+    /**
+     * Resumen del panel de administración. Con `$idParkings` distinto de null
+     * se limita a esos parkings (ámbito de un administrador de parking).
+     *
+     * @param list<int>|null $idParkings
+     */
+    public static function adminResumen(?array $idParkings = null): array
     {
         $pdo = Database::connection();
 
+        $filtro = static function (string $alias) use ($idParkings): array {
+            if ($idParkings === null) {
+                return ['', []];
+            }
+            $ids = array_values(array_unique(array_map('intval', $idParkings)));
+            if ($ids === []) {
+                return [' AND 1 = 0', []];
+            }
+            $ph = [];
+            $params = [];
+            foreach ($ids as $i => $id) {
+                $ph[] = ':pk' . $i;
+                $params['pk' . $i] = $id;
+            }
+
+            return [' AND ' . $alias . '.id_parking IN (' . implode(', ', $ph) . ')', $params];
+        };
+
         $porEstado = [];
-        foreach ($pdo->query('SELECT estado, COUNT(*) AS total FROM RESERVA GROUP BY estado')->fetchAll() as $row) {
+        [$where, $params] = $filtro('r');
+        $stmt = $pdo->prepare(
+            'SELECT r.estado, COUNT(*) AS total FROM RESERVA r WHERE 1 = 1' . $where . ' GROUP BY r.estado'
+        );
+        $stmt->execute($params);
+        foreach ($stmt->fetchAll() as $row) {
             $porEstado[$row['estado']] = (int) $row['total'];
         }
 
-        $ingresos = (float) $pdo->query(
-            "SELECT COALESCE(SUM(importe), 0) FROM PAGO WHERE estado = 'CONFIRMADO'"
-        )->fetchColumn();
+        [$where, $params] = $filtro('r');
+        $stmt = $pdo->prepare(
+            "SELECT COALESCE(SUM(p.importe), 0)
+               FROM PAGO p
+               JOIN RESERVA r ON r.id_reserva = p.id_reserva
+              WHERE p.estado = 'CONFIRMADO'" . $where
+        );
+        $stmt->execute($params);
+        $ingresos = (float) $stmt->fetchColumn();
 
-        $hoy = (int) $pdo->query(
-            'SELECT COUNT(*) FROM RESERVA WHERE DATE(fecha_hora_entrada_prevista) = CURDATE()'
-        )->fetchColumn();
+        [$where, $params] = $filtro('r');
+        $stmt = $pdo->prepare(
+            'SELECT COUNT(*) FROM RESERVA r
+              WHERE DATE(r.fecha_hora_entrada_prevista) = CURDATE()' . $where
+        );
+        $stmt->execute($params);
+        $hoy = (int) $stmt->fetchColumn();
 
-        $clientes = (int) $pdo->query("SELECT COUNT(*) FROM CLIENTE WHERE estado = 'ACTIVO'")->fetchColumn();
+        if ($idParkings === null) {
+            $clientes = (int) $pdo->query("SELECT COUNT(*) FROM CLIENTE WHERE estado = 'ACTIVO'")->fetchColumn();
+        } else {
+            [$where, $params] = $filtro('r');
+            $stmt = $pdo->prepare('SELECT COUNT(DISTINCT r.id_cliente) FROM RESERVA r WHERE 1 = 1' . $where);
+            $stmt->execute($params);
+            $clientes = (int) $stmt->fetchColumn();
+        }
 
         return [
             'por_estado' => $porEstado,

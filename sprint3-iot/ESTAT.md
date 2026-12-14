@@ -793,3 +793,62 @@ Segunda pasada del día, sin placa (se sigue usando el simulador de barrera).
 
 Sigue pendiente lo mismo que antes: re-verificar la placa física con
 MicroPython 1.29.0 (LED, servo, TLS y una orden desde la web).
+
+---
+
+## Roles intermedios y ámbito por parking (14/12/2026, noche)
+
+Implementado lo que el plan de integración del 9/12 dejaba como idea. La
+aplicación pasa de tres roles (dos con los mismos permisos) a cinco, con
+alcance comprobado en el servidor en cada acción.
+
+| Rol | Alcance | Permisos |
+|---|---|---|
+| `SUPERADMIN` | Todo | Todo; además **Administradores** (`admin/admins.php`) para crear, editar, activar/desactivar cuentas y asignar parkings |
+| `ADMIN` | Todo | Parkings, reservas, clientes, accesos y auditoría; no gestiona cuentas de administración |
+| `ADMIN_PARKING` | Parkings asignados | Edita sus parkings (datos, plazas, tarifas), edita y cancela sus reservas, registra accesos y ve su auditoría |
+| `AUXILIAR_PARKING` | Parkings asignados | Consulta sus parkings, reservas y auditoría; registra entradas y salidas; no modifica parkings ni cancela reservas |
+| `OPERADOR` | Todo, solo lectura | Consulta parkings, reservas, clientes y auditoría; no escribe ni registra accesos |
+
+### Qué se añadió
+
+- `db/init.sql`: `ADMINISTRADOR.rol` con los cinco valores, tabla
+  `ADMIN_PARKING (id_admin, id_parking)` con claves foráneas y cuatro cuentas de
+  laboratorio: `admin.parc@tarraco.local` / `AdminParc1234` (ADMIN_PARKING,
+  Parc Central), `aux.parc@tarraco.local` / `AuxParc1234` (AUXILIAR_PARKING,
+  Parc Central), `admin.port@tarraco.local` / `AdminPort1234` (ADMIN_PARKING,
+  Port Esportiu) y `gestor@tarraco.local` / `Gestor1234` (ADMIN).
+- `db/migracion-roles-20261214.sql`: idempotente; aplicada en la VM.
+- `app/src/Auth.php`: `rol()`, `esGlobal()`, `esSuperadmin()`,
+  `parkingsPermitidos()`, `tieneParking()`, `puedeGestionarParking()`,
+  `puedeEditarReservas()`, `puedeRegistrarAcceso()` y `denegarPermiso()`. El
+  rol se refresca de la base en cada petición (`checkAdmin()`).
+- `app/src/Administrator.php`: alta, edición, validación y asignación de
+  parkings de cuentas de administración. Impide cambiarse el rol o
+  desactivarse a uno mismo y dejar el sistema sin ningún SUPERADMIN activo.
+- `app/public/admin/admins.php`: página nueva solo para SUPERADMIN.
+- `admin/index.php`, `admin/parkings.php`, `admin/reservations.php`,
+  `admin/users.php`, `admin/audit.php`, `access-control.php`, `templates/nav.php`:
+  listas, botones, enlaces y consultas filtrados por el ámbito; `users.php` es
+  solo para roles globales; el operador ya no puede registrar accesos; los
+  roles sin escritura ven las pantallas en modo consulta.
+- `app/src/Reservation.php`, `AccessControl.php`, `Audit.php`: filtros por
+  lista de parkings (`adminList`, `adminResumen`, `historial`, `recientes`).
+- `tests/e2e_client.py`: **93/93** (29 comprobaciones nuevas de roles y una
+  sección 10). `scripts/smoke-test.sh`: **26/26** con 13 tablas.
+- Documentación: `MODELO_LOGICO.md` (ADMIN_PARKING y relación 16),
+  `MANUAL_USUARIO.md` (§4.7), `MANUAL_TECNICO.md`, `usabilidad.md`, README.
+
+### Medido en la VM (14/12/2026, noche)
+
+- `tests/e2e_client.py`: **93/93**.
+- A mano: `admin.parc` solo ve Parc Central, no puede crear parkings, no puede
+  modificar Port Esportiu, no entra en Clientes ni Administradores; puede
+  registrar entradas/salidas y cancelar reservas de Parc Central. `aux.parc`
+  registra accesos en Parc Central pero no edita parkings ni cancela reservas.
+  `admin.port` gestiona Port Esportiu y no ve Parc Central. `operador` consulta
+  todo sin formularios. `gestor` (ADMIN) edita cualquier parking pero no entra
+  en Administradores. `admin` (SUPERADMIN) crea un auxiliar de un parking, el
+  nuevo solo ve su parking y al desactivarlo ya no entra. La auditoría de
+  `admin.parc` solo muestra filas de Parc Central (sin `TARIFA` de otro
+  parking).

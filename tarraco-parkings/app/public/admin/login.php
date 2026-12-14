@@ -61,8 +61,11 @@ render_header('Acceso de administración', '', true);
 
     <div class="note" style="margin-top:1rem;">
         <strong>Credenciales de prueba.</strong><br>
-        <span class="mono">admin@tarraco.local</span> / <span class="mono">Admin1234</span><br>
-        <span class="mono">operador@tarraco.local</span> / <span class="mono">Oper1234</span>
+        <span class="mono">admin@tarraco.local</span> / <span class="mono">Admin1234</span> · Superadministrador<br>
+        <span class="mono">gestor@tarraco.local</span> / <span class="mono">Gestor1234</span> · Administrador global<br>
+        <span class="mono">admin.parc@tarraco.local</span> / <span class="mono">AdminParc1234</span> · Administrador de Parc Central<br>
+        <span class="mono">aux.parc@tarraco.local</span> / <span class="mono">AuxParc1234</span> · Auxiliar de Parc Central<br>
+        <span class="mono">operador@tarraco.local</span> / <span class="mono">Oper1234</span> · Operador (solo consulta)
     </div>
 
     <p class="parking-meta" style="margin-top:1rem;">

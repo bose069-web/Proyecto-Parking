@@ -369,7 +369,13 @@ final class AccessControl
         return $resultado;
     }
 
-    public static function historial(?int $idParking = null, int $limit = 100): array
+    /**
+     * Historial de accesos. Con `$idParkings` distinto de null se limita a
+     * esos parkings (ámbito de un administrador de parking).
+     *
+     * @param list<int>|null $idParkings
+     */
+    public static function historial(?int $idParking = null, int $limit = 100, ?array $idParkings = null): array
     {
         $sql = 'SELECT a.*, p.nombre AS parking_nombre, v.marca, v.modelo
                   FROM REGISTRO_ACCESO a
@@ -381,6 +387,20 @@ final class AccessControl
         if ($idParking !== null) {
             $sql .= ' AND a.id_parking = :parking';
             $params['parking'] = $idParking;
+        }
+
+        if ($idParkings !== null) {
+            $ids = array_values(array_unique(array_map('intval', $idParkings)));
+            if ($ids === []) {
+                $sql .= ' AND 1 = 0';
+            } else {
+                $ph = [];
+                foreach ($ids as $i => $id) {
+                    $ph[] = ':pk' . $i;
+                    $params['pk' . $i] = $id;
+                }
+                $sql .= ' AND a.id_parking IN (' . implode(', ', $ph) . ')';
+            }
         }
 
         $sql .= ' ORDER BY a.fecha_hora DESC LIMIT ' . max(1, min(500, $limit));

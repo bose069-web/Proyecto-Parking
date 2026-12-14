@@ -228,9 +228,17 @@ gunzip -c backups/tarraco_20261122_180000.sql.gz \
   `ENT_QUOTES`.
 - **Autorización:** las páginas de cliente llaman a `Auth::checkAuth()` y las
   de administración a `Auth::checkAdmin()`. Son dos sesiones separadas.
-- **Roles:** `Auth::requireRole()` exige `SUPERADMIN` o `ADMIN` para modificar
-  parkings, cancelar reservas y activar o desactivar clientes. Un `OPERADOR`
-  solo consulta.
+- **Roles:** `Auth::requireRole()` y los ayudantes de `Auth` aplican cinco
+  niveles. `SUPERADMIN` lo puede todo, incluida la gestión de cuentas de
+  administración (`admin/admins.php`). `ADMIN` es administrador global, sin
+  cuentas de administración. `ADMIN_PARKING` solo gestiona los parkings que
+  tiene asignados en `ADMIN_PARKING` (datos del parking, plazas, tarifas,
+  reservas y accesos). `AUXILIAR_PARKING` consulta sus parkings y reservas, ve
+  su auditoría y registra entradas y salidas, pero no modifica parkings ni
+  cancela reservas. `OPERADOR` solo consulta en todo el sistema. El ámbito se
+  comprueba en el servidor en cada acción (`Auth::tieneParking()`,
+  `puedeGestionarParking()`, `puedeEditarReservas()`, `puedeRegistrarAcceso()`);
+  las listas, el panel y la auditoría se filtran por los parkings asignados.
 - **Control de acceso:** el simulador exige sesión iniciada, porque escribe en
   `RESERVA`, `PLAZA` y `PAGO`. Un cliente solo puede mover matrículas de su
   cuenta; el administrador, cualquiera.
@@ -533,10 +541,10 @@ de `src/` y pinta.
 | Archivo | Qué comprueba o genera |
 |---|---|
 | `tests/pricing_test.php` | 22 comprobaciones del cálculo y del exceso, sin base de datos |
-| `tests/check_schema.py` | 11 tablas, 15 claves foráneas y las filas de semilla de `db/init.sql` |
-| `tests/check_sql_params.php` | 99 consultas: cada marcador con nombre tiene su parámetro |
-| `tests/check_links.py` | 96 referencias internas de la aplicación y la documentación |
-| `tests/e2e_client.py` | 53 comprobaciones de extremo a extremo contra la aplicación en marcha |
+| `tests/check_schema.py` | 13 tablas, 17 claves foráneas y las filas de semilla de `db/init.sql` |
+| `tests/check_sql_params.php` | 120 consultas: cada marcador con nombre tiene su parámetro |
+| `tests/check_links.py` | 102 referencias internas de la aplicación y la documentación |
+| `tests/e2e_client.py` | 93 comprobaciones de extremo a extremo contra la aplicación en marcha |
 | `tools/empaqueta.py` | El ZIP de entrega, con la raíz y las exclusiones correctas |
 | `tools/gen-modelo.mjs` | Los diagramas E/R en SVG y `.dot` |
 | `tools/gen-presentacion.py` | Las 18 diapositivas y su PDF |

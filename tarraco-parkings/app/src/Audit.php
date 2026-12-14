@@ -42,6 +42,9 @@ final class Audit
         $sql = 'SELECT a.*, ad.nombre AS admin_nombre, ad.email AS admin_email
                   FROM REGISTRO_AUDITORIA a
                   LEFT JOIN ADMINISTRADOR ad ON ad.id_admin = a.id_admin
+                  LEFT JOIN RESERVA r_aud ON a.tabla_afectada = \'RESERVA\' AND r_aud.id_reserva = a.registro_id
+                  LEFT JOIN PLAZA pl_aud ON a.tabla_afectada = \'PLAZA\' AND pl_aud.id_plaza = a.registro_id
+                  LEFT JOIN TARIFA t_aud ON a.tabla_afectada = \'TARIFA\' AND t_aud.id_tarifa = a.registro_id
                  WHERE 1 = 1';
         $params = [];
 
@@ -52,6 +55,36 @@ final class Audit
         if (($filtros['accion'] ?? '') !== '') {
             $sql .= ' AND a.accion = :accion';
             $params['accion'] = (string) $filtros['accion'];
+        }
+
+        // Ámbito por parking: una fila de auditoría pertenece a un parking si
+        // la tabla afectada es PARKING (registro_id), o si es RESERVA, PLAZA
+        // o TARIFA y su fila apunta a un parking de la lista. Las acciones
+        // sobre CLIENTE o ADMINISTRADOR no son de ningún parking y no se
+        // muestran a un administrador de ámbito limitado.
+        if (isset($filtros['parkings']) && is_array($filtros['parkings'])) {
+            $ids = array_values(array_unique(array_map('intval', $filtros['parkings'])));
+            if ($ids === []) {
+                $sql .= ' AND 1 = 0';
+            } else {
+                $condiciones = [];
+                $grupos = [
+                    ['a.tabla_afectada = \'PARKING\' AND a.registro_id', 'a.registro_id'],
+                    ['a.tabla_afectada = \'RESERVA\' AND r_aud.id_parking', 'r_aud.id_parking'],
+                    ['a.tabla_afectada = \'PLAZA\' AND pl_aud.id_parking', 'pl_aud.id_parking'],
+                    ['a.tabla_afectada = \'TARIFA\' AND t_aud.id_parking', 't_aud.id_parking'],
+                ];
+                foreach ($grupos as $gi => [$prefijo, $columna]) {
+                    $ph = [];
+                    foreach ($ids as $i => $id) {
+                        $nombre = 'ap' . $gi . '_' . $i;
+                        $ph[] = ':' . $nombre;
+                        $params[$nombre] = $id;
+                    }
+                    $condiciones[] = '(' . $prefijo . ' IN (' . implode(', ', $ph) . '))';
+                }
+                $sql .= ' AND (' . implode(' OR ', $condiciones) . ')';
+            }
         }
 
         // Por fecha y no por id: los datos de ejemplo y las cargas masivas

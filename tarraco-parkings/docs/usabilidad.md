@@ -220,3 +220,42 @@ Comprobado en la VM el 14/12/2026:
   **Mi panel** y **Mis reservas**, y la barrera avisada.
 - `scripts/smoke-test.sh`: **26/26**. `php -l` sin errores en los ocho PHP
   tocados. `revisa-usabilidad.py`: 0 hallazgos por corregir.
+
+## Actualización 14/12/2026 (noche) · roles intermedios
+
+El panel de gestión tenía tres roles, pero `SUPERADMIN` y `ADMIN` hacían
+exactamente lo mismo y ninguno estaba limitado a un parking. Se añaden dos
+roles intermedios y una página de administración de cuentas:
+
+- `ADMIN_PARKING`: administra solo los parkings que tiene asignados (datos,
+  plazas, tarifas, reservas, accesos y auditoría de esos parkings).
+- `AUXILIAR_PARKING`: consulta sus parkings y reservas, ve su auditoría y
+  registra entradas y salidas en el control de acceso, sin modificar parkings
+  ni cancelar reservas.
+- `OPERADOR` queda como solo consulta global; ya no puede registrar accesos.
+- `SUPERADMIN` gestiona las cuentas de administración en **Administradores**
+  (`admin/admins.php`); `ADMIN` es el administrador global y no entra ahí.
+
+En las pantallas:
+
+- El menú muestra el rol de la persona conectada y solo enseña **Clientes** a
+  los roles globales y **Administradores** al superadministrador.
+- Parkings y reservas filtran por los parkings asignados; donde no se puede
+  escribir, los formularios y botones desaparecen y aparece una nota de «solo
+  consulta».
+- La auditoría se filtra a los parkings asignados: no se ven acciones de
+  parkings ajenos ni de tablas sin parking.
+- En control de acceso, el operador ve el historial sin formulario; un
+  administrador o auxiliar de parking solo puede registrar movimientos en sus
+  parkings.
+
+Cuentas de prueba nuevas: `admin.parc@tarraco.local` / `AdminParc1234`
+(administrador de Parc Central), `aux.parc@tarraco.local` / `AuxParc1234`
+(auxiliar de Parc Central), `admin.port@tarraco.local` / `AdminPort1234`
+(administrador de Port Esportiu) y `gestor@tarraco.local` / `Gestor1234`
+(administrador global). `db/migracion-roles-20261214.sql` es idempotente.
+
+Comprobado en la VM el 14/12/2026: `tests/e2e_client.py` **93/93** (29
+comprobaciones nuevas de roles), con denegaciones efectivas por servidor en
+cada caso; `scripts/smoke-test.sh` **26/26**. `php -l` sin errores y
+`revisa-usabilidad.py` sin hallazgos.

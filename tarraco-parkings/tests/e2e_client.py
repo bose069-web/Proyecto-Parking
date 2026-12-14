@@ -96,6 +96,17 @@ def registrar_cliente(s, base: str, email: str, clave: str) -> None:
     check("el registro crea la cuenta", "Cuenta creada" in r.text or "Entrar" in r.text)
 
 
+def login_admin(base: str, email: str, clave: str):
+    """Devuelve (sesión, respuesta) tras entrar por el login de administración."""
+    sesion = requests.Session()
+    sesion.verify = False
+    r = sesion.get(base + "/admin/login.php", timeout=15)
+    r = sesion.post(base + "/admin/login.php",
+                    data={"email": email, "password": clave, "_csrf": csrf(r.text)},
+                    timeout=15, allow_redirects=False)
+    return sesion, r
+
+
 def alta_vehiculo(s, base: str, matricula: str) -> None:
     """Añade un vehículo a la cuenta recién creada."""
     r = s.get(base + "/vehicles.php", timeout=15)
@@ -506,6 +517,152 @@ def main() -> int:
     check("expone reservas activas", "tarraco_reservas_activas" in r.text)
     check("expone contadores HTTP", "tarraco_http_requests_total" in r.text)
     check("expone ingresos", "tarraco_ingresos_confirmados" in r.text)
+
+    # ------------------------------------------------ 10. roles intermedios
+    print("\n10. Roles intermedios")
+
+    # ADMIN_PARKING: solo su parking, sin clientes globales ni cuentas admin.
+    s_par, r = login_admin(base, "admin.parc@tarraco.local", "AdminParc1234")
+    check("el administrador de Parc Central entra", r.status_code == 303,
+          f"rebut {r.status_code}")
+    r = s_par.get(base + "/admin/index.php", timeout=15)
+    check("el panel del administrador de parking está limitado a su parking",
+          "Parc Central" in r.text and "Port Esportiu" not in r.text)
+    r = s_par.get(base + "/admin/parkings.php", timeout=15)
+    check("el administrador de parking solo ve su parking",
+          "Parc Central" in r.text and "Port Esportiu" not in r.text
+          and "Nuevo parking" not in r.text)
+    r = s_par.get(base + "/admin/users.php", timeout=15, allow_redirects=True)
+    check("el administrador de parking no gestiona clientes globales",
+          "no tiene acceso" in r.text)
+    r = s_par.get(base + "/admin/admins.php", timeout=15, allow_redirects=True)
+    check("el administrador de parking no gestiona cuentas de administración",
+          "Solo un superadministrador" in r.text)
+
+    r = s_par.get(base + "/admin/parkings.php", timeout=15)
+    t_par = csrf(r.text)
+    r = s_par.post(base + "/admin/parkings.php",
+                   data={"accion": "crear", "nombre": "No permitido",
+                         "direccion": "Calle de Prueba, 9", "ciudad": "Tarragona",
+                         "capacidad_total": "2", "precio_hora": "1.50",
+                         "modo_horario": "24h", "activo": "1", "_csrf": t_par},
+                   timeout=15, allow_redirects=True)
+    check("el administrador de parking no puede crear parkings",
+          "Solo un administrador global" in r.text)
+
+    r = s_par.get(base + "/admin/parkings.php", timeout=15)
+    r = s_par.post(base + "/admin/parkings.php",
+                   data={"accion": "actualizar", "id_parking": "2",
+                         "nombre": "Port Esportiu HACK", "direccion": "Moll de Llevant, s/n",
+                         "ciudad": "Tarragona", "capacidad_total": "12",
+                         "modo_horario": "24h", "activo": "1", "_csrf": t_par},
+                   timeout=15, allow_redirects=True)
+    check("el administrador de parking no puede modificar otro parking",
+          "no está asignado" in r.text and "Port Esportiu HACK" not in r.text)
+
+    r = s_par.get(base + "/admin/audit.php", timeout=15)
+    tb = re.search(r"<tbody>(.*?)</tbody>", r.text, re.S)
+    tb = tb.group(1) if tb else ""
+    check("la auditoría del administrador de parking solo muestra sus parkings",
+          "RESERVA" in tb and "TARIFA" not in tb)
+
+    # AUXILIAR_PARKING: consulta y registra accesos en su parking, no edita.
+    s_aux, r = login_admin(base, "aux.parc@tarraco.local", "AuxParc1234")
+    check("el auxiliar de Parc Central entra", r.status_code == 303,
+          f"rebut {r.status_code}")
+    r = s_aux.get(base + "/admin/parkings.php?edit=1", timeout=15)
+    check("el auxiliar ve el parking en solo consulta",
+          "solo consulta" in r.text.lower() and 'value="actualizar"' not in r.text)
+    r = s_aux.get(base + "/admin/reservations.php", timeout=15)
+    check("el auxiliar no ve botones de editar ni cancelar reservas",
+          "Editar" not in r.text and 'data-confirm="¿Cancelar la reserva' not in r.text)
+    r = s_aux.get(base + "/access-control.php?parking=1", timeout=15)
+    check("el auxiliar tiene el formulario de acceso de su parking",
+          'action="/access-control.php"' in r.text and "Port Esportiu" not in r.text)
+    r = s_aux.get(base + "/access-control.php?parking=2", timeout=15)
+    check("el auxiliar no ve otros parkings en control de acceso",
+          "Port Esportiu" not in r.text)
+
+    # OPERADOR: solo consulta, ni edita parkings ni registra accesos.
+    s_ope, r = login_admin(base, "operador@tarraco.local", "Oper1234")
+    check("el operador entra", r.status_code == 303, f"rebut {r.status_code}")
+    r = s_ope.get(base + "/admin/parkings.php?edit=1", timeout=15)
+    check("el operador no tiene formulario de edición de parkings",
+          "solo consulta" in r.text.lower() and 'value="actualizar"' not in r.text)
+    r = s_ope.get(base + "/access-control.php?parking=1", timeout=15)
+    check("el operador ve el control de acceso sin formulario",
+          'action="/access-control.php"' not in r.text and "Solo consulta" in r.text)
+    r = s_ope.get(base + "/admin/users.php", timeout=15)
+    check("el operador puede consultar clientes",
+          r.status_code == 200 and "Clientes" in r.text)
+
+    # ADMIN global: trabaja en todos los parkings, pero no gestiona cuentas.
+    s_ges, r = login_admin(base, "gestor@tarraco.local", "Gestor1234")
+    check("el administrador global entra", r.status_code == 303, f"rebut {r.status_code}")
+    r = s_ges.get(base + "/admin/admins.php", timeout=15, allow_redirects=True)
+    check("el administrador global no gestiona cuentas de administración",
+          "Solo un superadministrador" in r.text)
+    r = s_ges.get(base + "/admin/parkings.php?edit=1", timeout=15)
+    check("el administrador global puede editar cualquier parking",
+          'value="actualizar"' in r.text)
+
+    # SUPERADMIN: gestiona las cuentas de administración.
+    s_sup, r = login_admin(base, args.admin, args.clave_admin)
+    r = s_sup.get(base + "/admin/admins.php", timeout=15)
+    check("el superadministrador ve las cuentas de administración",
+          r.status_code == 200 and "admin.parc@tarraco.local" in r.text
+          and "aux.parc@tarraco.local" in r.text)
+    t_sup = csrf(r.text)
+    r = s_sup.post(base + "/admin/admins.php",
+                   data={"accion": "crear", "nombre": "Sin Parking",
+                         "email": f"e2e.sinpark.{int(time.time())}@tarraco.local",
+                         "rol": "ADMIN_PARKING", "password": "PruebaRol1234",
+                         "activo": "1", "_csrf": t_sup},
+                   timeout=15, allow_redirects=True)
+    check("no se crea un administrador de parking sin parking asignado",
+          "al menos un parking" in r.text.lower())
+
+    rol_email = f"e2e.aux.{int(time.time())}@tarraco.local"
+    r = s_sup.get(base + "/admin/admins.php", timeout=15)
+    t_sup = csrf(r.text)
+    r = s_sup.post(base + "/admin/admins.php",
+                   data={"accion": "crear", "nombre": "Auxiliar E2E",
+                         "email": rol_email, "rol": "AUXILIAR_PARKING",
+                         "password": "PruebaRol1234", "parkings[]": ["2"],
+                         "activo": "1", "_csrf": t_sup},
+                   timeout=15, allow_redirects=True)
+    check("el superadministrador crea un auxiliar de un parking",
+          "Cuenta de administración creada" in r.text)
+    m = re.search(r"/admin/admins\.php\?edit=(\d+)", r.url or "")
+    id_admin_nuevo = m.group(1) if m else None
+    check("la cuenta nueva tiene identificador", id_admin_nuevo is not None)
+
+    if id_admin_nuevo:
+        r = s_sup.get(f"{base}/admin/admins.php?edit={id_admin_nuevo}", timeout=15)
+        check("el formulario guarda el rol y el parking asignado",
+              'value="AUXILIAR_PARKING" selected' in r.text
+              and bool(re.search(r'name="parkings\[\]" value="2"\s+checked', r.text))
+              and not bool(re.search(r'name="parkings\[\]" value="1"\s+checked', r.text)))
+
+        s_new, r = login_admin(base, rol_email, "PruebaRol1234")
+        check("el auxiliar nuevo puede entrar", r.status_code == 303, f"rebut {r.status_code}")
+        r = s_new.get(base + "/admin/parkings.php", timeout=15)
+        check("el auxiliar nuevo solo ve el parking asignado",
+              "Port Esportiu" in r.text and "Parc Central" not in r.text)
+
+        r = s_sup.get(base + "/admin/admins.php", timeout=15)
+        t_sup = csrf(r.text)
+        r = s_sup.post(base + "/admin/admins.php",
+                       data={"accion": "actualizar", "id_admin": id_admin_nuevo,
+                             "nombre": "Auxiliar E2E", "email": rol_email,
+                             "rol": "AUXILIAR_PARKING", "parkings[]": ["2"],
+                             "_csrf": t_sup},
+                       timeout=15, allow_redirects=True)
+        check("el superadministrador desactiva la cuenta",
+              "actualizada" in r.text)
+        s_off, r = login_admin(base, rol_email, "PruebaRol1234")
+        check("una cuenta de administración desactivada no entra",
+              r.status_code != 303, f"rebut {r.status_code}")
 
     print(f"\nRESULTADO: {OK}/{OK + FALLOS} comprobaciones correctas.")
     return 0 if FALLOS == 0 else 1

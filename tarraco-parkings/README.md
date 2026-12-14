@@ -20,7 +20,7 @@ docker compose up -d --build
 ```
 
 La primera vez tarda un par de minutos: descarga las imágenes, crea la base de
-datos con las 11 tablas y carga los datos de prueba.
+datos con las 13 tablas y carga los datos de prueba.
 
 | Servicio | URL | Credenciales |
 |---|---|---|
@@ -29,6 +29,11 @@ datos con las 11 tablas y carga los datos de prueba.
 | phpMyAdmin | http://localhost:8080/ | usuario `tarraco`, contraseña de `.env` |
 | Prometheus | http://localhost:9090/ | sin autenticación |
 | Grafana | http://localhost:3000/ | `admin` / la de `.env` |
+
+El panel tiene cinco roles (`SUPERADMIN`, `ADMIN`, `ADMIN_PARKING`,
+`AUXILIAR_PARKING` y `OPERADOR`); los de parking solo ven los parkings que
+tienen asignados. Cuentas de prueba y detalle de permisos en
+`docs/MANUAL_USUARIO.md` (§2.3 y §4.7).
 
 El certificado es autofirmado. El navegador avisará la primera vez: es lo
 esperado. Se puede aceptar la excepción o confiar en él:
@@ -129,7 +134,7 @@ Sin Docker, lo que se puede comprobar de verdad:
 ```bash
 php tests/pricing_test.php          # 22 comprobaciones del cálculo económico
 php tests/check_sql_params.php      # marcadores SQL y parámetros cuadran
-python3 tests/check_schema.py       # 11 tablas, FKs e índices coherentes
+python3 tests/check_schema.py       # 13 tablas, FKs e índices coherentes
 python3 tests/check_links.py        # enlaces y assets internos
 python3 tools/verifica-sintaxis.py  # estructura de los PHP, si no hay php -l
 python3 tools/revisa-usabilidad.py  # etiquetas, enlaces y fechas de las vistas

@@ -7,6 +7,18 @@ declare(strict_types=1);
  */
 final class Auth
 {
+    /** Roles de administración, de mayor a menor alcance. */
+    public const ROLES = [
+        'SUPERADMIN',
+        'ADMIN',
+        'ADMIN_PARKING',
+        'AUXILIAR_PARKING',
+        'OPERADOR',
+    ];
+
+    /** Roles que pueden gestionar parkings y reservas de todo el sistema. */
+    private const GLOBALES = ['SUPERADMIN', 'ADMIN'];
+
     /**
      * Motivo por el que ahora mismo no se puede intentar entrar, o null si se
      * puede. Se mira antes de tocar la base de usuarios: si la cuenta está
@@ -142,6 +154,129 @@ final class Auth
         return isset($_SESSION['admin']['id']) ? (int) $_SESSION['admin']['id'] : null;
     }
 
+    /** Rol de la sesión de administración, o cadena vacía si no hay sesión. */
+    public static function rol(): string
+    {
+        return (string) (self::admin()['rol'] ?? '');
+    }
+
+    public static function esSuperadmin(): bool
+    {
+        return self::rol() === 'SUPERADMIN';
+    }
+
+    /** Roles con alcance sobre todos los parkings (SUPERADMIN y ADMIN). */
+    public static function esGlobal(): bool
+    {
+        return in_array(self::rol(), self::GLOBALES, true);
+    }
+
+    /** Nombre legible de un rol para menús y avisos. */
+    public static function etiquetaRol(?string $rol = null): string
+    {
+        $rol ??= self::rol();
+        return [
+            'SUPERADMIN'       => 'Superadministrador',
+            'ADMIN'            => 'Administrador global',
+            'ADMIN_PARKING'    => 'Administrador de parking',
+            'AUXILIAR_PARKING' => 'Auxiliar de parking',
+            'OPERADOR'         => 'Operador (solo consulta)',
+        ][$rol] ?? $rol;
+    }
+
+    /**
+     * Parkings a los que llega el administrador actual.
+     *
+     * Devuelve null cuando su ámbito es todo el sistema (SUPERADMIN, ADMIN y
+     * OPERADOR, que es de solo consulta global). Para ADMIN_PARKING y
+     * AUXILIAR_PARKING devuelve la lista de ids asignados; una lista vacía
+     * significa que no tiene ninguno asignado y no ve nada.
+     *
+     * @return list<int>|null
+     */
+    public static function parkingsPermitidos(): ?array
+    {
+        if (self::admin() === null) {
+            return [];
+        }
+        if (self::esGlobal() || self::rol() === 'OPERADOR') {
+            return null;
+        }
+
+        $idAdmin = self::idAdmin();
+        if ($idAdmin === null) {
+            return [];
+        }
+
+        static $cache = [];
+        if (!array_key_exists($idAdmin, $cache)) {
+            $stmt = Database::connection()->prepare(
+                'SELECT id_parking FROM ADMIN_PARKING WHERE id_admin = :id ORDER BY id_parking'
+            );
+            $stmt->execute(['id' => $idAdmin]);
+            $cache[$idAdmin] = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+        }
+
+        return $cache[$idAdmin];
+    }
+
+    public static function tieneParking(int $idParking): bool
+    {
+        $permitidos = self::parkingsPermitidos();
+
+        return $permitidos === null || in_array($idParking, $permitidos, true);
+    }
+
+    /**
+     * Puede modificar un parking (datos, plazas, tarifas): SUPERADMIN y ADMIN
+     * en todos; ADMIN_PARKING solo en los que tiene asignados. AUXILIAR_PARKING
+     * y OPERADOR no modifican.
+     */
+    public static function puedeGestionarParking(int $idParking): bool
+    {
+        if (in_array(self::rol(), self::GLOBALES, true)) {
+            return true;
+        }
+        if (self::rol() === 'ADMIN_PARKING') {
+            return self::tieneParking($idParking);
+        }
+
+        return false;
+    }
+
+    /** Indica si el rol actual puede moderar/editar reservas. */
+    public static function puedeEditarReservas(): bool
+    {
+        return in_array(self::rol(), ['SUPERADMIN', 'ADMIN', 'ADMIN_PARKING'], true);
+    }
+
+    /**
+     * Puede registrar entradas y salidas en el control de acceso del parking.
+     * Los clientes usan el scope por cliente (solo sus vehículos); esto es para
+     * cuentas de administración. OPERADOR es solo consulta.
+     */
+    public static function puedeRegistrarAcceso(int $idParking): bool
+    {
+        if (in_array(self::rol(), self::GLOBALES, true)) {
+            return true;
+        }
+        if (in_array(self::rol(), ['ADMIN_PARKING', 'AUXILIAR_PARKING'], true)) {
+            return self::tieneParking($idParking);
+        }
+
+        return false;
+    }
+
+    /** Busca a un administrador por identificador. */
+    public static function findAdmin(int $id): ?array
+    {
+        $stmt = Database::connection()->prepare('SELECT * FROM ADMINISTRADOR WHERE id_admin = :id LIMIT 1');
+        $stmt->execute(['id' => $id]);
+        $row = $stmt->fetch();
+
+        return $row ?: null;
+    }
+
     public static function checkAuth(): void
     {
         $id = self::idCliente();
@@ -171,15 +306,34 @@ final class Auth
         }
 
         $stmt = Database::connection()->prepare(
-            'SELECT activo FROM ADMINISTRADOR WHERE id_admin = :id LIMIT 1'
+            'SELECT activo, rol, nombre FROM ADMINISTRADOR WHERE id_admin = :id LIMIT 1'
         );
         $stmt->execute(['id' => $id]);
+        $fila = $stmt->fetch();
 
-        if ((int) $stmt->fetchColumn() !== 1) {
+        if (!$fila || (int) $fila['activo'] !== 1) {
             unset($_SESSION['admin']);
             flash('warning', 'Esta cuenta de administración está desactivada.');
             redirect('/admin/login.php');
         }
+
+        // Se refresca el rol en la sesión en cada petición: si un SUPERADMIN
+        // lo cambia, el efecto es inmediato sin obligar a volver a entrar.
+        $_SESSION['admin']['rol'] = (string) $fila['rol'];
+        $_SESSION['admin']['nombre'] = (string) $fila['nombre'];
+    }
+
+    /** Deniega la acción con un aviso y vuelve al panel. */
+    public static function denegarPermiso(string $mensaje = 'Tu cuenta no tiene permisos para esta acción.'): never
+    {
+        Security::evento('permiso_denegado', [
+            'admin' => self::idAdmin(),
+            'rol'   => self::rol(),
+            'ruta'  => $_SERVER['SCRIPT_NAME'] ?? '',
+            'ip'    => Security::ipCliente(),
+        ], 6);
+        flash('danger', $mensaje);
+        redirect('/admin/index.php');
     }
 
     /**

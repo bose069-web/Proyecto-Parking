@@ -49,7 +49,11 @@ servidor de correo, hay que pedir al administrador que restablezca la cuenta.
 |---|---|---|
 | Cliente | `pere.brau@example.com` | `Client1234` |
 | Cliente | `dhruva.mehta@example.com` | `Client1234` |
-| Administrador | `admin@tarraco.local` | `Admin1234` |
+| Superadministrador | `admin@tarraco.local` | `Admin1234` |
+| Administrador global | `gestor@tarraco.local` | `Gestor1234` |
+| Administrador de Parc Central | `admin.parc@tarraco.local` | `AdminParc1234` |
+| Auxiliar de Parc Central | `aux.parc@tarraco.local` | `AuxParc1234` |
+| Administrador de Port Esportiu | `admin.port@tarraco.local` | `AdminPort1234` |
 | Operador | `operador@tarraco.local` | `Oper1234` |
 
 ---
@@ -182,10 +186,12 @@ terminada en cuatro cifras, nunca el número completo.
 ### 4.1 Acceso
 
 1. Abre `https://localhost/admin/login.php`.
-2. Entra con `admin@tarraco.local` y `Admin1234`.
+2. Entra con una cuenta de administración, por ejemplo `admin@tarraco.local` y `Admin1234`.
 
 El panel de administración es independiente del área de cliente. Una sesión de
-cliente no da acceso aquí.
+cliente no da acceso aquí. Cada cuenta tiene un **rol** que decide qué ve y qué
+puede tocar; el menú y las páginas se adaptan a ese rol y el servidor lo vuelve
+a comprobar en cada acción.
 
 ### 4.2 Panel
 
@@ -201,7 +207,9 @@ También cancela las reservas que se quedaron sin pagar hace más de 15 minutos.
 
 En **Parkings** puedes crear un parking o editar los existentes: nombre,
 dirección, ciudad, capacidad, horario, coordenadas, descripción y si está
-activo.
+activo. Un administrador global y el superadministrador lo ven todo y pueden
+crear parkings; un administrador de parking solo ve y edita los suyos; un
+auxiliar o el operador solo consultan.
 
 El **horario** puede ser «Abierto 24 horas» (lo habitual) o un **horario
 semanal**: se marcan los días de apertura (lunes a domingo) y una franja de
@@ -232,7 +240,8 @@ Al editar uno, debajo aparecen tres bloques:
 ### 4.4 Reservas
 
 En **Reservas** puedes filtrar por estado, parking o texto (código, matrícula o
-correo).
+correo). Un administrador de parking solo ve y gestiona las reservas de sus
+parkings; el auxiliar y el operador las consultan sin botones de edición.
 
 - **Editar** permite cambiar fechas, plaza y observaciones. El importe se
   recalcula al guardar.
@@ -248,14 +257,40 @@ En **Clientes** ves nombre, correo, documento, número de vehículos, reservas,
 total pagado, fecha de alta y estado. Puedes buscar por nombre, correo o
 documento, y activar o desactivar una cuenta. Desactivar no borra nada.
 
+Esta pantalla es global: la ven el superadministrador, el administrador global
+y el operador (solo consulta). Los roles de parking no entran.
+
 ### 4.6 Auditoría
 
 En **Auditoría** ves las últimas cien acciones del panel: quién, sobre qué
 tabla, qué hizo y cuándo, con la dirección IP. Se puede filtrar por tabla y por
 acción, y el detalle enseña los valores anteriores y los nuevos.
 
-El operador también puede consultarla, aunque no pueda modificar nada.
+El operador también puede consultarla, aunque no pueda modificar nada. Un
+administrador o auxiliar de parking solo ve las acciones de sus parkings
+(parkings, reservas, plazas y tarifas).
 
+### 4.7 Roles y ámbito
+
+| Rol | Alcance | Qué puede hacer |
+|---|---|---|
+| `SUPERADMIN` | Todo el sistema | Todo, incluida la página **Administradores** para crear y editar cuentas de administración |
+| `ADMIN` | Todo el sistema | Parkings, reservas, clientes y auditoría; no gestiona cuentas de administración |
+| `ADMIN_PARKING` | Solo los parkings asignados | Ver y editar sus parkings (datos, plazas, tarifas), editar y cancelar sus reservas, registrar entradas y salidas, ver su auditoría |
+| `AUXILIAR_PARKING` | Solo los parkings asignados | Consultar sus parkings, reservas y auditoría, y registrar entradas y salidas en el control de acceso; no modifica parkings ni cancela reservas |
+| `OPERADOR` | Todo el sistema, solo lectura | Consultar parkings, reservas, clientes y auditoría; no escribe nada ni registra accesos |
+
+Los parkings de un `ADMIN_PARKING` o `AUXILIAR_PARKING` se asignan en la página
+**Administradores** del superadministrador (por ejemplo, solo Parc Central para
+`admin.parc@tarraco.local`). Si un administrador de parking no tiene ninguno
+asignado, no ve ningún parking. Un administrador global lo ve todo y no
+necesita asignaciones.
+
+Solo el superadministrador ve el enlace **Administradores**. Allí se da de alta
+una cuenta (nombre, correo, rol, contraseña de 10+ caracteres y parkings
+asignados), se cambia su rol o su contraseña y se activa o desactiva. Nadie
+puede cambiarse el rol ni desactivarse a sí mismo, y no se puede dejar el
+sistema sin ningún superadministrador activo.
 
 ---
 

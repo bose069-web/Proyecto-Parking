@@ -14,6 +14,13 @@ if (Auth::admin() !== null) {
 }
 
 $parkings  = Parking::allActive();
+if (Auth::admin() !== null) {
+    // Un administrador de parking solo ve los parkings que tiene asignados.
+    $parkings = array_values(array_filter(
+        $parkings,
+        static fn (array $p): bool => Auth::tieneParking((int) $p['id_parking'])
+    ));
+}
 $resultado = null;
 $error     = null;
 $movimiento = '';
@@ -48,20 +55,27 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $movimiento = (string) ($_POST['movimiento'] ?? '');
 
     // El administrador puede mover cualquier matrícula; un cliente, solo las suyas.
+    // Los roles de ámbito limitado solo pueden registrar movimientos en sus
+    // parkings; OPERADOR es de solo consulta.
     $scope = Auth::admin() !== null ? null : Auth::idCliente();
 
-    try {
-        $resultado = match ($movimiento) {
-            'ENTRADA' => AccessControl::entrada($idParking, $matricula, $scope),
-            'SALIDA'  => AccessControl::salida($idParking, $matricula, $scope),
-            default   => throw new DomainException('Selecciona entrada o salida.'),
-        };
-    } catch (DomainException $e) {
-        $error = $e->getMessage();
+    if (Auth::admin() !== null && !Auth::puedeRegistrarAcceso($idParking)) {
+        $error = 'Tu cuenta no puede registrar movimientos en ese parking.';
+    } else {
+        try {
+            $resultado = match ($movimiento) {
+                'ENTRADA' => AccessControl::entrada($idParking, $matricula, $scope),
+                'SALIDA'  => AccessControl::salida($idParking, $matricula, $scope),
+                default   => throw new DomainException('Selecciona entrada o salida.'),
+            };
+        } catch (DomainException $e) {
+            $error = $e->getMessage();
+        }
     }
 }
 
-$historial = $idParking > 0 ? AccessControl::historial($idParking, 12) : [];
+$permitidosHistorial = Auth::admin() !== null ? Auth::parkingsPermitidos() : null;
+$historial = $idParking > 0 ? AccessControl::historial($idParking, 12, $permitidosHistorial) : [];
 
 // Un cliente solo ve sus propias matrículas en el historial.
 if (Auth::admin() === null) {
@@ -81,7 +95,11 @@ foreach ($parkings as $p) {
     }
 }
 
-render_header('Control de acceso', 'acceso');
+// Un cliente siempre puede registrar movimientos de sus vehículos. Un
+// administrador solo si su rol y su ámbito se lo permiten (OPERADOR no).
+$puedeRegistrar = Auth::admin() === null || Auth::puedeRegistrarAcceso($idParking);
+
+render_header('Control de acceso', 'acceso', Auth::admin() !== null);
 ?>
 
 <div class="page-head">
@@ -96,6 +114,7 @@ render_header('Control de acceso', 'acceso');
     <section class="card">
         <div class="card-head"><h2>Movimiento</h2></div>
 
+        <?php if ($puedeRegistrar): ?>
         <form method="post" action="/access-control.php" novalidate>
             <?= csrf_field() ?>
             <div class="form-grid">
@@ -126,6 +145,15 @@ render_header('Control de acceso', 'acceso');
                 <button class="btn btn-ghost" type="submit" name="movimiento" value="SALIDA">Registrar salida</button>
             </div>
         </form>
+        <?php else: ?>
+            <div class="note">
+                <?php if ($parkings === []): ?>
+                    <strong>Sin parkings asignados.</strong> Tu cuenta no tiene ningún parking asignado; pide a un administrador global que te asigne uno.
+                <?php else: ?>
+                    <strong>Solo consulta.</strong> Tu rol permite ver el historial de accesos, pero no registrar entradas ni salidas.
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
 
         <?php if ($error !== null): ?>
             <div class="alert alert-danger" role="alert" style="margin-top:1rem;"><?= e($error) ?></div>
