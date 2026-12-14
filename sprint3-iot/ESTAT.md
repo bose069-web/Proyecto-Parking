@@ -1,7 +1,7 @@
 # Sprint 3 · IOT (tarea 86928) — estado, 14/12/2026
 
 **Entrega: viernes 8/1/2027 a las 23:59**, según el plan replanificado del repo
-(`pla/PLANIFICACION.md`, rama `sprint3-planificacion`). El aviso anterior de esta
+(`pla/PLANIFICACION.md`, en `main`). El aviso anterior de esta
 ficha decía que Moodle daba la tarea por vencida el 03/11/2026; el plan del grupo
 lo sustituye y fija el 8/1 como vencimiento real. El volcado de Moodle que hay en
 `Projecte/_moodle/` no incluye la fecha, así que la referencia es el plan.
