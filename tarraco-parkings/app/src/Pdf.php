@@ -102,7 +102,15 @@ final class Pdf
 
     private static function escapar(string $texto): string
     {
-        return str_replace(['\\', '(', ')', "\r"], ['\\\\', '\\(', '\\)', ''], $texto);
+        // También se quitan los saltos de línea y tabuladores: `campo()` y
+        // `caja()` no parten el texto en líneas como `texto()`, y un salto
+        // dentro de una cadena PDF puede sacar el texto de su línea. No es
+        // ejecución de código, pero sí una forma de romper el documento.
+        return str_replace(
+            ['\\', '(', ')', "\r", "\n", "\t"],
+            ['\\\\', '\\(', '\\)', '', ' ', ' '],
+            $texto
+        );
     }
 
     /** Parte un texto en líneas que caben en $ancho. Respeta los saltos de línea. */

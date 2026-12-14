@@ -64,6 +64,8 @@ final class Vehicle
         foreach (['marca' => 50, 'modelo' => 50, 'color' => 30] as $field => $max) {
             if (mb_strlen(trim($data[$field] ?? '')) > $max) {
                 $errors[$field] = 'El campo no puede superar los ' . $max . ' caracteres.';
+            } elseif (preg_match('/[\x00-\x1F\x7F]/', (string) ($data[$field] ?? ''))) {
+                $errors[$field] = 'El campo no puede contener caracteres de control.';
             }
         }
 

@@ -104,7 +104,7 @@ final class Metrics
             foreach ($pdo->query('SELECT estado, COUNT(*) AS total FROM RESERVA GROUP BY estado') as $row) {
                 $lines[] = sprintf(
                     'tarraco_reservas_estado{estado="%s"} %d',
-                    $row['estado'],
+                    self::etiqueta((string) $row['estado']),
                     (int) $row['total']
                 );
             }
@@ -118,7 +118,7 @@ final class Metrics
             foreach ($pdo->query($sql) as $row) {
                 $lines[] = sprintf(
                     'tarraco_plazas_libres{parking="%s"} %d',
-                    addcslashes($row['nombre'], '"\\'),
+                    self::etiqueta((string) $row['nombre']),
                     (int) $row['libres']
                 );
             }
@@ -134,5 +134,25 @@ final class Metrics
         }
 
         return implode("\n", $lines) . "\n";
+    }
+
+    /**
+     * Escapa un valor de etiqueta para el formato de texto de Prometheus.
+     *
+     * Sin esto, un nombre de parking con salto de línea o comilla podía romper
+     * la línea de la métrica e inyectar líneas falsas en la salida (por
+     * ejemplo, un `tarraco_ingresos_confirmados` inventado). El formato exige
+     * escapar la barra invertida, la comilla doble y el salto de línea; los
+     * retornos de carro se eliminan.
+     */
+    private static function etiqueta(string $valor): string
+    {
+        $valor = str_replace("\r", '', $valor);
+
+        return str_replace(
+            ['\\', '"', "\n"],
+            ['\\\\', '\\"', '\\n'],
+            $valor
+        );
     }
 }

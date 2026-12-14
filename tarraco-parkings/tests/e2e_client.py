@@ -751,6 +751,173 @@ def main() -> int:
     check("un operador no puede añadir tarifas aunque fabrique el POST",
           "no modificarlo" in r.text)
 
+    # ------------------------------------ 11. Defensas anti inyección de código
+    print("\n11. Defensas anti inyección de código")
+
+    # 11.1 Inyección SQL en el login: una comilla no cambia la consulta.
+    inj = requests.Session(); inj.verify = False
+    r = inj.get(base + "/login.php", timeout=15)
+    t_inj = csrf(r.text)
+    sqli_email = "admin@tarraco.local' OR '1'='1' -- " + str(int(time.time()))
+    r = inj.post(base + "/login.php",
+                 data={"email": sqli_email, "password": "x", "_csrf": t_inj},
+                 timeout=15, allow_redirects=False)
+    check("SQLi en el login de cliente no abre sesión",
+          r.status_code == 200 and r.headers.get("Location") is None,
+          f"rebut {r.status_code} {r.headers.get('Location')}")
+
+    r = inj.get(base + "/admin/login.php", timeout=15)
+    t_inj = csrf(r.text)
+    r = inj.post(base + "/admin/login.php",
+                 data={"email": "' OR '1'='1' -- " + str(int(time.time())),
+                       "password": "x", "_csrf": t_inj},
+                 timeout=15, allow_redirects=False)
+    check("SQLi en el login de administración no abre sesión",
+          r.status_code == 200 and r.headers.get("Location") is None,
+          f"rebut {r.status_code} {r.headers.get('Location')}")
+
+    # 11.2 Inyección SQL en filtros de búsqueda: se buscan los textos y no hay
+    # error de base de datos ni se sale de la página.
+    sql_err = ("SQLSTATE", "Fatal error", "You have an error in your SQL",
+               "Warning: mysqli", "mysqli_sql_exception")
+    for ruta in ("/admin/reservations.php?q=" + "%27%20OR%201%3D1%20--%20",
+                 "/admin/users.php?q=" + "%27%20UNION%20SELECT%201%2C2%2C3%20--%20",
+                 "/admin/audit.php?tabla=" + "%27%20OR%201%3D1%20--%20"):
+        r = adm.get(base + ruta, timeout=15)
+        check(f"el filtro {ruta.split('?')[0].split('/')[-1]} resiste SQLi",
+              r.status_code == 200 and not any(x in r.text for x in sql_err),
+              f"rebut {r.status_code}")
+
+    # 11.3 SQLi en la matrícula del control de acceso: se normaliza a letras y
+    # números, así que la comilla ni siquiera llega a la consulta.
+    r = s.get(base + "/access-control.php?parking=1", timeout=15)
+    t_inj = csrf(r.text)
+    r = s.post(base + "/access-control.php",
+               data={"id_parking": "1", "matricula": "1234' OR '1'='1",
+                     "movimiento": "ENTRADA", "_csrf": t_inj},
+               timeout=15)
+    check("SQLi en la matrícula se normaliza y no autoriza",
+          r.status_code == 200 and not any(x in r.text for x in sql_err)
+          and "Acceso denegado" in r.text)
+
+    # 11.4 XSS almacenado: un nombre con etiquetas se guarda, pero se sirve
+    # escapado en todas las pantallas.
+    r = s.get(base + "/profile.php", timeout=15)
+    t_inj = csrf(r.text)
+    xss_name = "<script>alert('xss')</script>"
+    r = s.post(base + "/profile.php",
+               data={"accion": "perfil", "nombre": xss_name,
+                     "apellidos": "Automática", "email": email,
+                     "telefono": "600000000", "_csrf": t_inj},
+               timeout=15, allow_redirects=True)
+    check("un nombre con <script> se guarda sin romper el perfil",
+          "Perfil actualizado" in r.text and xss_name not in r.text,
+          "el perfil devuelve el nombre sin escapar")
+    check("el nombre con <script> se sirve escapado en el perfil",
+          "&lt;script&gt;alert(&#039;xss&#039;)&lt;/script&gt;" in r.text)
+    r = s.get(base + "/dashboard.php", timeout=15)
+    check("el nombre con <script> se sirve escapado en el panel",
+          "&lt;script&gt;" in r.text and xss_name not in r.text)
+
+    # Se deja el nombre como estaba para no ensuciar los datos.
+    r = s.get(base + "/profile.php", timeout=15)
+    t_inj = csrf(r.text)
+    s.post(base + "/profile.php",
+           data={"accion": "perfil", "nombre": "Prueba", "apellidos": "Automática",
+                 "email": email, "telefono": "600000000", "_csrf": t_inj},
+           timeout=15, allow_redirects=True)
+
+    # 11.5 XSS almacenado en un parking desde el panel: la portada y las
+    # métricas lo escapan (en métricas, además, comilla y barra invertida).
+    xss_parking = 'Parking <b>"XSS"</b> ' + str(int(time.time()) % 100000)
+    r = adm.get(base + "/admin/parkings.php", timeout=15)
+    t_inj = csrf(r.text)
+    r = adm.post(base + "/admin/parkings.php",
+                 data={"accion": "crear", "nombre": xss_parking,
+                       "direccion": "Calle Inyección, 1", "ciudad": "Tarragona",
+                       "capacidad_total": "2", "precio_hora": "2.00",
+                       "modo_horario": "24h", "activo": "1", "_csrf": t_inj},
+                 timeout=15, allow_redirects=True)
+    check("el parking con etiquetas en el nombre se crea",
+          "Parking creado" in r.text)
+    r = inj.get(base + "/", timeout=15)
+    check("la portada sirve el nombre del parking escapado",
+          "&lt;b&gt;&quot;XSS&quot;&lt;/b&gt;" in r.text and "<b>\"XSS\"</b>" not in r.text)
+    m = re.search(r"Parking &lt;b&gt;&quot;XSS&quot;&lt;/b&gt;.*?/admin/parkings\.php\?edit=(\d+)",
+                  adm.get(base + "/admin/parkings.php", timeout=15).text, re.S)
+    id_xss = m.group(1) if m else None
+    check("el parking de prueba aparece en el panel", id_xss is not None)
+
+    r = inj.get(base + "/metrics.php", timeout=15)
+    check("las métricas escapan la comilla del nombre del parking",
+          r.status_code == 200 and 'parking="Parking <b>\\"XSS\\"</b> ' in r.text,
+          r.text[:300])
+
+    if id_xss:
+        r = adm.get(base + "/admin/parkings.php?edit=" + id_xss, timeout=15)
+        t_inj = csrf(r.text)
+        adm.post(base + "/admin/parkings.php",
+                 data={"accion": "actualizar", "id_parking": id_xss,
+                       "nombre": xss_parking, "direccion": "Calle Inyección, 1",
+                       "ciudad": "Tarragona", "capacidad_total": "2",
+                       "modo_horario": "24h", "_csrf": t_inj},
+                 timeout=15, allow_redirects=True)
+
+    # 11.6 Caracteres de control: un salto de línea en el nombre del parking
+    # serviría para inyectar una línea falsa en las métricas. Se rechaza.
+    r = adm.get(base + "/admin/parkings.php", timeout=15)
+    t_inj = csrf(r.text)
+    r = adm.post(base + "/admin/parkings.php",
+                 data={"accion": "crear", "nombre": "Parking\nmalo",
+                       "direccion": "Calle Control, 1", "ciudad": "Tarragona",
+                       "capacidad_total": "2", "precio_hora": "2.00",
+                       "modo_horario": "24h", "activo": "1", "_csrf": t_inj},
+                 timeout=15, allow_redirects=True)
+    check("un nombre de parking con salto de línea se rechaza",
+          "caracteres de control" in r.text.lower(), r.text[:160])
+
+    # 11.7 XSS reflejado en campos de búsqueda y de login.
+    r = adm.get(base + "/admin/reservations.php?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E",
+                timeout=15)
+    check("la búsqueda de reservas sirve el texto escapado",
+          "&lt;script&gt;alert(1)&lt;/script&gt;" in r.text
+          and "<script>alert(1)</script>" not in r.text)
+
+    r = inj.get(base + "/login.php", timeout=15)
+    t_inj = csrf(r.text)
+    r = inj.post(base + "/login.php",
+                 data={"email": '"><script>alert(1)</script>',
+                       "password": "x", "_csrf": t_inj},
+                 timeout=15)
+    check("el correo del login se sirve escapado tras un intento fallido",
+          "&lt;script&gt;alert(1)&lt;/script&gt;" in r.text
+          and "<script>alert(1)</script>" not in r.text)
+
+    # 11.8 Traversal de rutas: los identificadores se convierten a entero y
+    # config/, src/ y templates/ no están bajo el DocumentRoot. Las páginas de
+    # cliente exigen sesión, así que se prueban con la sesión del cliente.
+    for ruta, esperado in (
+        ("/reservation.php?id=../../config/config.php", 404),
+        ("/reservation-pdf.php?id=../../../etc/passwd", 400),
+    ):
+        r = s.get(base + ruta, timeout=15, allow_redirects=False)
+        check(f"traversal bloqueado en {ruta}",
+              r.status_code == esperado,
+              f"rebut {r.status_code}")
+    for ruta, esperado in (
+        ("/config/config.php", 404),
+        ("/src/Database.php", 404),
+        ("/templates/header.php", 404),
+        ("/%2e%2e%2fconfig%2fconfig.php", 404),
+    ):
+        r = inj.get(base + ruta, timeout=15, allow_redirects=False)
+        check(f"traversal bloqueado en {ruta}",
+              r.status_code == esperado,
+              f"rebut {r.status_code}")
+    r = inj.get(base + "/uploads/", timeout=15)
+    check("el listado de uploads no está permitido",
+          r.status_code in (403, 404), f"rebut {r.status_code}")
+
     print(f"\nRESULTADO: {OK}/{OK + FALLOS} comprobaciones correctas.")
     return 0 if FALLOS == 0 else 1
 

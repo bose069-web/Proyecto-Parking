@@ -906,3 +906,66 @@ CSRF.
   abierto (cuentas de demostración en el seed, sin TOTP, límite por cuenta, sin
   caducidad absoluta de sesión).
 - `docs/DOCUMENTACION-TECNICA.md` §5.6: resumen de la seguridad web y los roles.
+
+---
+
+## Defensas contra inyección de código (14/12/2026, final de la noche)
+
+Revisión de las cuatro familias de inyección (SQL, XSS, comandos/código y
+rutas/ficheros) con dos piezas nuevas: una prueba estática y una sección de
+e2e que intenta saltarse las defensas por HTTP.
+
+### Fallos corregidos en esta pasada
+
+1. **Inyección de líneas en `/metrics.php`.** El nombre del parking solo se
+   escapaba con `addcslashes(..., '"\\')`: un salto de línea en el nombre (que
+   el formulario de administración admitía por POST fabricado) podía inyectar
+   líneas falsas en la salida de Prometheus. Ahora `Metrics::etiqueta()` escapa
+   `\`, `"` y `\n` (y quita `\r`). Probado con un parking llamado
+   `Parking <b>"XSS"</b>`.
+2. **Caracteres de control en campos de texto.** `Parking::validar()`,
+   `Administrator::validar()`, `Vehicle::validar()` y `User::validarRegistro()/
+   validarPerfil()` rechazan `\x00-\x1F` y `\x7F` en nombres, direcciones,
+   ciudades, marcas y modelos (en la descripción del parking se permiten salto
+   de línea y tabulador). Así no llegan saltos de línea a logs, métricas ni PDF.
+3. **Saltos de línea en cadenas PDF.** `Pdf::escapar()` ahora también sustituye
+   `\n` y `\t` por un espacio, para que `campo()` y `caja()` no saquen el texto
+   de su línea.
+4. **Carpeta de subidas.** `app/public/uploads/.htaccess` desactiva el motor PHP
+   y deniega `.php`, `.phtml`, `.phar`, `.cgi`, `.pl`, `.py`, `.sh` y `.shtml`
+   (defensa en profundidad; no hay aún función de subida).
+
+### Lo que ya estaba bien (y se ha vuelto a probar)
+
+- **SQL**: sentencias preparadas nativas (`ATTR_EMULATE_PREPARES => false`) en
+  todas las consultas; ningún superglobal concatenado al SQL; `LIMIT` e
+  `INTERVAL` son enteros acotados; ids de URL con `(int)`.
+- **XSS**: `e()` con `ENT_QUOTES | ENT_SUBSTITUTE`; JS con `textContent`, sin
+  `innerHTML`; CSP sin script inline; `quote.php` JSON con `nosniff`; PDF
+  escapa `\`, `(` y `)`.
+- **Código/comandos**: sin `eval`, `exec`, `shell_exec`, `system`, `passthru`,
+  `popen`, `proc_open`, `unserialize`, `extract` ni `include` con datos de la
+  petición. El único `exec(` es `PDO::exec()` con SQL fijo.
+- **Rutas**: `config/`, `src/` y `templates/` fuera del DocumentRoot y denegadas
+  por Apache; `.htaccess` deniega `.sql/.md/.ini/.log/.env`; ids a entero
+  (`../../config/config.php` en `id` da 404/400).
+- **Cabeceras y logs**: `Location` solo con rutas internas; nombre del PDF
+  saneado con `preg_replace`; `Security::campo()` normaliza los campos del log
+  del SIEM y la auditoría va en JSON.
+
+### Pruebas
+
+- `tests/check_injection.py` (nuevo): análisis estático de los 40 PHP de `app/`
+  (funciones peligrosas, SQL concatenado, salida de superglobales, `ENT_QUOTES`,
+  `display_errors=Off`, preparadas nativas y `.htaccess`). **Sin hallazgos**;
+  validado por mutación con un fichero temporal que contenía `eval`, un `SELECT`
+  concatenado y un `echo $_POST` (los tres detectados).
+- `tests/e2e_client.py` sección **11. Defensas anti inyección**: **23/23**
+  (SQLi en login de cliente/admin, filtros de reservas/clientes/auditoría,
+  matrícula; XSS almacenado en nombre de cliente y de parking; XSS reflejado en
+  búsqueda y login; salto de línea en nombre de parking rechazado; métricas
+  escapadas; traversal en `reservation.php`, `reservation-pdf.php`, `config/`,
+  `src/`, `templates/` y `uploads/`).
+- Total `tests/e2e_client.py`: **126/126**. `scripts/smoke-test.sh`: **26/26**.
+- Documentación: `sprint2/tarraco-parkings/docs/SEGURIDAD-APP.md` §9 y
+  `docs/DOCUMENTACION-TECNICA.md` §5.7.

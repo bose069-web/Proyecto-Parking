@@ -404,6 +404,7 @@ Sin Docker:
 php tests/pricing_test.php
 php tests/check_sql_params.php
 python3 tests/check_schema.py
+python3 tests/check_injection.py
 python3 tests/check_links.py
 python3 tools/verifica-sintaxis.py
 node tools/gen-modelo.mjs
@@ -428,16 +429,17 @@ bash scripts/smoke-test.sh
 PYTHONPATH=Maquinas/_pylib python3 tests/e2e_client.py --host https://127.0.0.1:8443
 ```
 
-Resultados esperados, los del 29/10/2026:
+Resultados esperados (actualizados el 14/12/2026):
 
 | Prueba | Resultado |
 |---|---|
 | `pricing_test.php` | 22 comprobaciones correctas |
-| `check_schema.py` | esquema estructuralmente válido |
-| `check_sql_params.php` | 99 consultas, sin marcadores huérfanos |
-| `check_links.py` | 96 referencias, todas resuelven |
-| `smoke-test.sh` | 19 de 19 |
-| `e2e_client.py` | 53 de 53 |
+| `check_schema.py` | esquema válido: 13 tablas, 17 claves foráneas |
+| `check_injection.py` | 40 PHP, sin hallazgos de inyección |
+| `check_sql_params.php` | 120 consultas, sin marcadores huérfanos |
+| `check_links.py` | 102 referencias, todas resuelven |
+| `smoke-test.sh` | 26 de 26 |
+| `e2e_client.py` | 126 de 126 |
 
 La prueba de extremo a extremo se puede repetir: crea su propia cuenta, su
 vehículo y su parking, con datos distintos en cada pasada.
@@ -542,9 +544,10 @@ de `src/` y pinta.
 |---|---|
 | `tests/pricing_test.php` | 22 comprobaciones del cálculo y del exceso, sin base de datos |
 | `tests/check_schema.py` | 13 tablas, 17 claves foráneas y las filas de semilla de `db/init.sql` |
+| `tests/check_injection.py` | 40 PHP: sin funciones peligrosas, sin SQL concatenado con la petición, sin salida de superglobales sin escapar y `.htaccess` restrictivo |
 | `tests/check_sql_params.php` | 120 consultas: cada marcador con nombre tiene su parámetro |
 | `tests/check_links.py` | 102 referencias internas de la aplicación y la documentación |
-| `tests/e2e_client.py` | 103 comprobaciones de extremo a extremo contra la aplicación en marcha |
+| `tests/e2e_client.py` | 126 comprobaciones de extremo a extremo contra la aplicación en marcha |
 | `tools/empaqueta.py` | El ZIP de entrega, con la raíz y las exclusiones correctas |
 | `tools/gen-modelo.mjs` | Los diagramas E/R en SVG y `.dot` |
 | `tools/gen-presentacion.py` | Las 18 diapositivas y su PDF |

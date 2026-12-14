@@ -423,19 +423,30 @@ final class Parking
             $errors['nombre'] = 'El nombre del parking es obligatorio.';
         } elseif (mb_strlen(trim($data['nombre'])) > 80) {
             $errors['nombre'] = 'El nombre no puede superar los 80 caracteres.';
+        } elseif (preg_match('/[\x00-\x1F\x7F]/', (string) $data['nombre'])) {
+            $errors['nombre'] = 'El nombre no puede contener caracteres de control.';
         }
         if (mb_strlen(trim($data['direccion'] ?? '')) < 5) {
             $errors['direccion'] = 'La dirección es obligatoria.';
         } elseif (mb_strlen(trim($data['direccion'])) > 150) {
             $errors['direccion'] = 'La dirección no puede superar los 150 caracteres.';
+        } elseif (preg_match('/[\x00-\x1F\x7F]/', (string) $data['direccion'])) {
+            $errors['direccion'] = 'La dirección no puede contener caracteres de control.';
         }
         if (mb_strlen(trim($data['ciudad'] ?? '')) < 2) {
             $errors['ciudad'] = 'La ciudad es obligatoria.';
         } elseif (mb_strlen(trim($data['ciudad'])) > 50) {
             $errors['ciudad'] = 'La ciudad no puede superar los 50 caracteres.';
+        } elseif (preg_match('/[\x00-\x1F\x7F]/', (string) $data['ciudad'])) {
+            $errors['ciudad'] = 'La ciudad no puede contener caracteres de control.';
         }
         if (mb_strlen(trim($data['descripcion'] ?? '')) > 255) {
             $errors['descripcion'] = 'La descripción no puede superar los 255 caracteres.';
+        } elseif (preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', (string) ($data['descripcion'] ?? ''))) {
+            // El textarea sí admite saltos de línea y tabuladores; el resto de
+            // caracteres de control no pintan nada y solo sirven para romper
+            // formatos (logs, métricas, PDF).
+            $errors['descripcion'] = 'La descripción no puede contener caracteres de control.';
         }
         $horario = self::leerHorario($data);
         if (!$horario['ok']) {

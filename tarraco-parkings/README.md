@@ -135,6 +135,7 @@ Sin Docker, lo que se puede comprobar de verdad:
 php tests/pricing_test.php          # 22 comprobaciones del cálculo económico
 php tests/check_sql_params.php      # marcadores SQL y parámetros cuadran
 python3 tests/check_schema.py       # 13 tablas, FKs e índices coherentes
+python3 tests/check_injection.py    # defensas contra inyección en app/
 python3 tests/check_links.py        # enlaces y assets internos
 python3 tools/verifica-sintaxis.py  # estructura de los PHP, si no hay php -l
 python3 tools/revisa-usabilidad.py  # etiquetas, enlaces y fechas de las vistas

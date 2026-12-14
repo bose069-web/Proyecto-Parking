@@ -9,6 +9,8 @@ certs/*.pem
 # Justificantes subidos por los usuarios.
 app/public/uploads/*
 !app/public/uploads/.gitkeep
+# La carpeta de subidas no ejecuta código (defensa en profundidad).
+!app/public/uploads/.htaccess
 
 # Copias de seguridad generadas por scripts/backup.sh
 backups/*.sql

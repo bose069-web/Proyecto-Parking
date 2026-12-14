@@ -157,6 +157,8 @@ final class Administrator
             $errors[] = 'El nombre es obligatorio.';
         } elseif (mb_strlen($nombre) > 80) {
             $errors[] = 'El nombre no puede superar los 80 caracteres.';
+        } elseif (preg_match('/[\x00-\x1F\x7F]/', $nombre)) {
+            $errors[] = 'El nombre no puede contener caracteres de control.';
         }
 
         $email = mb_strtolower(trim((string) ($data['email'] ?? '')));

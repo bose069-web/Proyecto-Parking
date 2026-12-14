@@ -266,10 +266,37 @@ cuentas), `ADMIN_PARKING` (solo parkings asignados), `AUXILIAR_PARKING`
 Las listas, el panel y la auditoría se filtran por los parkings asignados, y
 las denegaciones quedan como `permiso_denegado` en `logs/seguridad.log`.
 
-Medido en la VM el 14/12/2026: `tests/e2e_client.py` **103/103**, incluidas
-las secciones 10 y 10.b de roles y de intentos de saltarse el ámbito;
-`scripts/smoke-test.sh` **26/26**. Un POST sin token CSRF devuelve **403**
-(antes Apache convertía el 419 en un 500).
+Medido en la VM el 14/12/2026: `tests/e2e_client.py` **126/126**, incluidas
+las secciones 10 y 10.b de roles y de intentos de saltarse el ámbito y la
+sección 11 de defensas anti inyección (SQLi, XSS, caracteres de control,
+métricas y traversal); `scripts/smoke-test.sh` **26/26**. Un POST sin token
+CSRF devuelve **403** (antes Apache convertía el 419 en un 500).
+
+### 5.7 Defensas contra inyección de código
+
+- **SQL**: sentencias preparadas nativas (`ATTR_EMULATE_PREPARES => false`) en
+  todas las consultas; ninguna variable de la petición se concatena al SQL; los
+  `LIMIT` e `INTERVAL` son enteros acotados; los ids de la URL se convierten con
+  `(int)`. Probado con `' OR '1'='1' --` en login y filtros.
+- **XSS**: todo el HTML sale por `e()` con `ENT_QUOTES`; el JS usa `textContent`;
+  CSP sin script inline; `quote.php` es JSON con `nosniff`; el PDF escapa
+  paréntesis y quita saltos de línea; `/metrics.php` escapa `\`, `"` y `\n` en
+  las etiquetas (antes un salto de línea en el nombre de un parking podía
+  inyectar líneas).
+- **Código y comandos**: sin `eval`, `exec`, `shell_exec`, `system`, `passthru`,
+  `popen`, `proc_open`, `unserialize` ni `extract`; sin `include` con datos de
+  la petición; `uploads/.htaccess` impide ejecutar scripts en la carpeta de
+  subidas.
+- **Rutas y cabeceras**: sin operaciones de fichero con rutas del usuario;
+  `config/`, `src/` y `templates/` fuera del DocumentRoot y denegadas;
+  `header('Location')` solo con rutas internas; el nombre del PDF se sanea.
+- **Caracteres de control** rechazados en nombres, direcciones y descripciones
+  de parking, administradores, vehículos y clientes.
+
+`tests/check_injection.py` hace el análisis estático (40 PHP, sin hallazgos; se
+validó por mutación) y `tests/e2e_client.py` sección 11 lo comprueba por HTTP
+(23 comprobaciones). Detalle en
+`../sprint2/tarraco-parkings/docs/SEGURIDAD-APP.md` §9.
 
 ## 6. Programación del ESP32 (MicroPython)
 

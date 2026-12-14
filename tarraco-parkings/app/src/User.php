@@ -33,11 +33,15 @@ final class User
             $errors['nombre'] = 'El nombre es obligatorio.';
         } elseif (mb_strlen(trim($data['nombre'])) > 50) {
             $errors['nombre'] = 'El nombre no puede superar los 50 caracteres.';
+        } elseif (preg_match('/[\x00-\x1F\x7F]/', (string) $data['nombre'])) {
+            $errors['nombre'] = 'El nombre no puede contener caracteres de control.';
         }
         if (mb_strlen(trim($data['apellidos'] ?? '')) < 2) {
             $errors['apellidos'] = 'Los apellidos son obligatorios.';
         } elseif (mb_strlen(trim($data['apellidos'])) > 100) {
             $errors['apellidos'] = 'Los apellidos no pueden superar los 100 caracteres.';
+        } elseif (preg_match('/[\x00-\x1F\x7F]/', (string) $data['apellidos'])) {
+            $errors['apellidos'] = 'Los apellidos no pueden contener caracteres de control.';
         }
 
         $email = mb_strtolower(trim($data['email'] ?? ''));
@@ -140,11 +144,15 @@ final class User
             $errors['nombre'] = 'El nombre es obligatorio.';
         } elseif (mb_strlen(trim($data['nombre'])) > 50) {
             $errors['nombre'] = 'El nombre no puede superar los 50 caracteres.';
+        } elseif (preg_match('/[\x00-\x1F\x7F]/', (string) $data['nombre'])) {
+            $errors['nombre'] = 'El nombre no puede contener caracteres de control.';
         }
         if (mb_strlen(trim($data['apellidos'] ?? '')) < 2) {
             $errors['apellidos'] = 'Los apellidos son obligatorios.';
         } elseif (mb_strlen(trim($data['apellidos'])) > 100) {
             $errors['apellidos'] = 'Los apellidos no pueden superar los 100 caracteres.';
+        } elseif (preg_match('/[\x00-\x1F\x7F]/', (string) $data['apellidos'])) {
+            $errors['apellidos'] = 'Los apellidos no pueden contener caracteres de control.';
         }
 
         $email = mb_strtolower(trim($data['email'] ?? ''));
