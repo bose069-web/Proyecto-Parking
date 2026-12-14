@@ -1,4 +1,4 @@
-# Sprint 3 · IOT (tarea 86928) — estado, 10/12/2026
+# Sprint 3 · IOT (tarea 86928) — estado, 14/12/2026
 
 **Entrega: viernes 8/1/2027 a las 23:59**, según el plan replanificado del repo
 (`pla/PLANIFICACION.md`, rama `sprint3-planificacion`). El aviso anterior de esta
@@ -9,6 +9,50 @@ lo sustituye y fija el 8/1 como vencimiento real. El volcado de Moodle que hay e
 La regla que ordena el trabajo: **todo lo que necesita hardware (ESP32, servo,
 cámara) se hace y se graba antes del 21/12**; en vacaciones solo quedan
 documentación, presentación y revisión.
+
+## Resumen del 14/12/2026
+
+Cinco bloques de trabajo hechos y medidos contra la VM `sprint2-ubuntu`
+(app en `https://127.0.0.1:9443`), con el puente y el simulador de barrera
+corriendo. El detalle de cada uno está en las secciones de este mismo documento
+que llevan la fecha 14/12/2026.
+
+| Bloque | Qué se hizo | Medido |
+|---|---|---|
+| **Flujo reserva → entrada → salida** | El `EN_CURSO` obsoleto del seed bloqueaba la entrada y no se enviaba orden a la barrera. `db/init.sql` sin `EN_CURSO` eternas; `db/migracion-flujo-20261214.sql`; aviso del puente visible en la web; mensajes que dicen en qué parking está el coche; `arranca_simulador.sh`; `prueba_cliente.py --comproba-barrera` | `e2e_client.py` 57/57; `prueba_cliente.py` 15/15; 2 órdenes y 2 ciclos `0°→90°→0°` en el simulador |
+| **Horario semanal y salida desde el panel** | `PARKING.dias_semana/hora_apertura/hora_cierre`; formulario de horario semanal (p. ej. lunes a miércoles 10:00-16:00); reservas y entrada fuera de horario rechazadas; salida siempre permitida; botones «Registrar entrada/salida» en Mi panel y Mis reservas | `e2e_client.py` 64/64; probado a mano con `1234JKL` y `Parking H 10-16` |
+| **Roles intermedios y ámbito por parking** | `SUPERADMIN`, `ADMIN`, `ADMIN_PARKING`, `AUXILIAR_PARKING`, `OPERADOR`; tabla `ADMIN_PARKING`; página `admin/admins.php`; filtrado en listados, panel y auditoría; ámbito comprobado en el servidor en cada acción | `e2e_client.py` 93/93 (29 de roles) |
+| **Revisión de seguridad** | `verify_csrf()` devolvía 419 → Apache lo convertía en 500; ahora 403. Probado el ámbito con POST fabricados; cambio de rol en sesión abierta; desactivar cuenta corta la sesión; denegaciones como `permiso_denegado` en `logs/seguridad.log` | `e2e_client.py` 103/103; `smoke-test.sh` 26/26 |
+| **Defensas anti inyección** | `Metrics::etiqueta()` escapa `\`, comilla y `\n`; caracteres de control rechazados; `Pdf::escapar()` quita `\n`/`\t`; `uploads/.htaccess`; `tests/check_injection.py` y sección 11 de e2e | `e2e_client.py` **126/126**; `check_injection.py` sin hallazgos (mutación detectada); `smoke-test.sh` 26/26 |
+
+Cuentas de laboratorio nuevas: `admin.parc@tarraco.local` / `AdminParc1234`
+(ADMIN_PARKING, Parc Central), `aux.parc@tarraco.local` / `AuxParc1234`
+(AUXILIAR_PARKING, Parc Central), `admin.port@tarraco.local` / `AdminPort1234`
+(ADMIN_PARKING, Port Esportiu) y `gestor@tarraco.local` / `Gestor1234`
+(ADMIN global). Se añaden a las que ya había (`admin@tarraco.local` SUPERADMIN,
+`operador@tarraco.local` OPERADOR, clientes).
+
+Estado de la placa: sigue con **MicroPython 1.29.0** y el sistema de ficheros
+vacío (se borró en clase el 11/12). Lo de hoy está medido con el **simulador de
+barrera**, no con el servo físico. En la primera sesión con placa: pegar
+`esp32/viper/` con `GUIA-VIPER-IDE.md` y comprobar LED, servo, TLS y una orden
+desde la web.
+
+### Documentos tocados hoy
+
+- `sprint3-IOT/`: `ESTAT.md`, `DEMO.md`, `README.md`, `docs/DOCUMENTACION-TECNICA.md`,
+  `pla/PLA-INTEGRACIO-20261209.md`, `tools/prueba_cliente.py`,
+  `tools/arranca_simulador.sh` (nuevo).
+- `sprint2/tarraco-parkings/`: `app/` (flujo, horario, roles, seguridad,
+  inyección), `db/init.sql`, `db/migracion-flujo-20261214.sql`,
+  `db/migracion-horarios-20261214.sql`, `db/migracion-roles-20261214.sql`,
+  `tests/e2e_client.py`, `tests/check_injection.py` (nuevo),
+  `scripts/smoke-test.sh`, `docs/SEGURIDAD-APP.md`, `docs/MODELO_LOGICO.md`,
+  `docs/MANUAL_USUARIO.md`, `docs/MANUAL_TECNICO.md`, `docs/usabilidad.md`,
+  `README.md`, `app/public/uploads/.htaccess` (nuevo), `.gitignore`.
+- Repositorio del grupo (`bose069-web/Proyecto-Parking`, `main`): commits
+  `8bb8086`, `add2414`, `3d0fed6`, `8cff8b9`, `d39c864` (más `6e9d93e`,
+  `e5a1415`, `85e2fbd` de la mañana del 14 y del 11/12), subidos a `main`.
 
 ## Què demana l'enunciat
 
