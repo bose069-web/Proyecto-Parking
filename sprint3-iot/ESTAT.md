@@ -1014,6 +1014,23 @@ e2e que intenta saltarse las defensas por HTTP.
 - Documentación: `sprint2/tarraco-parkings/docs/SEGURIDAD-APP.md` §9 y
   `docs/DOCUMENTACION-TECNICA.md` §5.7.
 
+## Rescate del 14/12/2026 (final de la noche): la placa ya es la barrera
+
+- El servo no se movia al registrar entrada y salida de `pere.brau@example.com`
+  (`123IHI`, reserva TR-2026-B47DFFF5, Parc Central, 18:44-18:48) porque la
+  placa estaba en el REPL de Viper IDE despues de la prueba del servo, con
+  `cliente_barrera` parado. La web y el puente publicaron las dos ordenes
+  (17:44 y 17:45); la placa no estaba suscrita y no las recibio.
+- Se arranco el firmware desde el REPL (conecto como `barrera-sim`, estado
+  publicado `cerrada`, `barrera: esp32`) y se probo una orden por el puente
+  (`PRUEBA1`, 17:50:34): abrio 5 s y volvio a `cerrada`. El estado retenido
+  del broker quedo `{"estado": "cerrada", "barrera": "esp32"}`.
+- `AUTARRANQUE = True` en el `config.py` de la placa (edicion desde el REPL
+  de Viper con Ctrl-D): al reiniciar, `[MAIN] AUTARRANQUE = True` y arranca la
+  barrera sola. En el disco (`esp32/config.py`, `esp32/viper/config.py`) sigue
+  `False`; el `config.py` de la placa no se versiona.
+- El resumen del dia de arriba (14/12) queda como estaba; esto es un anadido.
+
 ---
 
 ## Placa re-verificada con MicroPython 1.29.0 y prueba del servo (14/12/2026, noche)
