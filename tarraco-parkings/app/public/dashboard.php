@@ -60,15 +60,23 @@ render_header('Mi panel', 'panel');
                 <div style="margin-top:.8rem;"><a class="btn btn-primary btn-small" href="/reservation.php">Reservar una plaza</a></div>
             </div>
         <?php else: ?>
+            <?php
+            $enlaceAcceso = '/access-control.php?parking=' . (int) $proxima['id_parking']
+                . '&matricula=' . rawurlencode((string) $proxima['matricula']);
+            $dentro = $proxima['estado'] === 'EN_CURSO';
+            ?>
             <dl class="dl">
                 <div><dt>Código</dt><dd class="mono"><?= e($proxima['codigo_reserva']) ?></dd></div>
+                <div><dt>Estado</dt><dd><span class="badge badge-<?= e($proxima['estado']) ?>"><?= e(etiqueta_estado($proxima['estado'])) ?></span></dd></div>
                 <div><dt>Parking</dt><dd><?= e($proxima['parking_nombre']) ?></dd></div>
+                <div><dt>Vehículo</dt><dd class="mono"><?= e($proxima['matricula'] ?? '—') ?></dd></div>
                 <div><dt>Plaza</dt><dd><?= e($proxima['codigo_plaza'] ?? 'Por asignar') ?></dd></div>
                 <div><dt>Entrada</dt><dd><?= fecha($proxima['fecha_hora_entrada_prevista']) ?></dd></div>
                 <div><dt>Salida</dt><dd><?= fecha($proxima['fecha_hora_salida_prevista']) ?></dd></div>
                 <div><dt>Total</dt><dd><?= money($proxima['importe_total']) ?></dd></div>
             </dl>
             <div class="form-actions">
+                <a class="btn btn-primary btn-small" href="<?= e($enlaceAcceso) ?>"><?= $dentro ? 'Registrar salida' : 'Registrar entrada' ?></a>
                 <a class="btn btn-ghost btn-small" href="/reservation.php?id=<?= (int) $proxima['id_reserva'] ?>">Ver detalle</a>
             </div>
         <?php endif; ?>

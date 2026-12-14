@@ -355,10 +355,11 @@ final class Reservation
     public static function proxima(int $idCliente): ?array
     {
         $stmt = Database::connection()->prepare(
-            "SELECT r.*, p.nombre AS parking_nombre, pl.codigo_plaza
+            "SELECT r.*, p.nombre AS parking_nombre, pl.codigo_plaza, v.matricula
                FROM RESERVA r
                JOIN PARKING p ON p.id_parking = r.id_parking
                LEFT JOIN PLAZA pl ON pl.id_plaza = r.id_plaza
+               JOIN VEHICULO v ON v.id_vehiculo = r.id_vehiculo
               WHERE r.id_cliente = :id
                 AND r.estado IN ('ACTIVA','EN_CURSO')
                 AND r.fecha_hora_salida_prevista >= NOW()

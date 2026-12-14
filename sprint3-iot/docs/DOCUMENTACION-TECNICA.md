@@ -578,6 +578,32 @@ Medido el 11/12/2026, con el stack y el broker reales:
 La salida también avisa a la barrera: el vehículo tiene que poder salir sin que
 nadie pulse nada. Son dos mensajes, uno por movimiento autorizado.
 
+### 8.1 Flujo de estados y corrección del 14/12/2026
+
+El recorrido tiene tres pasos separados y cada uno deja un estado distinto:
+
+1. **Reservar y pagar** → `RESERVA.estado = ACTIVA`. El vehículo **no** consta
+   dentro todavía y no se envía ninguna orden.
+2. **Registrar entrada** en el control de acceso → `EN_CURSO`, plaza `OCUPADA`,
+   hora real de entrada y orden MQTT de apertura. Aquí es donde el coche pasa a
+   contar como dentro.
+3. **Registrar salida** → `FINALIZADA` (o `CON_EXCESO` si se supera la salida
+   prevista más 15 minutos), plaza `LIBRE` y segunda orden de apertura. Se
+   puede salir en cualquier momento, también antes de la hora prevista y sin
+   coste adicional.
+
+El 14/12/2026 se corrigió el bloqueo que impedía recorrerlo: el seed antiguo
+dejaba una reserva `EN_CURSO` con fechas relativas al día de creación de la
+base y, al pasar los días, `AccessControl::entrada()` denegaba con «El vehículo
+ya consta dentro de un parking» sin publicar orden. `db/init.sql` ya no siembra
+reservas `EN_CURSO` y `db/migracion-flujo-20261214.sql` cierra las estancias
+obsoletas de una base existente. La respuesta de entrada/salida incluye además
+el estado del aviso a la barrera, que la web muestra en el resultado.
+
+Medido en la VM el 14/12/2026 con el simulador de barrera: `prueba_cliente.py
+--comproba-barrera` **15/15**, dos órdenes y dos ciclos de servo en el log del
+simulador, y `tests/e2e_client.py` **57/57**.
+
 ## 9. Pruebas realizadas
 
 Todas las pruebas de esta tabla se han ejecutado en el portátil, el 9 y el 10 de

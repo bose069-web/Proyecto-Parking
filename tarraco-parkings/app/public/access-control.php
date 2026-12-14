@@ -16,14 +16,35 @@ if (Auth::admin() !== null) {
 $parkings  = Parking::allActive();
 $resultado = null;
 $error     = null;
-$matricula = '';
-$idParking = (int) ($_POST['id_parking'] ?? $_GET['parking'] ?? ($parkings[0]['id_parking'] ?? 0));
 $movimiento = '';
+$matricula = trim((string) ($_GET['matricula'] ?? ''));
+if ($matricula !== '') {
+    $matricula = Vehicle::normalizarMatricula($matricula);
+}
+$idParking = (int) ($_POST['id_parking'] ?? $_GET['parking'] ?? 0);
+
+// Si el cliente llega sin parking ni matrícula (o solo con uno de los dos),
+// se propone el de su reserva en vigor: ACTIVA si aún no ha entrado o EN_CURSO
+// si ya está dentro. Así «Registrar salida» no falla por estar en otro parking.
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST' && Auth::admin() === null) {
+    $proxima = Reservation::proxima((int) Auth::idCliente());
+    if ($proxima !== null) {
+        if ($idParking <= 0) {
+            $idParking = (int) $proxima['id_parking'];
+        }
+        if ($matricula === '') {
+            $matricula = (string) $proxima['matricula'];
+        }
+    }
+}
+if ($idParking <= 0) {
+    $idParking = (int) ($parkings[0]['id_parking'] ?? 0);
+}
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     verify_csrf();
 
-    $matricula  = trim((string) ($_POST['matricula'] ?? ''));
+    $matricula  = Vehicle::normalizarMatricula((string) ($_POST['matricula'] ?? ''));
     $movimiento = (string) ($_POST['movimiento'] ?? '');
 
     // El administrador puede mover cualquier matrícula; un cliente, solo las suyas.
@@ -106,10 +127,34 @@ render_header('Control de acceso', 'acceso');
         <?php endif; ?>
 
         <?php if ($resultado !== null): ?>
+            <?php
+            $tituloResultado = $resultado['ok']
+                ? ($movimiento === 'SALIDA' ? 'Salida registrada' : 'Acceso autorizado')
+                : 'Acceso denegado';
+            ?>
             <div class="alert alert-<?= $resultado['ok'] ? 'success' : 'danger' ?>" style="margin-top:1rem;">
-                <strong><?= $resultado['ok'] ? 'Acceso autorizado' : 'Acceso denegado' ?>.</strong>
+                <strong><?= $tituloResultado ?>.</strong>
                 <?= e($resultado['mensaje']) ?>
             </div>
+
+            <?php if ($resultado['ok'] && isset($resultado['barrera'])): ?>
+                <?php $barrera = $resultado['barrera']; ?>
+                <?php if (!empty($barrera['enviada'])): ?>
+                    <div class="alert alert-info" role="status" style="margin-top:.6rem;">
+                        <strong>Barrera.</strong> Orden de apertura enviada al puente MQTT.
+                    </div>
+                <?php elseif (!empty($barrera['configurada'])): ?>
+                    <div class="alert alert-warning" role="status" style="margin-top:.6rem;">
+                        <strong>Barrera.</strong> El movimiento se ha registrado, pero el puente
+                        no ha confirmado la orden de apertura.
+                    </div>
+                <?php else: ?>
+                    <div class="note" style="margin-top:.6rem;">
+                        <strong>Barrera no configurada.</strong> El movimiento se ha registrado;
+                        no hay puente MQTT al que avisar.
+                    </div>
+                <?php endif; ?>
+            <?php endif; ?>
 
             <?php if ($resultado['reserva'] !== null): ?>
                 <dl class="dl">
@@ -132,8 +177,12 @@ render_header('Control de acceso', 'acceso');
         <div class="note" style="margin-top:1.2rem;">
             <strong>Cómo se decide.</strong> La entrada exige un vehículo registrado y una
             reserva <code>ACTIVA</code> en ese parking, con la hora actual dentro de la franja
-            (30 minutos de margen antes). La salida exige una reserva <code>EN_CURSO</code>;
-            a partir de 15 minutos de retraso se cobra el exceso por horas completas.
+            (30 minutos de margen antes). Al autorizar la entrada, la reserva pasa a
+            <code>EN_CURSO</code>, la plaza queda ocupada y se envía la orden de apertura a la
+            barrera: registrar la entrada es el paso entre «reserva pagada» y «vehículo dentro».
+            La salida exige una reserva <code>EN_CURSO</code> y se puede registrar en cualquier
+            momento, también antes de la hora prevista y sin coste adicional. A partir de
+            15 minutos de retraso se cobra el exceso por horas completas.
         </div>
     </section>
 

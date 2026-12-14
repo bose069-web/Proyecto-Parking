@@ -461,8 +461,12 @@ INSERT INTO METODO_PAGO (id_metodo_pago, id_cliente, tipo, descripcion, token, p
   ( 9, 4, 'PAYPAL',        'Cuenta PayPal de empresa',    'tok_demo_0009', 0, 1),
   (10, 5, 'TARJETA',       'Visa terminada en 7777',      'tok_demo_0010', 0, 1);
 
--- 20 reservas repartidas por todos los estados ------------------------
+-- 20 reservas repartidas por los estados del ciclo de vida ----------------
 -- Los importes respetan horas * precio_hora + 10 % de gestión.
+-- La reserva 1 sale FINALIZADA aunque su franja aún no ha terminado: es el
+-- ejemplo de que se puede salir antes de la hora prevista sin exceso. Ninguna
+-- reserva del seed queda EN_CURSO: un coche «dentro» para siempre bloquearía
+-- la entrada del cliente de demostración en cuanto pasaran los días.
 INSERT INTO RESERVA
   (id_reserva, id_cliente, id_vehiculo, id_parking, id_plaza, id_tarifa, codigo_reserva,
    fecha_hora_entrada_prevista, fecha_hora_salida_prevista,
@@ -471,8 +475,8 @@ INSERT INTO RESERVA
 VALUES
   ( 1, 1,  1, 1,  1, 1, 'TR-2026-000001',
    NOW() - INTERVAL 1 HOUR,          NOW() + INTERVAL 3 HOUR,
-   NOW() - INTERVAL 55 MINUTE,       NULL,
-   'EN_CURSO',          7.20,  0.72,  7.92,  0.00, 'Vehículo dentro del parking.', NOW() - INTERVAL 2 HOUR),
+   NOW() - INTERVAL 55 MINUTE,       NOW() - INTERVAL 50 MINUTE,
+   'FINALIZADA',        7.20,  0.72,  7.92,  0.00, 'Salida antes de la hora prevista, sin exceso.', NOW() - INTERVAL 2 HOUR),
   ( 2, 2,  3, 1,  2, 1, 'TR-2026-000002',
    NOW() + INTERVAL 2 HOUR,          NOW() + INTERVAL 6 HOUR,
    NULL,                             NULL,
@@ -578,7 +582,7 @@ VALUES
   (20, 19,  4, 'RESERVA',  4.95, 'CONFIRMADO', NOW() - INTERVAL 6 HOUR,  'TX-0020'),
   (21, 20,  5, 'RESERVA',  3.30, 'CONFIRMADO', NOW() - INTERVAL 10 DAY,  'TX-0021');
 
--- 14 registros de acceso: entradas, salidas y una denegación -----------
+-- 15 registros de acceso: entradas, salidas y una denegación -----------
 INSERT INTO REGISTRO_ACCESO
   (id_registro_acceso, id_parking, id_vehiculo, id_reserva, matricula_leida, tipo_movimiento,
    fecha_hora, autorizado, motivo_denegacion, observaciones)
@@ -598,10 +602,11 @@ VALUES
    'La reserva no está activa (NO_PRESENTADA).', NULL),
   (12, 1,  2, 16, '5678MNP', 'ENTRADA', NOW() - INTERVAL 5 DAY + INTERVAL 5 HOUR + INTERVAL 4 MINUTE, 1, NULL, NULL),
   (13, 1,  2, 16, '5678MNP', 'SALIDA',  NOW() - INTERVAL 5 DAY + INTERVAL 9 HOUR,     1, NULL, NULL),
-  (14, 1,  6, 18, '7890MNR', 'ENTRADA', NOW() - INTERVAL 7 DAY + INTERVAL 2 HOUR + INTERVAL 2 MINUTE, 1, NULL, NULL);
+  (14, 1,  6, 18, '7890MNR', 'ENTRADA', NOW() - INTERVAL 7 DAY + INTERVAL 2 HOUR + INTERVAL 2 MINUTE, 1, NULL, NULL),
+  (15, 1,  1,  1, '1234JKL', 'SALIDA',  NOW() - INTERVAL 50 MINUTE,  1, NULL, 'Salida antes de la hora prevista, sin exceso.');
 
--- La única plaza ocupada al cargar los datos es la de la reserva en curso.
-UPDATE PLAZA SET estado = 'OCUPADA' WHERE id_plaza = 1;
+-- Ninguna plaza nace ocupada: las reservas EN_CURSO se crean al autorizar una
+-- entrada en el control de acceso, nunca al reservar o pagar.
 
 -- 3 acciones de auditoría de ejemplo --------------------------------
 INSERT INTO REGISTRO_AUDITORIA

@@ -215,6 +215,10 @@ def main() -> int:
                      "condiciones": "1", "_csrf": token},
                timeout=20)
     check("la reserva se crea", r.status_code == 200, f"rebut {r.status_code}")
+    check("la reserva pagada queda ACTIVA y el vehículo aún no consta dentro",
+          "badge-ACTIVA" in r.text and "badge-EN_CURSO" not in r.text
+          and "todavía no consta dentro" in r.text.lower(),
+          "el detalle no distingue reserva pagada de vehículo dentro")
 
     m = re.search(r"(TR-\d{4}-[0-9A-F]{8})", r.text)
     codigo = m.group(1) if m else None
@@ -261,6 +265,13 @@ def main() -> int:
     r = s.get(base + "/dashboard.php", timeout=15)
     check("el panel refleja la reserva en curso", "EN_CURSO" in r.text or "en curso" in r.text)
 
+    if id_reserva:
+        r_det = s.get(f"{base}/reservation.php?id={id_reserva}", timeout=15)
+        check("tras registrar la entrada la reserva pasa a EN_CURSO",
+              "badge-EN_CURSO" in r_det.text
+              and "está dentro del parking" in r_det.text.lower(),
+              "el detalle no muestra el vehículo dentro")
+
     r = s.get(base + "/access-control.php", timeout=15)
     token = csrf(r.text)
     r = s.post(base + "/access-control.php",
@@ -287,6 +298,15 @@ def main() -> int:
           any(t == "success" and ("dentro del tiempo" in x.lower() or "exceso" in x.lower())
               for t, x in al),
           f"alertas={[(t, x.strip()[:60]) for t, x in al]}")
+    check("salir antes de la hora prevista no cobra exceso",
+          any(t == "success" and "dentro del tiempo previsto" in x.lower() for t, x in al),
+          f"alertas={[(t, x.strip()[:60]) for t, x in al]}")
+
+    if id_reserva:
+        r_det = s.get(f"{base}/reservation.php?id={id_reserva}", timeout=15)
+        check("tras la salida la reserva queda FINALIZADA",
+              "badge-FINALIZADA" in r_det.text,
+              "el detalle no muestra la reserva finalizada")
 
     # -------------------------------------------------------- 5. otro cliente
     print("\n5. Aislamiento entre clientes")

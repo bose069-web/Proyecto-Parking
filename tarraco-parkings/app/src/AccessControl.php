@@ -29,7 +29,7 @@ final class AccessControl
     }
 
     /**
-     * @return array{ok:bool, mensaje:string, reserva:?array, exceso:?array}
+     * @return array{ok:bool, mensaje:string, reserva:?array, exceso:?array, id:int, barrera?:array}
      */
     public static function entrada(int $idParking, string $matricula, ?int $soloCliente = null): array
     {
@@ -63,20 +63,31 @@ final class AccessControl
                 ];
             }
 
+            // Un coche solo puede estar dentro de un parking a la vez. Si ya
+            // está dentro, el mensaje dice en cuál: así se entiende que primero
+            // hay que registrar la salida y no parece que la entrada esté rota.
             $dentro = $pdo->prepare(
-                "SELECT id_parking FROM RESERVA
-                  WHERE id_vehiculo = :vehiculo AND estado = 'EN_CURSO' LIMIT 1"
+                "SELECT r.id_parking, p.nombre
+                   FROM RESERVA r
+                   JOIN PARKING p ON p.id_parking = r.id_parking
+                  WHERE r.id_vehiculo = :vehiculo AND r.estado = 'EN_CURSO'
+                  ORDER BY r.fecha_hora_entrada_real DESC
+                  LIMIT 1"
             );
             $dentro->execute(['vehiculo' => (int) $vehiculo['id_vehiculo']]);
-            $parkingDentro = $dentro->fetchColumn();
+            $estancia = $dentro->fetch(PDO::FETCH_ASSOC);
 
-            if ($parkingDentro !== false) {
+            if ($estancia !== false) {
+                $motivo = sprintf(
+                    'El vehículo ya consta dentro de %s. Registra la salida antes de volver a entrar.',
+                    $estancia['nombre']
+                );
                 $id = self::registrar($pdo, $idParking, (int) $vehiculo['id_vehiculo'], null,
-                    $placa, 'ENTRADA', false, 'El vehículo ya consta dentro de un parking.');
+                    $placa, 'ENTRADA', false, $motivo);
 
                 return [
                     'ok'      => false,
-                    'mensaje' => 'El vehículo ya consta dentro de un parking.',
+                    'mensaje' => $motivo,
                     'reserva' => null,
                     'exceso'  => null,
                     'id'      => $id,
@@ -159,16 +170,17 @@ final class AccessControl
 
         // La orden sale después del commit: publicar dentro de la transacción
         // alargaría el bloqueo de las filas y, si el puente no responde, la
-        // reserva se quedaría a medias.
+        // reserva se quedaría a medias. El resultado del aviso se devuelve
+        // para que la pantalla pueda decir si la barrera lo ha recibido.
         if ($resultado['ok'] === true) {
-            self::avisarBarrera($idParking, $placa);
+            $resultado['barrera'] = self::avisarBarrera($idParking, $placa);
         }
 
         return $resultado;
     }
 
     /**
-     * @return array{ok:bool, mensaje:string, reserva:?array, exceso:?array}
+     * @return array{ok:bool, mensaje:string, reserva:?array, exceso:?array, id:int, barrera?:array}
      */
     public static function salida(int $idParking, string $matricula, ?int $soloCliente = null): array
     {
@@ -186,7 +198,7 @@ final class AccessControl
         if ($placa === '') {
             throw new DomainException('Escribe una matrícula.');
         }
-        $resultado = Database::transaction(function (PDO $pdo) use ($idParking, $placa, $vehiculo): array {
+        $resultado = Database::transaction(function (PDO $pdo) use ($idParking, $parking, $placa, $vehiculo): array {
             if ($vehiculo === null) {
                 $id = self::registrar($pdo, $idParking, null, null, $placa, 'SALIDA', false,
                     'La matrícula no corresponde a ningún vehículo registrado.');
@@ -218,12 +230,34 @@ final class AccessControl
             $reserva = $stmt->fetch(PDO::FETCH_ASSOC);
 
             if (!$reserva) {
+                // Si está dentro de otro parking, se dice cuál: con el mensaje
+                // genérico el cliente puede pensar que la salida está prohibida.
+                $otro = $pdo->prepare(
+                    "SELECT p.nombre
+                       FROM RESERVA r
+                       JOIN PARKING p ON p.id_parking = r.id_parking
+                      WHERE r.id_vehiculo = :vehiculo AND r.estado = 'EN_CURSO'
+                      ORDER BY r.fecha_hora_entrada_real DESC
+                      LIMIT 1"
+                );
+                $otro->execute(['vehiculo' => (int) $vehiculo['id_vehiculo']]);
+                $nombreOtro = $otro->fetchColumn();
+
+                $motivo = $nombreOtro !== false
+                    ? sprintf(
+                        'El vehículo está dentro de %s, no de %s. Selecciona %s para registrar la salida.',
+                        $nombreOtro,
+                        $parking['nombre'],
+                        $nombreOtro
+                    )
+                    : 'No consta una entrada en curso para este vehículo.';
+
                 $id = self::registrar($pdo, $idParking, (int) $vehiculo['id_vehiculo'], null,
-                    $placa, 'SALIDA', false, 'No consta ninguna entrada en curso para este vehículo.');
+                    $placa, 'SALIDA', false, $motivo);
 
                 return [
                     'ok'      => false,
-                    'mensaje' => 'No consta una entrada en curso para este vehículo.',
+                    'mensaje' => $motivo,
                     'reserva' => null,
                     'exceso'  => null,
                     'id'      => $id,
@@ -305,7 +339,7 @@ final class AccessControl
         // La barrera tiene que abrirse también al salir. Mismo criterio que en
         // la entrada: solo si la operación ha ido bien y ya está confirmada.
         if ($resultado['ok'] === true) {
-            self::avisarBarrera($idParking, $placa);
+            $resultado['barrera'] = self::avisarBarrera($idParking, $placa);
         }
 
         return $resultado;
@@ -430,16 +464,18 @@ final class AccessControl
      *
      * Se desactiva dejando `mqtt.puente_url` vacío (es el valor por defecto en
      * el Sprint 2, donde no hay broker). En la VM se enciende desde el `.env`.
+     *
+     * @return array{enviada:bool, configurada:bool, estado:string}
      */
-    private static function avisarBarrera(int $idParking, string $matricula): void
+    private static function avisarBarrera(int $idParking, string $matricula): array
     {
         $url = trim((string) app_config('mqtt.puente_url', ''));
         if ($url === '') {
-            return;
+            return ['enviada' => false, 'configurada' => false, 'estado' => 'sin_configurar'];
         }
         if (!function_exists('curl_init')) {
             error_log('Barrera: la extensión curl de PHP no está disponible; no se avisa al puente.');
-            return;
+            return ['enviada' => false, 'configurada' => true, 'estado' => 'sin_curl'];
         }
 
         $token  = (string) app_config('mqtt.puente_token', '');
@@ -478,7 +514,7 @@ final class AccessControl
                 $matricula,
                 $e->getMessage()
             ));
-            return;
+            return ['enviada' => false, 'configurada' => true, 'estado' => 'error'];
         }
 
         if ($respuesta === false || $codigo !== 200) {
@@ -489,7 +525,10 @@ final class AccessControl
                 $codigo,
                 $fallo !== '' ? ', ' . $fallo : ''
             ));
+            return ['enviada' => false, 'configurada' => true, 'estado' => 'error'];
         }
+
+        return ['enviada' => true, 'configurada' => true, 'estado' => 'enviada'];
     }
 
     private static function registrar(

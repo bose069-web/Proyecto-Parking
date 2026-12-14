@@ -5,22 +5,29 @@ enseñar el circuito completo funcionando: matrícula en la web → decisión de
 aplicación → MQTT → servo de la placa.
 
 Todo lo que hay aquí está medido el **11/12/2026** con la placa delante, con
-MicroPython 1.26.1. Al final de esa clase la placa se reflasheó a **1.29.0** y
-el arranque automático pasó a depender de `AUTARRANQUE` (por defecto `False`).
-Antes de la demo, comprobar que `AUTARRANQUE = True` en `config.py`, o arrancar
-la barrera a mano desde Viper IDE. Ver `esp32/viper/GUIA-VIPER-IDE.md`.
+MicroPython 1.26.1, y el **14/12/2026** con el simulador de barrera y la
+corrección del flujo de entrada y salida. Al final de la clase del 11 la placa
+se reflasheó a **1.29.0** y el arranque automático pasó a depender de
+`AUTARRANQUE` (por defecto `False`). Antes de la demo, comprobar que
+`AUTARRANQUE = True` en `config.py`, o arrancar la barrera a mano desde Viper
+IDE. Ver `esp32/viper/GUIA-VIPER-IDE.md`.
 
 ## Antes de empezar: los cuatro eslabones
 
 | Eslabón | Dónde vive | Cómo se comprueba |
 |---|---|---|
-| Aplicación + broker + base de datos | VM `sprint2-ubuntu` | `docker compose ps`: cuatro contenedores `Up` |
+| Aplicación + broker + base de datos | VM `sprint2-ubuntu` | `docker compose ps`: contenedores `Up` (app, db, mqtt, phpmyadmin) |
 | Puente HTTP → MQTT | VM, puerto 8099 | `bash tools/arranca_puente.sh estat` |
-| Placa ESP32 | USB del portátil, WiFi `pedro` | el LED parpadea al arrancar (con `AUTARRANQUE = True`) |
+| Barrera: placa ESP32 **o** simulador | USB del portátil, o VM | placa: LED parpadea con `AUTARRANQUE = True`; simulador: `bash tools/arranca_simulador.sh estat` |
 | Red | portátil y placa en `pedro` | la placa debe tener IP `192.168.98.x` |
 
+Sin placa a mano, el **simulador hace de ESP32**: se suscribe al mismo tema,
+mueve el servo simulado (0° → 90° → 0°) y publica el estado como `"barrera":
+"sim"`. El recorrido de la web es idéntico.
+
 Si falla algo, casi siempre es el puente: la web sigue funcionando sin él, pero
-el servo no se mueve y no da ningún error en pantalla.
+el servo no se mueve y lo avisa en el resultado («Barrera. El movimiento se ha
+registrado, pero el puente no ha confirmado la orden de apertura»).
 
 ## Arrancar, en orden
 
@@ -34,12 +41,17 @@ cd /opt/tarraco-parkings/sprint3-iot
 bash tools/arranca_puente.sh arranca
 bash tools/arranca_puente.sh estat        # tiene que decir "mqtt": "conectado"
 
-# 3. La placa
-#    Se alimenta por USB. Con AUTARRANQUE = True arranca sola y parpadea el LED
-#    tres veces. Con AUTARRANQUE = False (el valor por defecto), en Viper IDE:
+# 3. La barrera: placa o simulador
+#    Con la placa: se alimenta por USB. Con AUTARRANQUE = True arranca sola y
+#    parpadea el LED tres veces. Con AUTARRANQUE = False (el valor por
+#    defecto), en Viper IDE:
 #        import cliente_barrera
 #        cliente_barrera.main(cliente_barrera.config_de_argv([]))
 #    En el log del broker tiene que aparecer "New client connected ... barrera-1".
+#
+#    Sin placa: el simulador hace de ESP32 (mismo tema y mismo JSON).
+bash tools/arranca_simulador.sh arranca
+bash tools/arranca_simulador.sh estat
 ```
 
 Comprobación rápida de que la placa está viva, desde la VM:
@@ -54,7 +66,10 @@ sudo docker exec tarraco-mqtt mosquitto_sub \
 
 Tiene que contestar algo como
 `{"estado": "cerrada", "barrera": "esp32", ...}`. Si dice `"barrera": "sim"`,
-es que el simulador sigue escuchando en el mismo tema: páralo.
+es que estás usando el simulador en lugar de la placa; es lo esperado si no
+hay placa. Para comprobar quién atiende ahora mismo, mira el log del simulador
+(`logs/simulador.log`) o el de la placa: tras una entrada y una salida tiene que
+haber **dos** órdenes para la matrícula y **dos** ciclos 0° → 90° → 0°.
 
 ## El guion de la demostración
 
@@ -63,11 +78,31 @@ es que el simulador sigue escuchando en el mismo tema: páralo.
 **Se puede hacer todo como cliente, sin tocar el panel de administración.**
 
 1. Como **cliente**: dar de alta el vehículo y hacer una reserva que empiece
-   **entre ahora y 30 minutos como mucho** en el parking 1.
-2. En la misma sesión de cliente, entrar en *Control de acceso*, teclear la
-   matrícula y pulsar **Registrar entrada**.
+   **entre ahora y 30 minutos como mucho** en el parking 1. Tras pagar, el
+   detalle de la reserva dice **Activa** y avisa: «El vehículo todavía no consta
+   dentro».
+2. En la misma sesión de cliente, entrar en *Control de acceso* (el detalle de
+   la reserva trae el botón **Registrar entrada** con el parking y la matrícula
+   ya puestos), teclear la matrícula si hace falta y pulsar **Registrar
+   entrada**. La reserva pasa a **En curso** (el coche ya cuenta como dentro),
+   la plaza queda ocupada y la web muestra «Barrera. Orden de apertura enviada
+   al puente MQTT».
 3. Resultado: «Acceso autorizado», el LED de la placa se enciende, **el servo
    abre**, y a los 5 segundos cierra solo y el LED se apaga.
+4. Para salir, pulsar **Registrar salida** con la misma matrícula y el mismo
+   parking. Se puede hacer **en cualquier momento, también antes de la hora
+   prevista**: si sales antes, la reserva queda **Finalizada** y el mensaje es
+   «Dentro del tiempo previsto» (sin exceso); la barrera recibe la segunda
+   orden y vuelve a abrir. Solo hay exceso si se sale más de 15 minutos después
+   de la salida prevista.
+
+**El paso entre reserva y coche dentro.** Pagar deja la reserva en `ACTIVA`,
+pero el coche **no** está dentro hasta que se registra la entrada. Ese paso es
+el que envía la orden de apertura. El fallo que impedía probarlo era una
+reserva `EN_CURSO` obsoleta en la base (la del seed, con fechas de días atrás)
+que bloqueaba la entrada con «El vehículo ya consta dentro de un parking» y no
+llegaba a publicar nada. Ya no queda ninguna en el seed y la migración
+`db/migracion-flujo-20261214.sql` cierra las que hubiera en una base ya creada.
 
 Dos cosas que hay que tener claras, porque son las que hacen que esto
 funcione o no:
@@ -84,8 +119,8 @@ funcione o no:
 La prueba automatizada de los dos caminos está en `tools/prueba_cliente.py`:
 
 ```bash
-# autoriza: reserva dentro de 10 minutos
-python3 tools/prueba_cliente.py --minutos 10 --espera autoriza
+# autoriza: reserva dentro de 10 minutos; comprueba estados y los dos avisos
+python3 tools/prueba_cliente.py --minutos 10 --espera autoriza --comproba-barrera
 
 # deniega: reserva dentro de 3 horas
 python3 tools/prueba_cliente.py --minutos 180 --espera deniega
@@ -136,6 +171,9 @@ sudo docker exec tarraco-mqtt mosquitto_pub \
 |---|---|---|
 | La web autoriza y el servo no se mueve | el puente no corre | `bash tools/arranca_puente.sh arranca` |
 | «Acceso autorizado» pero el broker no recibe nada | `PONT_URL` vacío en el `.env` | revisarlo y `docker compose up -d app` |
+| «El vehículo ya consta dentro de X» al registrar entrada | reserva `EN_CURSO` de una prueba anterior | registrar la salida en ese parking o aplicar `db/migracion-flujo-20261214.sql` |
+| «El vehículo está dentro de X, no de Y» al salir | el desplegable de parking no es el de la estancia | cambiar al parking que dice el mensaje; el enlace del detalle lo trae puesto |
+| Sin placa, la barrera no responde | el simulador está parado | `bash tools/arranca_simulador.sh arranca` |
 | La placa no aparece en el broker | sin WiFi, o IP cambiada | ver el log serie; rehacer el certificado si cambió la IP |
 | La placa se reinicia en bucle | el servo ataca un tope y tira de corriente | soltar el tope o pasar el servo a 5 V / 2 A |
 | Falla el TLS con «certificate validity starts in the future» | el reloj de la placa no se sincronizó | comprobar que el AP deja salir NTP (UDP 123) |
@@ -143,6 +181,7 @@ sudo docker exec tarraco-mqtt mosquitto_pub \
 ## Después
 
 ```bash
+bash tools/arranca_simulador.sh atura     # si se usó el simulador
 bash tools/arranca_puente.sh atura       # en la VM
 bash Maquinas/_tools/recursos_sprint3.sh atura   # en el portátil
 ```

@@ -21,7 +21,7 @@ vacaciones solo quedan documentación, presentación y revisión.
 | `docs/` | Documentación técnica, en español, con los huecos marcados | No |
 | `pla/` | Planificación del sprint, Gantt en CSV y PNG, y el generador que los valida | No |
 | `siem/` | Wazuh: decoders, reglas, despliegue y lo que se vigila | No |
-| `tools/` | `recursos_sprint3.sh` (qué encender para no quedarse sin RAM) y `arranca_puente.sh` (el puente HTTP→MQTT) | No |
+| `tools/` | `recursos_sprint3.sh` (qué encender para no quedarse sin RAM), `arranca_puente.sh` (el puente HTTP→MQTT), `arranca_simulador.sh` (hace de ESP32 sin placa) y las pruebas de cliente | No |
 | `enunciat/` | El enunciado original del Sprint 3 | No |
 | Placa ESP32 + servo SG90 | Fases 1 y 2 | **Hecho el 11/12/2026**: LED en GPIO2 y servo en GPIO13, los dos confirmados a ojo |
 | Cámara | La captura de la fase 3 | Sí, falta |
@@ -85,7 +85,15 @@ bash Maquinas/_tools/recursos_sprint3.sh minim        # la VM
 # dentro de la VM:
 cd /opt/tarraco-parkings/sprint3-iot
 bash tools/arranca_puente.sh arranca                  # el eslabón que más se olvida
+bash tools/arranca_simulador.sh arranca               # sin placa: hace de ESP32
 ```
+
+Sin placa, el flujo completo se prueba con el simulador: reserva pagada (coche
+fuera) → *Registrar entrada* (pasa a EN_CURSO y envía la orden) → *Registrar
+salida* (finaliza, también antes de la hora prevista, y envía la segunda orden).
+El detalle está en `DEMO.md`; en una base ya creada antes del 14/12/2026 se
+aplica una vez `db/migracion-flujo-20261214.sql` para cerrar las estancias
+obsoletas que bloqueaban la entrada.
 
 La placa arranca sola al darle corriente **solo si `AUTARRANQUE = True`** en
 `config.py`. Por defecto viene en `False`, para que Viper IDE pueda listar los

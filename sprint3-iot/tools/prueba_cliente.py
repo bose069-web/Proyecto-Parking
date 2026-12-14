@@ -5,14 +5,16 @@ Hace exactamente lo que haría un alumno en la web, con su propia cuenta:
 
   1. Se registra y entra.
   2. Da de alta su vehículo.
-  3. Hace una reserva para dentro de 10 minutos.
-  4. Desde Control de acceso, teclea su matrícula y registra la entrada.
-
-Si la reserva queda ACTIVA al crearse (que es lo que hace la pasarela
-simulada), la entrada se autoriza y el servo debe moverse.
+  3. Hace una reserva para dentro de 10 minutos (4 horas de franja) y paga.
+     El coche NO está dentro todavía: la reserva queda ACTIVA.
+  4. Desde Control de acceso, teclea su matrícula y registra la entrada:
+     la reserva pasa a EN_CURSO y se envía la orden de apertura.
+  5. Registra la salida enseguida, antes de la hora prevista: queda
+     FINALIZADA, sin exceso, y se envía otra orden de apertura.
 
 Se ejecuta desde el portátil, contra el 9443. Imprime el estado de la reserva
-en la base de datos para que no haya duda de en qué estado estaba.
+en la base de datos para que no haya duda de en qué estado estaba. Con
+`--comproba-barrera` exige además que la web confirme el aviso al puente.
 """
 from __future__ import annotations
 
@@ -28,6 +30,8 @@ ap.add_argument("--minutos", type=int, default=10,
                 help="minutos a partir de ahora en que empieza la reserva (por defecto 10)")
 ap.add_argument("--espera", choices=("autoriza", "deniega"), default="autoriza",
                 help="qué tiene que pasar al registrar la entrada")
+ap.add_argument("--comproba-barrera", action="store_true",
+                help="exige que la web confirme que el puente aceptó la orden")
 args = ap.parse_args()
 
 import requests
@@ -147,6 +151,14 @@ codigo = m.group(1) if m else None
 check("la reserva se crea con código", codigo is not None, r.text[:200])
 if codigo:
     print(f"        reserva {codigo}")
+check("la reserva pagada deja el coche FUERA (ACTIVA, no EN_CURSO)",
+      "badge-ACTIVA" in r.text and "badge-EN_CURSO" not in r.text
+      and "todavía no consta dentro" in r.text.lower(),
+      "el detalle no separa reserva pagada de vehículo dentro")
+m = re.search(r"reservation\.php\?id=(\d+)", r.url or "")
+if not m:
+    m = re.search(r"reservation-pdf\.php\?id=(\d+)", r.text)
+id_reserva = m.group(1) if m else None
 
 # --- 4. entrada ------------------------------------------------------------
 print("\n4. Entrada desde Control de acceso, como cliente")
@@ -162,6 +174,14 @@ autorizado = any(t == "success" and "autorizado" in x.lower() for t, x in al)
 if args.espera == "autoriza":
     check("la entrada se autoriza como cliente", autorizado,
           f"alertas={[(t, x[:70]) for t, x in al]}")
+    if args.comproba_barrera:
+        check("la web confirma el aviso al puente de la barrera",
+              any(t == "info" and "orden de apertura enviada" in x.lower() for t, x in al),
+              f"alertas={[(t, x[:70]) for t, x in al]}")
+    if id_reserva:
+        det = s.get(f"{BASE}/reservation.php?id={id_reserva}", timeout=15)
+        check("tras la entrada la reserva pasa a EN_CURSO (coche dentro)",
+              "badge-EN_CURSO" in det.text and "está dentro del parking" in det.text.lower())
 else:
     denegado = any(t == "danger" and "denegado" in x.lower() for t, x in al)
     check("la entrada se deniega, como se esperaba", denegado,
@@ -186,6 +206,17 @@ al = alertas(r.text)
 salida_ok = any(t == "success" for t, x in al)
 check("la salida se registra como cliente", salida_ok,
       f"alertas={[(t, x[:70]) for t, x in al]}")
+check("salir antes de la hora prevista no cobra exceso",
+      any(t == "success" and "dentro del tiempo previsto" in x.lower() for t, x in al),
+      f"alertas={[(t, x[:70]) for t, x in al]}")
+if args.comproba_barrera:
+    check("la web confirma el segundo aviso al puente (salida)",
+          any(t == "info" and "orden de apertura enviada" in x.lower() for t, x in al),
+          f"alertas={[(t, x[:70]) for t, x in al]}")
+if id_reserva:
+    det = s.get(f"{BASE}/reservation.php?id={id_reserva}", timeout=15)
+    check("tras la salida la reserva queda FINALIZADA (coche fuera)",
+          "badge-FINALIZADA" in det.text, "el detalle no muestra FINALIZADA")
 
 print(f"\nRESULTADO: {OK} correctas, {FALLOS} fallos")
 print(f"MATRICULA={mat}")

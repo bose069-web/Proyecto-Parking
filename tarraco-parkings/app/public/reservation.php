@@ -34,6 +34,9 @@ if (isset($_GET['id'])) {
 
     $pagos = Payment::porReserva((int) $reserva['id_reserva']);
     $cancelable = Reservation::esCancelable($reserva);
+    $estado = (string) $reserva['estado'];
+    $enlaceAcceso = '/access-control.php?parking=' . (int) $reserva['id_parking']
+        . '&matricula=' . rawurlencode((string) $reserva['matricula']);
 
     render_header('Reserva ' . $reserva['codigo_reserva'], 'reservas');
     ?>
@@ -44,6 +47,11 @@ if (isset($_GET['id'])) {
             <p>Estado actual: <span class="badge badge-<?= e($reserva['estado']) ?>"><?= e(etiqueta_estado($reserva['estado'])) ?></span></p>
         </div>
         <div>
+            <?php if ($estado === 'ACTIVA'): ?>
+                <a class="btn btn-primary btn-small" href="<?= e($enlaceAcceso) ?>">Registrar entrada</a>
+            <?php elseif ($estado === 'EN_CURSO'): ?>
+                <a class="btn btn-primary btn-small" href="<?= e($enlaceAcceso) ?>">Registrar salida</a>
+            <?php endif; ?>
             <a class="btn btn-ghost btn-small" href="/my-reservations.php">Volver</a>
             <a class="btn btn-ghost btn-small" href="/reservation-pdf.php?id=<?= (int) $reserva['id_reserva'] ?>"
                target="_blank" rel="noopener">Resguardo PDF</a>
@@ -65,6 +73,24 @@ if (isset($_GET['id'])) {
                 <div><dt>Salida real</dt><dd><?= fecha($reserva['fecha_hora_salida_real']) ?></dd></div>
                 <div><dt>Observaciones</dt><dd><?= e($reserva['observaciones'] ?? '—') ?></dd></div>
             </dl>
+
+            <?php if ($estado === 'ACTIVA'): ?>
+                <div class="note" style="margin-top:1rem;">
+                    <strong>El vehículo todavía no consta dentro.</strong> La reserva está pagada,
+                    pero la entrada se registra al llegar. En
+                    <a href="<?= e($enlaceAcceso) ?>">Control de acceso</a> pulsa
+                    «Registrar entrada»: la reserva pasa a <code>EN_CURSO</code>, la plaza queda
+                    ocupada y se envía la orden de apertura a la barrera.
+                </div>
+            <?php elseif ($estado === 'EN_CURSO'): ?>
+                <div class="note" style="margin-top:1rem;">
+                    <strong>El vehículo está dentro del parking.</strong> Puedes salir cuando
+                    quieras, también antes de la hora prevista y sin coste adicional. En
+                    <a href="<?= e($enlaceAcceso) ?>">Control de acceso</a> pulsa
+                    «Registrar salida»: la reserva se cierra y la barrera recibe la orden de
+                    apertura.
+                </div>
+            <?php endif; ?>
 
             <div class="card-head" style="margin-top:1.4rem;"><h2>Movimientos económicos</h2></div>
             <div class="table-wrap">

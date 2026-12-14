@@ -149,3 +149,33 @@ bash scripts/smoke-test.sh            # dentro de la VM, con el stack levantado
 
 El smoke test y el `e2e_client.py` siguen siendo la prueba de verdad. Si el
 cambio del valor por defecto rompe algo, lo dice el e2e en la primera pasada.
+
+## Actualización 14/12/2026 · el paso que faltaba entre reservar y estar dentro
+
+El recorrido natural se bloqueaba en la VM: al reservar y pagar con el vehículo
+`1234JKL` (el del cliente de demostración) y pulsar *Registrar entrada*, la
+respuesta era «El vehículo ya consta dentro de un parking». La causa era una
+reserva `EN_CURSO` del seed con fechas ya pasadas que nunca se cerraba; no era
+el pago, que deja la reserva en `ACTIVA` y el coche fuera.
+
+Cambios de flujo y de pantalla:
+
+- El detalle de la reserva y el panel indican el estado y el siguiente paso:
+  con `ACTIVA`, «El vehículo todavía no consta dentro» y un botón
+  **Registrar entrada**; con `EN_CURSO`, que se puede salir cuando quiera y un
+  botón **Registrar salida**. Los dos enlaces llevan ya el parking y la
+  matrícula puestos.
+- *Control de acceso* propone el parking y la matrícula de la reserva en vigor,
+  muestra si el aviso a la barrera se ha enviado y distingue «Salida
+  registrada» de «Acceso autorizado».
+- Si la entrada se deniega porque el coche ya está dentro, o la salida porque
+  se ha elegido otro parking, el mensaje dice en qué parking está.
+- La salida anticipada (antes de la hora prevista) queda explícita en la nota
+  de la pantalla: no cobra exceso; solo se cobra si se pasa de 15 minutos.
+- `db/init.sql` deja de sembrar reservas `EN_CURSO` y
+  `db/migracion-flujo-20261214.sql` limpia las obsoletas de una base creada.
+
+Comprobado en la VM el 14/12/2026: `tests/e2e_client.py` **57/57** y
+`tools/prueba_cliente.py --comproba-barrera` **15/15**, con dos órdenes de
+apertura en el simulador de barrera. Sigue pendiente la prueba con la placa
+física (MicroPython 1.29.0) y el recorrido en un móvil de verdad.

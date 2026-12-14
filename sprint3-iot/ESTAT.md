@@ -657,3 +657,92 @@ barrera no se ha tocado, pero la placa ya no lleva 1.26.1: hasta que se repita
 la prueba en Viper IDE con 1.29.0, T05 y T09 quedan **pendientes de
 re-verificar**. La ventana de hardware del plan (antes del 21/12) sigue
 cubriendo la semana del 14 al 18.
+
+---
+
+## Flujo reserva → entrada → salida arreglado (14/12/2026)
+
+El simulador de barrera sustituye a la placa, que está a la espera de que se
+vuelvan a pegar los ficheros en Viper IDE con MicroPython 1.29.0.
+
+### El fallo que impedía accionar la barrera
+
+La base de la VM tenía **dos reservas `EN_CURSO` obsoletas**:
+
+- la reserva 1 del seed, del vehículo `1234JKL` (cliente `pere.brau@example.com`),
+  con fechas del 27/11/2026 que nunca llegaron a cerrarse;
+- la reserva 28, de `4583YHT`, de una prueba de clase del 11/12 que entró y no
+  registró la salida.
+
+Al entrar con `1234JKL` en el parking 1, `AccessControl::entrada()` encontraba
+la reserva 1 en `EN_CURSO` y respondía **«Acceso denegado. El vehículo ya consta
+dentro de un parking.»**. No se llegaba a publicar ninguna orden en MQTT y el
+servo no se movía. Reproducido por HTTP antes de tocar nada.
+
+La causa de fondo del seed era diseñar una reserva `EN_CURSO` con `NOW()`: al
+pasar los días la franja queda en el pasado pero el estado sigue diciendo que
+el coche está dentro.
+
+### Lo cambiado
+
+- **`db/init.sql`**: la reserva 1 nace `FINALIZADA` (ejemplo de salida antes de
+  la hora prevista, sin exceso); ninguna reserva del seed queda `EN_CURSO` y
+  ninguna plaza nace ocupada. Se añade el registro de salida correspondiente.
+- **`db/migracion-flujo-20261214.sql`**: migración idempotente para bases ya
+  creadas. Cierra como `FINALIZADA` toda estancia `EN_CURSO` cuya salida
+  prevista ya pasó (sin exceso) y libera plazas `OCUPADA` sin estancia activa.
+  Aplicada en la VM: **2 `EN_CURSO` → `FINALIZADA`, 0 plazas ocupadas**.
+- **`app/src/AccessControl.php`**:
+  - al denegar una entrada por estar dentro, dice **en qué parking** y que hay
+    que registrar la salida antes;
+  - al salir de un parking equivocado, dice **en cuál está el vehículo** en
+    lugar del genérico «No consta una entrada en curso»;
+  - `avisarBarrera()` devuelve si la orden se ha enviado (`enviada`,
+    `configurada`, `estado`) y la entrada/salida lo añaden al resultado.
+  - La salida ya permitía salir antes de la hora prevista; queda cubierto por
+    la prueba de forma explícita.
+- **`app/public/access-control.php`**: si no se indica parking/matrícula,
+  propone los de la reserva en vigor (`ACTIVA` o `EN_CURSO`); muestra el aviso
+  de la barrera («Orden de apertura enviada al puente MQTT» o el aviso de que
+  el puente no respondió); «Salida registrada» en vez de «Acceso autorizado»
+  al salir; la nota explica el paso reserva → entrada → dentro y la salida
+  anticipada.
+- **`app/public/reservation.php` y `dashboard.php`**: el detalle y el panel
+  muestran el estado y el siguiente paso con enlace ya filtrado por parking y
+  matrícula. Tras pagar dicen que **el vehículo todavía no consta dentro**; en
+  `EN_CURSO`, que puede salir cuando quiera, también antes de la hora prevista.
+- **`app/src/Reservation.php`**: `proxima()` trae también la matrícula.
+- **`tools/prueba_cliente.py`**: comprueba los estados del recorrido (ACTIVA
+  fuera → EN_CURSO dentro → FINALIZADA fuera), que salir antes no cobra exceso
+  y, con `--comproba-barrera`, que la web confirma el aviso al puente.
+- **`tools/arranca_simulador.sh`**: arranca/para/consulta el simulador de
+  barrera con las credenciales de laboratorio, como `arranca_puente.sh`.
+- **`tests/e2e_client.py`**: cuatro comprobaciones nuevas de estado y de salida
+  anticipada sin exceso (53 → **57**).
+- **`DEMO.md` y `README.md`**: recorrido actualizado con el paso intermedio y el
+  simulador como sustituto de la placa.
+
+### Medido en la VM (14/12/2026)
+
+VM `sprint2-ubuntu` en modo mínimo, app reconstruida, `tarraco-mqtt` y el puente
+arriba, y el simulador escuchando en `tarraco/barrera/1/obre`:
+
+| Prueba | Resultado |
+|---|---|
+| `tools/prueba_cliente.py --comproba-barrera` | **15/15**; dos avisos a la barrera y dos órdenes en el log del simulador |
+| Caso exacto del usuario: `pere.brau@example.com` + `1234JKL` | reserva `TR-2026-6E6E7490` en `ACTIVA` (fuera); entrada autorizada, plaza A-01, aviso a la barrera; salida inmediata «Dentro del tiempo previsto», `FINALIZADA`, segundo aviso |
+| Simulador para `1234JKL` | **2 órdenes**, dos ciclos `0° → 90° → 0°` y LED encendido/apagado |
+| Salida con parking equivocado | «El vehículo está dentro de Parc Central, no de Estació de Trens…»; no publica orden |
+| `tests/e2e_client.py --host https://127.0.0.1:9443` | **57/57** |
+| `scripts/smoke-test.sh` (monitor arriba y luego parado) | **26/26** |
+| `php -l` de los cinco PHP tocados | sin errores |
+| `tools/verifica-sintaxis.py` | 40 archivos, 0 problemas |
+| `tests/pricing_test.php` / `check_sql_params.php` | 22/22 y 104 consultas correctas |
+
+### Lo que sigue pendiente (necesita la placa)
+
+El firmware y el paquete de Viper IDE no se han tocado: la placa sigue con
+MicroPython 1.29.0 y el sistema de ficheros vacío. En la primera sesión con
+placa: pegar `esp32/viper/` con la guía `GUIA-VIPER-IDE.md`, `AUTARRANQUE =
+True` para la demo y comprobar LED, servo, TLS y una orden desde la web. Hasta
+entonces, lo medido es con el **simulador**, no con el servo físico.
