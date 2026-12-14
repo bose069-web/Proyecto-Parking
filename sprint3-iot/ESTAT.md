@@ -852,3 +852,57 @@ alcance comprobado en el servidor en cada acción.
   nuevo solo ve su parking y al desactivarlo ya no entra. La auditoría de
   `admin.parc` solo muestra filas de Parc Central (sin `TARIFA` de otro
   parking).
+
+---
+
+## Revisión de seguridad del 14/12/2026 (noche)
+
+Repaso de seguridad sobre los roles intermedios y el resto de la aplicación.
+No aparece ninguna escalada de privilegios ni acceso cruzado entre parkings en
+las pruebas; se encontró y corrigió un fallo de código de estado en el rechazo
+CSRF.
+
+### Lo comprobado (con sesiones reales contra la VM)
+
+- **CSRF**: POST de administración sin token → 403 (antes Apache convertía el
+  `http_response_code(419)` en un 500; el 419 no es un código estándar).
+  Corregido en `app/src/bootstrap.php`; la página de aviso usa la maquetación de
+  administración. `tests/e2e_client.py` lo comprueba.
+- **Ámbito de `ADMIN_PARKING`** (`admin.parc`): no abre otro parking ni por URL,
+  no retira plazas ajenas (`estado_plaza` con id de otro parking → denegado), no
+  añade tarifas en otro parking, no cancela ni actualiza reservas de otro
+  parking, no entra en Clientes ni Administradores, y su auditoría no mezcla
+  filas de `TARIFA` de otros parkings.
+- **Ámbito de `AUXILIAR_PARKING`** (`aux.parc`): registra entradas y salidas en
+  su parking; el POST de cancelar reserva se rechaza («solo consulta»); no ve el
+  formulario de edición de parkings.
+- **`OPERADOR`**: no añade tarifas, no registra accesos, no cancela reservas, no
+  ejecuta `marcar_no_presentadas` ni `users` cambiar estado; consulta todo sin
+  formularios.
+- **`ADMIN` global** (`gestor`): edita cualquier parking; no entra en
+  `admin/admins.php`.
+- **`SUPERADMIN`**: gestiona cuentas; no puede cambiarse el rol ni desactivarse
+  a sí mismo; no se puede dejar el sistema sin SUPERADMIN activo.
+- **Sesión viva**: un cambio de rol se aplica en la siguiente petición
+  (`checkAdmin()` refresca rol y estado desde la base); desactivar una cuenta
+  corta la sesión abierta (303 a `/admin/login.php`).
+- **Log para el SIEM**: cada denegación escribe
+  `TARRACO-SEC nivel=6 evento=permiso_denegado … admin=… rol=…` en
+  `logs/seguridad.log`.
+
+### Pruebas
+
+- `tests/e2e_client.py --host https://127.0.0.1:9443`: **103/103** (secciones
+  10 y 10.b nuevas: roles, ámbito, CSRF 403, cambio de rol en vivo y corte de
+  sesión al desactivar).
+- `scripts/smoke-test.sh`: **26/26**.
+- `tools/prueba_cliente.py --comproba-barrera`: **15/15**.
+- `php -l` de toda la app sin errores; `revisa-usabilidad.py` 0 hallazgos.
+
+### Documentación
+
+- `sprint2/tarraco-parkings/docs/SEGURIDAD-APP.md` §8: autorización por rol y
+  ámbito, protecciones al gestionar cuentas, corrección del 403 y lo que sigue
+  abierto (cuentas de demostración en el seed, sin TOTP, límite por cuenta, sin
+  caducidad absoluta de sesión).
+- `docs/DOCUMENTACION-TECNICA.md` §5.6: resumen de la seguridad web y los roles.

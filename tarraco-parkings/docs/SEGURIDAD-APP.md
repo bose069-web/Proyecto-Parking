@@ -187,3 +187,85 @@ sudo docker compose build app && sudo docker compose up -d app
 El `docker-compose.yml` monta `./logs` en `/var/log/tarraco`; el agente Wazuh
 del host lee de ahí. Sin ese volumen, los eventos se quedan dentro del
 contenedor y el SIEM no ve nada.
+
+## 8. Autorización por rol y ámbito (14/12/2026)
+
+El panel pasó de tres roles (dos con los mismos permisos y ninguno atado a un
+parking) a cinco, con alcance comprobado en el servidor en cada acción.
+
+| Rol | Alcance | Puede |
+|---|---|---|
+| `SUPERADMIN` | Todo | Todo, incluida la página **Administradores** (`admin/admins.php`) para crear, editar, activar/desactivar cuentas y asignar parkings |
+| `ADMIN` | Todo | Parkings, reservas, clientes, accesos y auditoría; no gestiona cuentas de administración |
+| `ADMIN_PARKING` | Parkings asignados en `ADMIN_PARKING` | Editar sus parkings (datos, plazas, tarifas), editar y cancelar sus reservas, registrar entradas y salidas, ver su auditoría |
+| `AUXILIAR_PARKING` | Parkings asignados en `ADMIN_PARKING` | Consultar sus parkings, reservas y auditoría y registrar entradas y salidas; no modifica parkings ni cancela reservas |
+| `OPERADOR` | Todo, solo lectura | Consultar; no escribe ni registra accesos |
+
+### 8.1 Dónde se comprueba
+
+- `Auth::checkAdmin()` revalida en **cada petición** que la cuenta siga activa y
+  refresca su rol desde `ADMINISTRADOR`. Un cambio de rol o una desactivación
+  se notan en la sesión ya abierta, sin volver a entrar.
+- `Auth::parkingsPermitidos()` devuelve `null` (todo el sistema) para los roles
+  globales y la lista de ids asignados para `ADMIN_PARKING` y
+  `AUXILIAR_PARKING`; una lista vacía significa «ningún parking», no «todos».
+- Los ayudantes `tieneParking()`, `puedeGestionarParking()`,
+  `puedeEditarReservas()` y `puedeRegistrarAcceso()` son la única fuente de
+  decisión en las páginas. `denegarPermiso()` registra el evento
+  `permiso_denegado` (nivel 6) para el SIEM y devuelve al panel con el aviso.
+- Las consultas de listado y resumen se filtran en SQL por la lista de
+  parkings permitidos: `Reservation::adminList()`, `Reservation::adminResumen()`,
+  `AccessControl::historial()` y `Audit::recientes()`. La auditoría de un
+  administrador de parking solo muestra filas de `PARKING`, `RESERVA`, `PLAZA` y
+  `TARIFA` de sus parkings; nunca acciones de `CLIENTE` o `ADMINISTRADOR`.
+- `admin/users.php` solo lo abren los roles globales (`SUPERADMIN`, `ADMIN`,
+  `OPERADOR`). `admin/admins.php` solo `SUPERADMIN`.
+- Donde el rol no puede escribir, la página no muestra formulario ni botones y
+  el POST fabricado a mano se rechaza igual en el servidor (403 o aviso con
+  redirección y `permiso_denegado` en el log).
+
+### 8.2 Protecciones al gestionar cuentas de administración
+
+- Alta y edición con la misma política de contraseñas (`Security::motivoContrasenaInvalida`):
+  10+ caracteres, letras y números, sin el correo ni contraseñas comunes.
+- `ADMIN_PARKING` y `AUXILIAR_PARKING` exigen al menos un parking asignado.
+- Nadie puede cambiarse el rol ni desactivarse a sí mismo, y no se puede dejar
+  el sistema sin ningún `SUPERADMIN` activo.
+- La auditoría de las cuentas guarda nombre, correo, rol, estado y parkings;
+  **nunca** la contraseña ni el hash.
+- El formulario lleva CSRF y el POST sin token se corta antes de tocar la base.
+
+### 8.3 Corrección del código de rechazo CSRF
+
+Al probar la gestión de cuentas se encontró que un POST sin token CSRF devolvía
+**500** en el cliente: `verify_csrf()` enviaba `http_response_code(419)`, que no
+es un código estándar y Apache convierte en 500 (y el contador de errores 5xx
+de Prometheus lo anotaba como fallo del servidor). Ahora devuelve **403
+Forbidden**, que es lo que corresponde a un rechazo de seguridad, y la página
+de aviso usa la maquetación de administración cuando la sesión es de admin.
+
+### 8.4 Comprobado en la VM (14/12/2026)
+
+- `tests/e2e_client.py`: **103/103**, con la sección 10 (roles y ámbito) y la
+  10.b (intentos de saltarse el ámbito). Incluye:
+  - `admin.parc` no abre el parking 2 ni por URL, no retira una plaza ajena, no
+    modifica otro parking, no crea parkings, no entra en Clientes ni
+    Administradores, y su listado de reservas no mezcla parkings.
+  - `aux.parc` no cancela reservas aunque fabrique el POST.
+  - `operador` no registra accesos ni añade tarifas aunque fabrique el POST.
+  - un POST sin CSRF devuelve 403.
+  - un cambio de rol se aplica en la sesión abierta y desactivar la cuenta la
+    corta en la siguiente petición (303 a `/admin/login.php`).
+- `logs/seguridad.log` recibe `TARRACO-SEC nivel=6 evento=permiso_denegado … rol=…`
+  en cada denegación.
+- `scripts/smoke-test.sh`: **26/26**; `php -l` sin errores en toda la app;
+  `revisa-usabilidad.py` sin hallazgos.
+
+### 8.5 Lo que sigue abierto
+
+- Las cuentas de demostración y sus contraseñas siguen en `db/init.sql` y en la
+  pantalla de login; es aceptable en el laboratorio, no en producción.
+- Sin segundo factor (TOTP) para el panel.
+- El límite de intentos es por cuenta; no hay límite por IP por el proxy de la
+  demo.
+- La sesión dura una hora de inactividad; no hay caducidad absoluta.

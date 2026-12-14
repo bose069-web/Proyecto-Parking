@@ -544,7 +544,7 @@ de `src/` y pinta.
 | `tests/check_schema.py` | 13 tablas, 17 claves foráneas y las filas de semilla de `db/init.sql` |
 | `tests/check_sql_params.php` | 120 consultas: cada marcador con nombre tiene su parámetro |
 | `tests/check_links.py` | 102 referencias internas de la aplicación y la documentación |
-| `tests/e2e_client.py` | 93 comprobaciones de extremo a extremo contra la aplicación en marcha |
+| `tests/e2e_client.py` | 103 comprobaciones de extremo a extremo contra la aplicación en marcha |
 | `tools/empaqueta.py` | El ZIP de entrega, con la raíz y las exclusiones correctas |
 | `tools/gen-modelo.mjs` | Los diagramas E/R en SVG y `.dot` |
 | `tools/gen-presentacion.py` | Las 18 diapositivas y su PDF |

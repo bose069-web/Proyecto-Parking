@@ -248,6 +248,29 @@ Dos fallos reales aparecieron al arrancar y están corregidos:
 El criterio de T03 se verificó con `openssl s_client -verify_return_error`:
 `Verification: OK`, con `IP Address:192.168.98.16` en el `subjectAltName`.
 
+### 5.6 Seguridad de la aplicación web y autorización por rol
+
+La aplicación web tiene su propio endurecimiento, documentado con medidas y
+pruebas en `../sprint2/tarraco-parkings/docs/SEGURIDAD-APP.md`: CSP sin script
+inline, HSTS, cookies `HttpOnly`/`Secure`/`SameSite=Lax`, CSRF con token y
+`hash_equals` en todos los POST, contraseñas bcrypt coste 12 con política de
+10+ caracteres, límite de 5 fallos en 15 minutos por cuenta y eventos
+`TARRACO-SEC` para el SIEM.
+
+Desde el **14/12/2026** el panel tiene cinco roles con ámbito comprobado en el
+servidor en cada acción (`Auth::parkingsPermitidos()`, `tieneParking()`,
+`puedeGestionarParking()`, `puedeEditarReservas()`, `puedeRegistrarAcceso()`):
+`SUPERADMIN` (todo, también cuentas de administración), `ADMIN` (global, sin
+cuentas), `ADMIN_PARKING` (solo parkings asignados), `AUXILIAR_PARKING`
+(consulta y registra accesos en sus parkings) y `OPERADOR` (solo consulta).
+Las listas, el panel y la auditoría se filtran por los parkings asignados, y
+las denegaciones quedan como `permiso_denegado` en `logs/seguridad.log`.
+
+Medido en la VM el 14/12/2026: `tests/e2e_client.py` **103/103**, incluidas
+las secciones 10 y 10.b de roles y de intentos de saltarse el ámbito;
+`scripts/smoke-test.sh` **26/26**. Un POST sin token CSRF devuelve **403**
+(antes Apache convertía el 419 en un 500).
+
 ## 6. Programación del ESP32 (MicroPython)
 
 ### 6.1 Qué se copia a la placa

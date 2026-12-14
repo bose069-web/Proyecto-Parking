@@ -167,10 +167,13 @@ function verify_csrf(): void
             'agente'  => mb_substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 80),
             'presente' => $token === '' ? 'no' : 'si',
         ], 8);
-        http_response_code(419);
+        // 403 y no 419: 419 no es un código estándar y Apache lo convierte en
+        // un 500, que además ensucia las métricas y confunde un rechazo de
+        // seguridad con un fallo del servidor.
+        http_response_code(403);
         // Una página de verdad, no un `exit` con texto plano: así el usuario
         // no se queda con una pantalla en blanco sin forma de volver.
-        render_header('La sesión ha caducado');
+        render_header('La sesión ha caducado', '', Auth::admin() !== null);
         echo '<div class="card" style="max-width: 560px; margin: 2rem auto;">'
             . '<h1>La sesión ha caducado</h1>'
             . '<p class="parking-meta">El formulario llevaba demasiado tiempo abierto o se ha '

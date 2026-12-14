@@ -650,19 +650,106 @@ def main() -> int:
         check("el auxiliar nuevo solo ve el parking asignado",
               "Port Esportiu" in r.text and "Parc Central" not in r.text)
 
+        # El cambio de rol se nota en la sesión ya abierta: checkAdmin() lo
+        # refresca en cada petición. Se pasa a OPERADOR (consulta global).
         r = s_sup.get(base + "/admin/admins.php", timeout=15)
         t_sup = csrf(r.text)
         r = s_sup.post(base + "/admin/admins.php",
                        data={"accion": "actualizar", "id_admin": id_admin_nuevo,
                              "nombre": "Auxiliar E2E", "email": rol_email,
-                             "rol": "AUXILIAR_PARKING", "parkings[]": ["2"],
-                             "_csrf": t_sup},
+                             "rol": "OPERADOR", "activo": "1", "_csrf": t_sup},
+                       timeout=15, allow_redirects=True)
+        check("el superadministrador cambia el rol de la cuenta",
+              "actualizada" in r.text, r.text[:120])
+        r = s_new.get(base + "/admin/parkings.php", timeout=15)
+        check("el cambio de rol se aplica en la sesión ya abierta",
+              "Parc Central" in r.text and "Port Esportiu" in r.text
+              and "solo consulta" in r.text.lower()
+              and 'value="actualizar"' not in r.text,
+              "la sesión sigue con el rol anterior")
+
+        r = s_sup.get(base + "/admin/admins.php", timeout=15)
+        t_sup = csrf(r.text)
+        r = s_sup.post(base + "/admin/admins.php",
+                       data={"accion": "actualizar", "id_admin": id_admin_nuevo,
+                             "nombre": "Auxiliar E2E", "email": rol_email,
+                             "rol": "OPERADOR", "_csrf": t_sup},
                        timeout=15, allow_redirects=True)
         check("el superadministrador desactiva la cuenta",
               "actualizada" in r.text)
         s_off, r = login_admin(base, rol_email, "PruebaRol1234")
         check("una cuenta de administración desactivada no entra",
               r.status_code != 303, f"rebut {r.status_code}")
+        r = s_new.get(base + "/admin/index.php", timeout=15, allow_redirects=False)
+        check("desactivar la cuenta corta también la sesión abierta",
+              r.status_code == 303 and r.headers.get("Location") == "/admin/login.php",
+              f"rebut {r.status_code} {r.headers.get('Location')}")
+
+    # ------------------------------------------ 10.b. intentos de saltarse el ámbito
+    print("\n10.b. Seguridad: intentos de saltarse el ámbito")
+
+    # Un POST de administración sin token CSRF tiene que ser 403, no un 500.
+    r = s_sup.post(base + "/admin/admins.php",
+                   data={"accion": "crear", "nombre": "Sin CSRF",
+                         "email": "sin.csrf@tarraco.local", "rol": "OPERADOR",
+                         "password": "PruebaRol1234", "activo": "1"},
+                   timeout=15, allow_redirects=False)
+    check("un POST de administración sin CSRF se rechaza con 403",
+          r.status_code == 403, f"rebut {r.status_code}")
+
+    r = s_par.get(base + "/admin/parkings.php?edit=2", timeout=15, allow_redirects=True)
+    check("un administrador de parking no puede abrir otro parking ni por URL",
+          "no está asignado" in r.text, r.text[:160])
+
+    r = s_par.get(base + "/admin/reservations.php", timeout=15)
+    check("el listado de reservas del administrador de parking no mezcla parkings",
+          "Port Esportiu" not in r.text)
+
+    r = adm.get(base + "/admin/parkings.php?edit=2", timeout=15)
+    m = re.search(r'name="id_plaza" value="(\d+)"', r.text)
+    id_plaza_p2 = m.group(1) if m else None
+    if id_plaza_p2:
+        r = s_par.get(base + "/admin/parkings.php", timeout=15)
+        t_par2 = csrf(r.text)
+        r = s_par.post(base + "/admin/parkings.php",
+                       data={"accion": "estado_plaza", "id_plaza": id_plaza_p2,
+                             "estado": "FUERA_SERVICIO", "volver": "2",
+                             "_csrf": t_par2},
+                       timeout=15, allow_redirects=True)
+        check("un administrador de parking no puede retirar una plaza ajena",
+              "no está asignado" in r.text)
+
+    r = s_par.get(base + "/admin/reservations.php", timeout=15)
+    m = re.search(r"/admin/reservations\.php\?edit=(\d+)", r.text)
+    id_res_p1 = m.group(1) if m else None
+    if id_res_p1:
+        r = s_aux.get(base + "/admin/reservations.php", timeout=15)
+        t_aux = csrf(r.text)
+        r = s_aux.post(base + "/admin/reservations.php",
+                       data={"accion": "cancelar", "id_reserva": id_res_p1,
+                             "_csrf": t_aux},
+                       timeout=15, allow_redirects=True)
+        check("un auxiliar no puede cancelar reservas aunque fabrique el POST",
+              "solo consulta" in r.text.lower())
+
+    r = s_ope.get(base + "/admin/index.php", timeout=15)
+    t_ope = csrf(r.text)
+    r = s_ope.post(base + "/access-control.php",
+                   data={"id_parking": "1", "matricula": "1234JKL",
+                         "movimiento": "ENTRADA", "_csrf": t_ope},
+                   timeout=15)
+    check("un operador no puede registrar accesos aunque fabrique el POST",
+          "no puede registrar movimientos" in r.text)
+
+    r = s_ope.get(base + "/admin/parkings.php?edit=1", timeout=15)
+    t_ope = csrf(r.text)
+    r = s_ope.post(base + "/admin/parkings.php",
+                   data={"accion": "tarifa", "id_parking": "1",
+                         "tipo_plaza": "ESTANDAR", "precio_hora": "0.01",
+                         "fecha_inicio_vigencia": "2026-12-14", "_csrf": t_ope},
+                   timeout=15, allow_redirects=True)
+    check("un operador no puede añadir tarifas aunque fabrique el POST",
+          "no modificarlo" in r.text)
 
     print(f"\nRESULTADO: {OK}/{OK + FALLOS} comprobaciones correctas.")
     return 0 if FALLOS == 0 else 1
