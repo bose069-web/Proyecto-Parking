@@ -58,7 +58,7 @@ i la lògica d'arrencada (vegeu §8).
 
 ## 2. Els fitxers, en l'ordre d'enganxar
 
-A la placa van vuit fitxers, tots a l'arrel (`/`). L'ordre no és arbitrari: el
+A la placa van nou fitxers, tots a l'arrel (`/`). L'ordre no és arbitrari: el
 `main.py` va **l'últim**, perquè és el que decideix si arranca la barrera.
 
 | Ordre | Fitxer | Què és | D'on surt |
@@ -69,8 +69,9 @@ A la placa van vuit fitxers, tots a l'arrel (`/`). L'ordre no és arbitrari: el
 | 4 | `cliente_barrera.py` | programa principal: WiFi, MQTT, ordres, estat | còpia de `../cliente_barrera.py` |
 | 5 | `ca.crt` | CA del broker, per verificar el TLS | còpia de `../../mqtt/mosquitto/certs/ca.crt` |
 | 6 | `prueba_led.py` | la prova del LED del manual del Moodle | còpia de `../prueba_led.py` |
-| 7 | `boot.py` | diagnòstic d'arrencada; no bloqueja mai | `../boot.py` |
-| 8 | `main.py` | decideix si arranca la barrera; per defecte no | `../main.py` |
+| 7 | `prueba_servo.py` | la prova del servo: 0° → 90° → 0° en GPIO13 | còpia de `../prueba_servo.py` |
+| 8 | `boot.py` | diagnòstic d'arrencada; no bloqueja mai | `../boot.py` |
+| 9 | `main.py` | decideix si arranca la barrera; per defecte no | `../main.py` |
 
 Les còpies són **idèntiques** als originals. Es comprova amb
 `prueba_pack_en_pc.py` (apartat 8). Els altres dos fitxers Python de la
@@ -119,7 +120,7 @@ placa: el primer és la plantilla sense secrets i el segon és la prova del PC.
 > **Si els noms dels botons no coincideixen** amb els d'aquesta guia, no passa
 > res: l'objectiu és crear el fitxer, enganxar-hi el contingut i desar-lo **a la
 > placa**. Els noms de la interfície poden canviar; el que no canvia és que hi
-> ha d'haver vuit fitxers a `/`.
+> ha d'haver nou fitxers a `/`.
 
 ## 4. La prova del LED (la que demana el manual del Moodle)
 
@@ -148,6 +149,28 @@ while True:
 
 Si així sí que va, el problema és el fitxer o el pin; si tampoc, mira el
 cablejat o prova una altra placa.
+
+## 4.b. La prova del servo
+
+`prueba_servo.py` fa el mateix per al servo SG90 de GPIO13: el deixa a 0°,
+obre a 90° i tanca a 0°, en bucle, amb el mateix càlcul de pols que el
+firmware (50 Hz, 0,5 a 2,5 ms).
+
+1. Comprova el cablejat abans de res: **marró → GND, vermell → V5 (5V),
+groc/naranja → IO13**. El vermell és alimentació i el groc és senyal; si estan
+canviats, el servo no es mou.
+2. Al terminal de Viper IDE:
+   ```python
+   import prueba_servo; prueba_servo.main()
+   ```
+3. Has de veure el braç anar de 0° a 90° i tornar a 0°, cada segon. Per
+   parar-lo, **Stop** o `Ctrl+C`: suelta el PWM i el servo deixa de brunzir.
+
+Si no es mou o només brunz: revisa els cables (amb la placa desconnectada) i
+prova `prueba_servo.barrido(prueba_servo.crea_pwm(), veces=1)`, que fa una
+sola passada. Si en moure el servo la placa es reinicia, l'alimentació del
+USB no aguanta el pic de corrent: posa el servo a una font de 5V externa amb
+el GND comú.
 
 ## 5. La prova de la barrera
 

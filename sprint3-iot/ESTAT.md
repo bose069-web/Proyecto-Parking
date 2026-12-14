@@ -1013,3 +1013,29 @@ e2e que intenta saltarse las defensas por HTTP.
 - Total `tests/e2e_client.py`: **126/126**. `scripts/smoke-test.sh`: **26/26**.
 - Documentación: `sprint2/tarraco-parkings/docs/SEGURIDAD-APP.md` §9 y
   `docs/DOCUMENTACION-TECNICA.md` §5.7.
+
+---
+
+## Placa re-verificada con MicroPython 1.29.0 y prueba del servo (14/12/2026, noche)
+
+- La placa se conectó con **Viper IDE (Chrome)** y se le subieron los ficheros
+  del proyecto (los 8 de `esp32/viper/` más `prueba_servo.py`, que se añade a
+  continuación; `led.py` es el programa del LED de fábrica que dejó el
+  profesor). MicroPython responde `(1, 29, 0, '')`; `boot.py` imprime
+  `[BOOT] MicroPython 1.29.0` y la lista de ficheros; `main.py` deja el REPL
+  libre con `AUTARRANQUE = False`.
+- **LED**: `prueba_led.main()` parpadea en GPIO2.
+- **Servo**: con `barrera.Servo(13)` desde el REPL, `mover(90)` → `mover(0)` →
+  `mover(90)` → `mover(0)` devuelve los ángulos sin error y el servo gira
+  (0° → 90° → 0°). Servlet en GPIO13, marrón GND, rojo V5, amarillo IO13.
+- **Nuevo `esp32/prueba_servo.py`** (y su copia `esp32/viper/prueba_servo.py`):
+  prueba del servo para el REPL, igual que `prueba_led.py` para el LED.
+  `import prueba_servo; prueba_servo.main()` barre 0° → 90° → 0° en bucle;
+  `Ctrl-C` suelta el PWM. Funciones: `crea_pwm()`, `barrido(pwm, veces, pausa)`,
+  `angulo_a_pulso(angulo)`. Probado en la placa:
+  `prueba_servo.barrido(prueba_servo.crea_pwm(), veces=1, pausa=0.7)` → «servo ok».
+- `esp32/prueba_servo_en_pc.py`: la prueba con PWM falso (CPython y
+  MicroPython): **4/4**. `esp32/viper/prueba_pack_en_pc.py`: **62/62**
+  (incluye la copia idéntica de `prueba_servo.py`).
+- `GUIA-VIPER-IDE.md` actualizada: 9 ficheros en la placa y nueva sección 4.b
+  con la prueba del servo.

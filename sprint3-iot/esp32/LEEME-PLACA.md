@@ -143,7 +143,7 @@ el grupo `dialout`, así que no hace falta sudo.
 
 ## 4. Copiar los ficheros
 
-En la placa van ocho ficheros, todos en la raíz:
+En la placa van nueve ficheros, todos en la raíz:
 
 | Fichero | De dónde sale |
 |---|---|
@@ -155,8 +155,9 @@ En la placa van ocho ficheros, todos en la raíz:
 | `boot.py` | `esp32/boot.py`: diagnóstico de arranque, no bloquea |
 | `main.py` | `esp32/main.py`: solo arranca si `AUTARRANQUE = True` |
 | `prueba_led.py` | `esp32/prueba_led.py`: la prueba del LED del enunciado |
+| `prueba_servo.py` | `esp32/prueba_servo.py`: la prueba del servo (0° → 90° → 0° en GPIO13) |
 
-El paquete listo para Viper IDE, con estos ocho ficheros y la guía de clase,
+El paquete listo para Viper IDE, con estos nueve ficheros y la guía de clase,
 está en `esp32/viper/`. La tabla de arriba y los comandos de `mpremote` de
 abajo siguen sirviendo como plan B.
 
@@ -183,6 +184,7 @@ mpremote connect /dev/ttyUSB0 fs cp esp32/config.py :config.py
 mpremote connect /dev/ttyUSB0 fs cp mqtt/mosquitto/certs/ca.crt :ca.crt
 mpremote connect /dev/ttyUSB0 fs cp esp32/boot.py :boot.py
 mpremote connect /dev/ttyUSB0 fs cp esp32/prueba_led.py :prueba_led.py
+mpremote connect /dev/ttyUSB0 fs cp esp32/prueba_servo.py :prueba_servo.py
 mpremote connect /dev/ttyUSB0 fs cp esp32/main.py :main.py
 mpremote connect /dev/ttyUSB0 fs ls        # comprobación
 ```

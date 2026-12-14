@@ -159,6 +159,7 @@ def main() -> int:
     comprueba_copia("cliente_barrera.py", BASE.parent / "cliente_barrera.py",
                     BASE / "cliente_barrera.py")
     comprueba_copia("prueba_led.py", BASE.parent / "prueba_led.py", BASE / "prueba_led.py")
+    comprueba_copia("prueba_servo.py", BASE.parent / "prueba_servo.py", BASE / "prueba_servo.py")
     comprueba_copia("config_ejemplo.py", BASE.parent / "config_ejemplo.py",
                     BASE / "config_ejemplo.py")
     comprueba_copia("mqtt_min.py", SPRINT / "mqtt" / "mqtt_min.py", BASE / "mqtt_min.py")

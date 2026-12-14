@@ -302,7 +302,7 @@ validó por mutación) y `tests/e2e_client.py` sección 11 lo comprueba por HTTP
 
 ### 6.1 Qué se copia a la placa
 
-Ocho ficheros, todos en la raíz del sistema de ficheros:
+Nueve ficheros, todos en la raíz del sistema de ficheros:
 
 | Fichero | Papel |
 |---|---|
@@ -314,6 +314,7 @@ Ocho ficheros, todos en la raíz del sistema de ficheros:
 | `boot.py` | diagnóstico de arranque: versión, causa del reset y lista de ficheros; no bloquea |
 | `main.py` | decide si arranca la barrera según `AUTARRANQUE`; por defecto no |
 | `prueba_led.py` | la prueba del LED del enunciado; se ejecuta aparte, no como `main.py` |
+| `prueba_servo.py` | la prueba del servo (0° → 90° → 0° en GPIO13), aparte del firmware |
 
 `../esp32/config_ejemplo.py` es la plantilla de `config.py`. El `.gitignore` de
 `sprint3-iot/` excluye `config.py`, `certs/` y `passwd`; el paquete de Viper
