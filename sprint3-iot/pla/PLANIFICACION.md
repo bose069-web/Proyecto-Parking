@@ -1,7 +1,7 @@
 # Planificación del Sprint 3 (IOT) · Tarraco Parkings
 
 **ASIX2 0379 · Grupo 6 · Responsable de la planificación: Dhruva Mehta ·
-replanificado el 09/12/2026**
+replanificado el 09/12/2026 · seguimiento del 14/12/2026**
 
 ## Conclusión primero
 
@@ -53,7 +53,7 @@ placa, y Boubacar la cámara, la presentación y el documento, como en el Sprint
 | T03 | TLS: CA y certificado del broker con la IP real | Pere | 11/12 | 11/12 | 2 | T02 |
 | T04 | Usuarios, ACL y pruebas de seguridad MQTT | Pere | 14/12 | 14/12 | 3 | T03 |
 | T05 | Flashear MicroPython en el ESP32 y prueba del LED | Dhruva | 10/12 | 11/12 | 3 | T01 |
-| T06 | Lector de matrículas con fotos del móvil y comprobación en BD | Boubacar | 10/12 | 16/12 | 8 | T01 |
+| T06 | Lector de matrículas (fotos del móvil) conectado a la app real | Boubacar | 10/12 | 16/12 | 8 | T01 |
 | T07 | Simulador y puente: circuito completo con `curl` | Boubacar | 15/12 | 15/12 | 3 | T04 |
 | T08 | Gancho en `AccessControl`: entrada autorizada publica la orden | Pere | 15/12 | 16/12 | 5 | T04 |
 | T09 | ESP32: servo de la barrera y cliente MQTT con TLS | Dhruva | 14/12 | 16/12 | 7 | T04, T05 |
@@ -81,7 +81,7 @@ ella.
 | T03 | `openssl s_client` contra el 8883 muestra el certificado firmado por la CA del grupo, con la IP del día en el SAN |
 | T04 | Las pruebas de `mqtt/README.md`: sin credenciales falla, con contraseña mala falla, con credenciales y `--cafile` funciona, y en el apartado de la ACL `barrera-sim` no puede publicar en `.../obre` |
 | T05 | El LED del pin 2 parpadea con el programa del enunciado, cargado con Viper IDE |
-| T06 | `lee_matricula.py` acierta al menos 8 de 10 fotos hechas con el móvil, y la matrícula leída se busca en `VEHICULO` y en `RESERVA` pagada |
+| T06 | `lee_matricula.py` acierta al menos 8 de 10 fotos hechas con el móvil, y la matrícula leída entra en el control de acceso **de la aplicación** (no en una lista en memoria), que es quien mira `VEHICULO` y `RESERVA` pagada |
 | T07 | Un `curl` a `POST /obre` hace que el simulador imprima la secuencia de apertura |
 | T08 | Una entrada autorizada en la web publica en `tarraco/barrera/<parking>/obre`; una denegada no publica nada y queda en `REGISTRO_ACCESO` |
 | T09 | El ESP32 se conecta al broker por TLS con su usuario y el servo gira a 90° al recibir la orden y vuelve a 0° solo |
@@ -97,7 +97,7 @@ ella.
 | Hito | Fecha | Qué se comprueba |
 |---|---|---|
 | H1 · Broker seguro | lun 14/12 | T02 a T04 hechas: TLS, usuarios y ACL probados en la VM. **Cumplido el 10/12/2026** (8/8 y 12/12 en las pruebas) |
-| H2 · La barrera obedece | mié 16/12 | Una orden MQTT mueve el servo del ESP32 (o el simulador, si no hay placa) |
+| H2 · La barrera obedece | mié 16/12 | Una orden MQTT mueve el servo del ESP32 (o el simulador, si no hay placa). **Cumplido el 11/12 con 1.26.1**; con 1.29.0 el servo ya gira (14/12), falta repetir la orden MQTT con TLS |
 | H3 · Circuito completo | vie 18/12 | Matrícula → aplicación → MQTT → barrera, con los tres casos de T10 |
 | H4 · Vídeo grabado | lun 21/12 | **Último día con taller.** El vídeo existe y está en el repositorio o en el Drive del grupo |
 | H5 · Entrega | vie 08/01, 23:59 | Todo subido a Moodle |
@@ -123,6 +123,7 @@ avanzan en paralelo porque no dependen del broker.
 
 | Riesgo | Prob. | Impacto | Qué se hace |
 |---|---|---|---|
+| La placa se vuelve a borrar o falla antes del 21/12 (ya pasó el 11/12) | Media | Alto | No se reflashea; el paquete `esp32/viper/` se vuelve a pegar en minutos. Si aun así falla, vídeo con el simulador |
 | No hay ESP32 o servo en el aula antes del 16/12 | Media | Alto | La demo y el vídeo se hacen con el simulador; el firmware de `esp32/barrera.py` ya está probado con PWM falso (23 comprobaciones) y se enseña el código |
 | No hay webcam | Alta | Medio | Ya medido: el portátil de clase no tiene. Se usan fotos y vídeo del móvil, y `ffmpeg` saca fotogramas. Matrículas impresas en papel, letra grande |
 | El OCR falla con luz real | Media | Medio | Recorte fijo de la zona de la matrícula y prueba con diez fotos antes de la demo (criterio de T06). Si no llega a 8/10, el formulario de matrícula hace de modo manual |
@@ -131,13 +132,57 @@ avanzan en paralelo porque no dependen del broker.
 | Las vacaciones paran la documentación | Media | Medio | T12 empieza el 14/12, no en enero, y el 7/1 es margen. Cada documento tiene un solo responsable |
 | Alguien no está el día de la presentación | Baja | Medio | El vídeo cubre la demo y cualquiera de los tres puede explicar cualquier diapositiva tras el ensayo del 8/1 |
 
+## Seguimiento a 14/12/2026
+
+Revisado contra los commits de `main` del 10 al 14/12 y contra `ESTAT.md`.
+**Vamos por delante del plan:** de las 15 tareas, 8 están hechas, 4 a medias y
+ninguna pendiente fuera de plazo. El Gantt (`gantt.png`) ya enseña el estado de
+cada barra y la línea de hoy.
+
+| Tarea | Estado | Qué falta |
+|---|---|---|
+| T01 – T05, T07, T08 | Hechas | — |
+| T06 Lector de matrículas | **Parcial** | Las 10 fotos reales del móvil (criterio 8/10) y **conectar el lector con la aplicación**: hoy `pont/circuito_local.py` comprueba el pago contra una lista en memoria, no contra MariaDB. Es la fase 3 del enunciado («si existe en la base de datos… enviar obrir»), así que es lo más importante que queda |
+| T09 ESP32 con MQTT y TLS | **Parcial** | Se dio por hecha el 11/12 con MicroPython 1.26.1, pero la placa se borró al final de esa clase. Con 1.29.0 ya están el LED y el servo (14/12); falta repetir TLS, SUBACK y una orden desde la web |
+| T10 Integración | **Parcial** | Los tres casos (pagada abre, sin reserva no abre, desconocida no abre) están medidos desde la web; falta hacerlo con la matrícula leída de una foto |
+| T11 Vídeo | Pendiente | Grabar entre el 18 y el 21/12, cuando T06 y T09 estén cerradas |
+| T12 Documentación técnica | En curso | Huecos de la placa con 1.29.0 y del lector conectado |
+| T13 – T15 | Pendientes | En fecha |
+
+### Trabajo hecho que no estaba en el plan
+
+Entre el 10 y el 14/12 entraron cinco bloques que el plan no tenía (X1 a X5 en
+el Gantt, en gris): seguridad web y SIEM con Wazuh, arreglo del flujo
+reserva → entrada → salida, horario semanal de los parkings, roles intermedios
+con ámbito por parking (lo que este plan dejaba «fuera del sprint») y una
+revisión de seguridad con defensas anti inyección. Todo con pruebas:
+`e2e_client.py` 126/126 y `smoke-test.sh` 26/26.
+
+Son buenas mejoras y van a la diapositiva de «millores realitzades» que pide el
+enunciado. Pero no cuentan para ninguna de las seis fases, y cada una suma
+páginas a T12 y diapositivas a T13.
+
+### Decisiones a partir del 15/12
+
+1. **Congelar funcionalidades de la aplicación.** Desde el 15/12 solo se
+   corrigen fallos. Lo que quede de tiempo va a T06, T09 y T11, que son las que
+   el enunciado pide y las únicas que necesitan el aula.
+2. **Prioridad del 15 y 16/12:** conectar el lector de matrículas con la
+   aplicación (T06) y repetir la orden MQTT con TLS en la placa con 1.29.0 (T09).
+   Con eso se cierran H2 y H3.
+3. **Nadie vuelve a flashear la placa.** Si hay que enseñarla en Viper IDE, se
+   usa el paquete de `esp32/viper/` tal cual, que ya está probado con 1.29.0.
+4. **Las cuentas de laboratorio** (contraseñas de demo en `ESTAT.md` y en las
+   pruebas) están en un repositorio público. No pasa nada mientras solo sirvan
+   en la VM, pero no se reutilizan en ningún otro sitio.
+
 ## Fuera del sprint
 
-El plan de roles por parking y token de dispositivo de
-`pla/PLA-INTEGRACIO-20261209.md` **no lo pide el enunciado del Sprint 3** y toca la
-base de datos del Sprint 2. No entra en el camino crítico. Si después del hito H3
-sobra tiempo, se puede presentar como mejora en la diapositiva de «mejoras
-realizadas»; si no, se cita como trabajo futuro.
+Los roles por parking ya están hechos (X4, 14/12). Del plan de
+`pla/PLA-INTEGRACIO-20261209.md` queda el **token de dispositivo** para que un
+nodo con cámara llame a la aplicación sin sesión de usuario. No lo pide el
+enunciado: solo si T06 lo necesita para conectar el lector; si no, se cita como
+trabajo futuro.
 
 ## Pendiente de confirmar con el grupo
 
