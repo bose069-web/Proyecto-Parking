@@ -4,8 +4,8 @@
 Estado del documento: diseño decidido, código escrito y pruebas medidas el
 10/12/2026 en el portátil y el 11/12/2026 en la VM con el broker real. Los
 huecos que dependen de la placa o de la cámara siguen marcados como PENDIENTE.
-Última actualización: 11/12/2026 (noche: cambio de firmware a 1.29.0 y nuevo
-despliegue con Viper IDE, §6.7).
+Última actualización: 15/12/2026 (cámara del navegador, §7.6; procedimiento de
+firmware y carga de scripts con Chrome, §6.8).
 
 > **Nota de formato (TRAMPA 66).** Este `.md` es la fuente del documento, no el
 > documento que se entrega. El PDF del 0379 va en formato APA y no lo genera
@@ -482,6 +482,106 @@ La verificación sin placa del 11/12/2026 dio 60/60 en
 broker mínimo y 14/14 del escenario CPython de integración. Las pruebas que
 necesitan la placa (LED y servo físicos, TLS de 1.29.0 y una orden desde la
 web) quedan pendientes para la primera sesión.
+
+El **procedimiento paso a paso** para actualizar el firmware y cargar los
+scripts desde Chrome (requisito de la entrega recalcado por el profesor el
+15/12/2026) está en §6.8.
+
+### 6.8 Actualizar el firmware a MicroPython y cargar los scripts con Chrome (requisito de la entrega)
+
+El profesor ha recalcado que la documentación de entrega tiene que explicar
+**cómo se actualiza el firmware del ESP32 para usar MicroPython** y **cómo se
+ponen los scripts dentro del ESP32 usando la web con Chrome**. Esta sección es
+la que pasa al documento final; los pasos son los del manual de Moodle
+(`83099-Manual Instal-lacio Micropython en ESP32`) y los que se siguieron en
+clase el 11/12/2026. El detalle de la sesión está en
+`CANVI-FIRMWARE-20261211.md`; la guía de aula, en
+`../esp32/viper/GUIA-VIPER-IDE.md`.
+
+Qué hace falta: un PC con **Chrome o Edge de escritorio** (los dos usan
+WebSerial; Firefox y Safari no lo traen), un **cable USB de datos** —no uno de
+solo carga— y la placa ESP32 (DevKit con ESP32-D0WD-V3 y 4 MB de flash). La
+placa aparece como un puerto serie (`/dev/ttyUSB0` en Linux con el chip CH340,
+`COM3`/`COM4` en Windows).
+
+#### A. Grabar el firmware de MicroPython
+
+1. **Descargar el firmware** de <https://micropython.org/download/ESP32_GENERIC/>:
+   variante genérica de ESP32 con 4 MB de flash, fichero
+   `ESP32_GENERIC-20260824-v1.29.0.bin` (la versión que quedó en la placa el
+   11/12/2026; antes iba la 1.26.1, `ESP32_GENERIC-20250911-v1.26.1.bin`).
+2. **Grabarlo desde el navegador** con el Adafruit WebSerial ESPTool:
+   <https://adafruit.github.io/Adafruit_WebSerial_ESPTool/>.
+   - **Connect** y elegir el puerto de la placa (si hay dos, el que no sea
+     Bluetooth).
+   - **Erase** (borra la flash entera; se pierde lo que hubiera en la placa,
+     por eso el código vive en el repositorio).
+   - Elegir el `.bin` descargado y **Program** en la dirección `0x1000`
+     (el valor que trae por defecto). Esperar a que diga que ha terminado.
+3. **La alternativa por línea de órdenes** es `esptool`, la que se usó con la
+   1.26.1; hace lo mismo y sirve de comprobación:
+
+   ```bash
+   python3 -m esptool --port /dev/ttyUSB0 --baud 460800 erase-flash
+   python3 -m esptool --port /dev/ttyUSB0 --baud 460800 write-flash 0x1000 \
+       ESP32_GENERIC-20260824-v1.29.0.bin
+   ```
+
+4. **Comprobar en el REPL** (en Viper IDE o con `mpremote`):
+
+   ```python
+   import sys
+   print(sys.implementation.version)
+   ```
+
+   Tiene que decir `(1, 29, 0)`.
+
+#### B. Poner los scripts en la placa con Chrome (Viper IDE)
+
+1. Abrir <https://viper-ide.org/> en **Chrome o Edge** y pulsar **Connect**;
+   elegir el puerto de la placa.
+2. Buscar el **árbol de ficheros del dispositivo** (la raíz `/`), no el
+   *workspace* del navegador. Si solo se ve el workspace, cambiar de pestaña o
+   de panel.
+3. Si la placa viene de una versión anterior con la barrera arrancada, pulsar
+   **Stop** o enviar `Ctrl-C` en el terminal.
+4. Crear cada fichero con el nombre **exacto** (minúsculas, guion bajo, sin
+   espacios), pegar su contenido y **guardarlo en la placa**, no solo en el
+   workspace. El paquete listo está en `../esp32/viper/` y el orden es:
+
+   | Orden | Fichero | Papel |
+   |---|---|---|
+   | 1 | `config.py` | WiFi, broker, contraseña, `AUTARRANQUE` (copia de `config_ejemplo.py`; no se sube al repositorio) |
+   | 2 | `barrera.py` | servo, ángulos y máquina de estados |
+   | 3 | `mqtt_min.py` | cliente MQTT 3.1.1 |
+   | 4 | `cliente_barrera.py` | programa principal |
+   | 5 | `ca.crt` | CA del broker para el TLS |
+   | 6 | `prueba_led.py` | la prueba del LED de GPIO2 del manual |
+   | 7 | `prueba_servo.py` | 0° → 90° → 0° en GPIO13 |
+   | 8 | `boot.py` | diagnóstico de arranque; no bloquea |
+   | 9 | `main.py` | **el último**: decide si arranca la barrera |
+
+5. **Reiniciar la placa** (botón *Reset* de Viper IDE, `Ctrl-D` en el terminal
+   o el botón EN). En el terminal sale la cabecera de `boot.py` y `main.py`:
+   `[BOOT] MicroPython 1.29.0`, la lista de ficheros de `/` y
+   `[MAIN] MicroPython listo. AUTARRANQUE = False`. Con `AUTARRANQUE = False`
+   (valor por defecto) el REPL queda libre; para la demo y el vídeo se pone
+   `AUTARRANQUE = True` en `config.py` y la barrera arranca sola al darle
+   corriente.
+6. **Probar que funciona** con `prueba_led.py` (GPIO2, el LED azul de la
+   DevKit), que es el programa que pide el manual de Moodle: se ejecuta desde
+   el REPL con `import prueba_led` o pegando su contenido en la consola.
+
+La copia también se puede hacer por línea de órdenes con `mpremote`, como
+hasta el 11/12/2026:
+
+```bash
+mpremote connect /dev/ttyUSB0 fs cp esp32/barrera.py :barrera.py
+# ... igual para mqtt_min.py, cliente_barrera.py, config.py, ca.crt y main.py
+```
+
+No se usó en la última clase porque la plataforma que pide el módulo es Viper
+IDE; las dos formas dejan los mismos nueve ficheros en `/`.
 
 ## 7. Lectura de matrícula
 

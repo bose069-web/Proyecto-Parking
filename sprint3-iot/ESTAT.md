@@ -10,6 +10,33 @@ La regla que ordena el trabajo: **todo lo que necesita hardware (ESP32, servo,
 cámara) se hace y se graba antes del 21/12**; en vacaciones solo quedan
 documentación, presentación y revisión.
 
+## Requisito de la documentación de entrega: firmware y scripts del ESP32 (15/12/2026)
+
+El profesor ha recalcado que la documentación de entrega **tiene que explicar**:
+
+1. **Cómo se actualiza el firmware del ESP32 para usar MicroPython**:
+   descargar el firmware de <https://micropython.org/download/ESP32_GENERIC/>
+   (`ESP32_GENERIC-20260824-v1.29.0.bin`, 4 MB de flash) y grabarlo con el
+   **Adafruit WebSerial ESPTool** (<https://adafruit.github.io/Adafruit_WebSerial_ESPTool/>)
+   desde Chrome o Edge; alternativa con `esptool` por línea de órdenes
+   (`erase-flash` + `write-flash 0x1000`). Comprobar en el REPL con
+   `sys.implementation.version` → `(1, 29, 0)`.
+2. **Cómo se ponen los scripts dentro del ESP32 usando la web con Chrome**:
+   <https://viper-ide.org/> en Chrome/Edge, conectar el puerto, ver el árbol de
+   ficheros del dispositivo (raíz `/`), crear cada fichero con el nombre exacto,
+   pegar el contenido y guardarlo **en la placa**; orden de los nueve ficheros
+   (`esp32/viper/`), `main.py` el último; reiniciar y ver
+   `[MAIN] MicroPython listo. AUTARRANQUE = False`; `prueba_led.py` (GPIO2) es
+   la comprobación del manual de Moodle.
+
+Está escrito ya en **`docs/DOCUMENTACION-TECNICA.md` §6.8** (redactado el
+15/12/2026 a partir del manual de Moodle `83099-Manual Instal-lacio Micropython
+en ESP32` y de lo hecho en clase el 11/12/2026). El detalle histórico está en
+`docs/CANVI-FIRMWARE-20261211.md` y la guía de aula en
+`esp32/viper/GUIA-VIPER-IDE.md`. **Al cerrar la memoria (T12) hay que revisar
+que §6.8 sigue ahí y pasa al PDF de entrega**, con la tabla de ficheros y los
+enlaces; no es opcional: es lo que el profesor dijo que se evalúa.
+
 ## Cámara del navegador: leer la matrícula desde la web (15/12/2026)
 
 La idea era entrar con el portátil o el móvil en la web, que el navegador pida
@@ -526,7 +553,7 @@ es idéntico al del repositorio.
 | T09 Servo y MQTT con TLS | Dhruva | 14-16/12 | El servo gira a 90° y vuelve solo | **HECHA**: en la placa, TLS verificado, SUBACK QoS 1 y el servo gira 0°→90°→0° |
 | T10 Integración extremo a extremo | Todos | 17-18/12 | Tres casos en directo con traza | **Parcial**: los tres casos medidos con la web real y la placa; falta la cámara en vivo |
 | T11 Vídeo | Dhruva | 18-21/12 | Vídeo de 1 a 3 min con la barrera moviéndose | **Pendiente** |
-| T12 Documentación técnica | Pere | 14/12-04/01 | Sin ningún `PENDIENTE` | **En curso**: apartados 1-11 escritos; quedan los huecos de placa y VM |
+| T12 Documentación técnica | Pere | 14/12-04/01 | Sin ningún `PENDIENTE` | **En curso**: apartados 1-11 escritos; quedan los huecos de placa y VM. Requisito del profesor incluido en §6.8 (firmware MicroPython + scripts por Chrome); revisar al cerrar el PDF |
 | T13 Presentación y APA | Boubacar | 21/12-04/01 | Demo, seguridad, Gantt y bibliografía; APA validado | **Pendiente** |
 | T14 Gantt final y bibliografía | Dhruva | 05-06/01 | `gantt.png` con el estado real y APA citada | **Pendiente**: falta `matplotlib` en este PC para regenerar el PNG |
 | T15 Ensayo y entrega | Todos | 08/01 | Todo subido a Moodle antes de las 23:59 | **Pendiente** |
