@@ -470,10 +470,13 @@ vehículo y su parking, con datos distintos en cada pasada.
   la misma. Fijarla a `+01:00` desincronizaba una hora la base de datos de la
   aplicación entre marzo y octubre. Las comprobaciones de negocio usan `NOW()`
   de la base de datos, no el reloj de PHP.
-- La página de la cámara (Sprint 3) necesita HTTPS y el permiso del navegador
-  para usar la webcam. El lector está probado con letra impresa o de rotulador
-  grueso; la letra manuscrita no está garantizada. Si `OCR_URL` está vacía o el
-  servicio OCR no responde, el control de acceso manual sigue funcionando.
+- La página de la cámara (Sprint 3) es solo para cuentas de administración que
+  pueden registrar accesos; los clientes usan el formulario de *Control de
+  acceso*. Necesita HTTPS y el permiso del navegador para usar la webcam. El
+  lector está probado con letra impresa o de rotulador grueso; la letra
+  manuscrita no está garantizada y solo lee lo que cae dentro del recuadro. Si
+  `OCR_URL` está vacía o el servicio OCR no responde, el control de acceso
+  manual sigue funcionando.
 
 ---
 
@@ -481,17 +484,17 @@ vehículo y su parking, con datos distintos en cada pasada.
 
 El enunciado pide la documentación técnica «con las tecnologías utilizadas y el código». Las
 tecnologías están en los apartados 1 a 7; el código completo va en el ZIP, y aquí se dice dónde
-está cada cosa y qué hace. Son **43 archivos PHP y 8.399 líneas** contadas con `wc -l` sobre
+está cada cosa y qué hace. Son **43 archivos PHP y 8.389 líneas** contadas con `wc -l` sobre
 `app/` (recuento del 15/12/2026), sin las pruebas.
 
 | Grupo | Archivos | Líneas | Qué contiene |
 |---|---|---|---|
 | `app/src/` | 14 | 4.622 | Clases de dominio y arranque |
-| `app/public/` | 16 | 2.091 | Páginas y puntos de entrada del cliente |
-| `app/public/api/` | 1 | 108 | Endpoint JSON de entrada/salida para la cámara |
+| `app/public/` | 16 | 2.083 | Páginas y puntos de entrada del cliente |
+| `app/public/api/` | 1 | 107 | Endpoint JSON de entrada/salida para la cámara |
 | `app/public/admin/` | 7 | 1.398 | Panel de administración |
 | `app/config/` | 2 | 62 | Conexión y parámetros |
-| `app/templates/` | 3 | 118 | Cabecera, navegación y pie |
+| `app/templates/` | 3 | 117 | Cabecera, navegación y pie |
 
 ### 12.1 Clases de dominio (`app/src/`)
 
@@ -527,10 +530,10 @@ está cada cosa y qué hace. Son **43 archivos PHP y 8.399 líneas** contadas co
 | `quote.php` | 71 | Cálculo del precio en vivo; responde JSON al `fetch` del formulario |
 | `my-reservations.php` | 123 | Historial con estados y cancelación |
 | `reservation-pdf.php` | 147 | Resguardo PDF, solo para su dueño o un administrador |
-| `access-control.php` | 261 | Control de entrada y salida por matrícula, con enlace al lector de la cámara |
-| `camara.php` | 159 | Lector de matrículas con la cámara del dispositivo (Sprint 3) |
-| `ocr.php` | 204 | Endpoint JSON: recibe el recorte, valida sesión, CSRF y formato, y llama al servicio OCR |
-| `api/acceso.php` | 108 | Endpoint JSON de entrada/salida para la cámara: misma decisión que `access-control.php` |
+| `access-control.php` | 261 | Control de entrada y salida por matrícula; con enlace al lector de la cámara solo para administración |
+| `camara.php` | 152 | Lector de matrículas con la cámara del dispositivo (Sprint 3), solo administración |
+| `ocr.php` | 203 | Endpoint JSON: recibe el recorte, valida sesión de administración, CSRF y formato, y llama al servicio OCR |
+| `api/acceso.php` | 107 | Endpoint JSON de entrada/salida para la cámara (solo administración): misma decisión que `access-control.php` |
 | `condiciones.php` | 69 | Texto de las condiciones de la reserva |
 | `metrics.php` | 9 | Punto de exposición de métricas para Prometheus |
 
@@ -566,7 +569,7 @@ de `src/` y pinta. `app/public/js/app.js` tiene el comportamiento general y
 | `tests/check_sql_params.php` | 120 consultas: cada marcador con nombre tiene su parámetro |
 | `tests/check_links.py` | 107 referencias internas de la aplicación y la documentación |
 | `tests/e2e_client.py` | 126 comprobaciones de extremo a extremo contra la aplicación en marcha |
-| `tests/prueba_camara.py` | 35 comprobaciones de `/camara.php`, `/ocr.php` y `/api/acceso.php` contra la aplicación y el servicio OCR en marcha |
+| `tests/prueba_camara.py` | 44 comprobaciones de `/camara.php`, `/ocr.php` y `/api/acceso.php` (solo administración, ámbito y aviso a la barrera) contra la aplicación y el servicio OCR en marcha |
 | `tools/empaqueta.py` | El ZIP de entrega, con la raíz y las exclusiones correctas |
 | `tools/gen-modelo.mjs` | Los diagramas E/R en SVG y `.dot` |
 | `tools/gen-presentacion.py` | Las 18 diapositivas y su PDF |

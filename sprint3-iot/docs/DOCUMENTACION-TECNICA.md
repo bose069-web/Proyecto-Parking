@@ -556,11 +556,16 @@ no ha pagado no publica nada.
 ### 7.6 La cámara del navegador (15/12/2026)
 
 La página que usa el lector en directo es `app/public/camara.php`, enlazada en
-el menú (*Cámara*) y desde *Control de acceso* → *Leer con la cámara*. No hace
-falta cámara en el servidor: la pone el dispositivo que abre la web, sea un
-portátil o un móvil, con `navigator.mediaDevices.getUserMedia`. La página solo
-funciona por HTTPS, porque los navegadores no dan la cámara en una conexión en
-claro (salvo `localhost`).
+el menú de administración (*Cámara*) y desde *Control de acceso* → *Leer con la
+cámara*. **Es solo para cuentas de administración que pueden registrar accesos**
+(`SUPERADMIN`, `ADMIN`, y `ADMIN_PARKING`/`AUXILIAR_PARKING` en sus parkings):
+un cliente con sesión abierta acaba en el login de administración, y el menú
+del cliente ya no tiene *Cámara*. El cliente sigue usando el formulario de
+*Control de acceso* para sus vehículos. No hace falta cámara en el servidor: la
+pone el dispositivo que abre la web, sea un portátil o un móvil, con
+`navigator.mediaDevices.getUserMedia`. La página solo funciona por HTTPS,
+porque los navegadores no dan la cámara en una conexión en claro (salvo
+`localhost`).
 
 El camino de una matrícula es este:
 
@@ -584,10 +589,11 @@ portátil / móvil (Chrome o Firefox)
 Las piezas nuevas de la aplicación:
 
 - **`camara.php`**: selector de parking y de movimiento (entrada o salida),
-  `<video>` con un recuadro guía encima y panel de resultado. Solo se muestra a
-  quien puede registrar accesos: un cliente para sus vehículos, y de
-  administración solo los roles con algún parking asignado; un `OPERADOR` ve el
-  aviso de «solo consulta».
+  `<video>` con un recuadro guía encima y panel de resultado. Empieza con
+  `Auth::checkAdmin()`: solo entra administración, y solo los parkings en los
+  que ese rol puede registrar accesos. Un `OPERADOR` ve el aviso de «solo
+  consulta» y no el reproductor; una cuenta sin parkings asignados, el aviso de
+  «sin parkings».
 - **`js/camara.js`**: pide la cámara, elige la trasera en móvil
   (`facingMode: { ideal: "environment" }`), permite cambiar de cámara si hay
   varias y traduce los errores del navegador (permiso denegado, cámara ocupada,
@@ -598,18 +604,24 @@ Las piezas nuevas de la aplicación:
   `/api/acceso.php` y muestra el resultado sin recargar. Después se detiene
   hasta *Nueva lectura*; el vídeo sigue encendido hasta *Apagar cámara* o hasta
   salir de la página. No usa `innerHTML` para nada.
-- **`ocr.php`**: exige sesión (misma política que `access-control.php`), token
-  CSRF, archivo de hasta 2 MB y formato reconocido por `getimagesize` (JPEG,
-  PNG, WEBP o BMP). Llama al servicio OCR con `X-Tarraco-Token`, con tiempos de
-  espera cortos y sin proxy ni redirecciones, y revalida la matrícula con
+- **`ocr.php`**: exige sesión de administración con permiso de registrar
+  accesos (si no, `403 {"ok": false, "motivo": "sin_permiso"}`, también para un
+  cliente con sesión), token CSRF, archivo de hasta 2 MB y formato reconocido
+  por `getimagesize` (JPEG, PNG, WEBP o BMP). Llama al servicio OCR con
+  `X-Tarraco-Token`, con tiempos de espera cortos y sin proxy ni
+  redirecciones, y revalida la matrícula con
   `^[0-9]{4}[BCDFGHJKLMNPRSTVWXYZ]{3}$`. Tope de 120 lecturas por minuto y
   sesión. La imagen no se escribe en disco: viaja del temporal de PHP al del
   servicio, que los borra.
-- **`api/acceso.php`**: repite las comprobaciones de `access-control.php`
-  (sesión, `Auth::puedeRegistrarAcceso()`, `scope` por cliente y `verify_csrf`
-  → `csrf_valido()`) y llama a `AccessControl::entrada()` o `salida()`; devuelve
-  solo lo necesario para pintar el resultado: `ok`, `mensaje`, `matricula`,
-  `barrera`, `reserva` y `exceso`.
+- **`api/acceso.php`**: solo administración (`Auth::admin()`; si no, 403
+  `sin_permiso`). Comprueba CSRF (`csrf_valido()`), exige
+  `Auth::puedeRegistrarAcceso($idParking)` y llama a `AccessControl::entrada()`
+  o `salida()` igual que el formulario; devuelve solo lo necesario para pintar
+  el resultado: `ok`, `mensaje`, `matricula`, `barrera`, `reserva` y `exceso`.
+  Si el movimiento se autoriza, `AccessControl` avisa al puente
+  (`avisarBarrera()`) y la orden llega por MQTT a la placa o al simulador, que
+  mueven el servo; la respuesta trae `barrera.enviada = true` cuando el puente
+  aceptó la publicación.
 - **`ocr/servidor_ocr.py`** (fuera de la aplicación, en la VM): `POST /lee`
   recibe los bytes de la imagen (tope 2 MB), reconoce el formato por los
   primeros bytes, la pasa por `leer_matricula()` en un directorio temporal y
@@ -622,8 +634,9 @@ Las piezas nuevas de la aplicación:
 En seguridad, el cambio de cabecera es mínimo pero necesario:
 `Permissions-Policy` pasa de `camera=(), microphone=()` a
 `camera=(self), microphone=()` en `Security::headers()`; la CSP sigue siendo
-`script-src 'self'`, y las dos rutas nuevas solo hablan JSON, con 401/403 si no
-hay sesión o CSRF.
+`script-src 'self'`, y las dos rutas nuevas solo hablan JSON, con 403 si no hay
+sesión de administración, si es un cliente o si el rol no puede registrar
+accesos, y también si falta o no vale el CSRF.
 
 En pantalla, la página es un `detail-grid` que se coloca en una columna por
 debajo de 900 px. El recuadro guía va en porcentaje y con `aspect-ratio`, así
@@ -645,11 +658,10 @@ barrido en Chrome: 17 páginas de cliente y administración a 390, 360 y 768 px
 | Prueba | Resultado |
 |---|---|
 | `python3 ocr/prueba_servidor_ocr.py --token prueba` (en la VM) | **8/8** |
-| `python3 tests/prueba_camara.py --host https://127.0.0.1:9443` | **35/35** |
-| OCR → `/api/acceso.php` → puente → simulador | `8790XDF` leída en 63 ms; **dos** órdenes en el puente y dos ciclos 0°→90°→0° en el simulador |
-| Chrome 152 de escritorio (Playwright con cámara falsa `.y4m`) | **25/25**: entrada y salida, barrera, 7 tamaños sin desbordamiento, sin errores de JS |
-| Chrome 152 con emulación de Pixel 7 | **25/25** con el mismo recorrido |
-| Firefox 161 (geckodriver): cámara falsa y `canvas.captureStream` | **15/15**: `getUserMedia` de Firefox, circuito completo y ventanas de 1280 a 450 px |
+| `python3 tests/prueba_camara.py --host https://127.0.0.1:9443` | **44/44** (15/12/2026, tarde): cliente y sin sesión rechazados (303/403), operador rechazado, auxiliar de Parc Central entra, lee, registra entrada y salida con `barrera.enviada = true`; denegada sin aviso; ámbito en otro parking |
+| OCR → `/api/acceso.php` → puente → simulador | `7268KWT`, `6062HJK` y `7741KLM` leídas en 53–63 ms; **dos** órdenes por matrícula en `logs/simulador.log` y dos ciclos 0°→90°→0° por entrada y salida |
+| Chrome 152 como `aux.parc` (Playwright con cámara falsa `.y4m`) | **25/25**: entrada y salida por la cámara, aviso a la barrera, 7 tamaños sin desbordamiento, sin errores de JS |
+| Firefox 161 como `aux.parc` (geckodriver): cámara falsa y `canvas.captureStream` | **15/15**: `getUserMedia` de Firefox, circuito completo y ventanas de 1280 a 450 px |
 | Barrido responsive de 17 páginas en Chrome (390, 360, 768 y 320 px) | **51/51** y **17/17** sin desbordamiento horizontal |
 
 Lo que no cubre la prueba automática: una webcam o un móvil físicos (el PC de
@@ -815,8 +827,8 @@ pendientes y no se presentan como hechas.
 | 12 | Lector de matrículas con rotación y desenfoque | `python3 matriculas/prueba_lee_matricula.py` | **6/6** |
 | 12.b | Lector con una carpeta de 10 fotos, nombre = matrícula esperada | `python3 matriculas/prueba_lee_matricula.py --fotos CARPETA` | **10/10** con fotos generadas; con fotos reales del móvil, pendiente (T06) |
 | 12.c | Servicio OCR por HTTP, con token | `python3 ocr/prueba_servidor_ocr.py --token prueba` | **8/8** en la VM (15/12/2026) |
-| 12.d | Cámara del navegador: página, `/ocr.php`, `/api/acceso.php` y ámbito | `python3 tests/prueba_camara.py --host https://127.0.0.1:9443` | **35/35** (15/12/2026) |
-| 12.e | Cámara en Chrome y Firefox, con cámara falsa y móvil emulado | Playwright (Chrome) y geckodriver (Firefox) | **25/25**, **25/25** y **15/15** (15/12/2026) |
+| 12.d | Cámara solo para administración: página, `/ocr.php`, `/api/acceso.php` y ámbito | `python3 tests/prueba_camara.py --host https://127.0.0.1:9443` | **44/44** (15/12/2026, tarde) |
+| 12.e | Cámara en Chrome y Firefox como administración, con cámara falsa y móvil emulado | Playwright (Chrome) y geckodriver (Firefox) | **25/25** y **15/15** (15/12/2026) |
 | 13 | Broker Mosquitto en la VM: contenedor Up y en la red del Sprint 2 | `docker compose -f docker-compose.mqtt.yml ps` | **Up**, alias `mosquitto` en `tarraco-parkings_tarraco` |
 | 14 | Cadena TLS del broker verificada con la CA del grupo | `openssl s_client -verify_return_error` | **Verification: OK** |
 | 15 | Seguridad del broker: sin credenciales, mala contraseña, sin CA y ACL | `mqtt/prueba_seguridad.sh` | **8/8** |

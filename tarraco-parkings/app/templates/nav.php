@@ -38,7 +38,6 @@ $activeNav     = $activeNav ?? '';
 
     <?php if ($clienteActual): ?>
         <a href="/access-control.php"<?= nav_active('acceso', $activeNav) ?>>Control de acceso</a>
-        <a href="/camara.php"<?= nav_active('camara', $activeNav) ?>>Cámara</a>
         <a href="/dashboard.php"<?= nav_active('panel', $activeNav) ?>>Mi panel</a>
         <a href="/my-reservations.php"<?= nav_active('reservas', $activeNav) ?>>Mis reservas</a>
         <a href="/vehicles.php"<?= nav_active('vehiculos', $activeNav) ?>>Vehículos</a>

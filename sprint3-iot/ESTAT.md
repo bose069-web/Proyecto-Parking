@@ -1,7 +1,7 @@
 # Sprint 3 · IOT (tarea 86928) — estado, 15/12/2026
 
 **Entrega: viernes 8/1/2027 a las 23:59**, según el plan replanificado del repo
-(`pla/PLANIFICACION.md`, en `main`). El aviso anterior de esta
+(`pla/PLANIFICACION.md`, rama `sprint3-planificacion`). El aviso anterior de esta
 ficha decía que Moodle daba la tarea por vencida el 03/11/2026; el plan del grupo
 lo sustituye y fija el 8/1 como vencimiento real. El volcado de Moodle que hay en
 `Projecte/_moodle/` no incluye la fecha, así que la referencia es el plan.
@@ -14,10 +14,11 @@ documentación, presentación y revisión.
 
 La idea era entrar con el portátil o el móvil en la web, que el navegador pida
 permiso para usar la cámara y leer la matrícula con lo que vea. Está hecho y
-medido: la página es **`camara.php`** (menú *Cámara*, al lado de *Control de
-acceso*), funciona en Chrome y Firefox de escritorio y de móvil, y registra el
-movimiento por el mismo `AccessControl` que el formulario de siempre. La
-decisión, el registro y el aviso a la barrera no se duplican: son los mismos.
+medido: la página es **`camara.php`**, funciona en Chrome y Firefox de
+escritorio y de móvil, y registra el movimiento por el mismo `AccessControl`
+que el formulario de siempre. La decisión, el registro y el aviso a la barrera
+no se duplican: son los mismos. **Desde la tarde del 15/12 es solo para
+cuentas de administración** (ver la sección siguiente).
 
 ### Cómo está montado
 
@@ -143,6 +144,75 @@ funciona. Dos cosas que conviene decir en la demo y en el vídeo:
 - En `sprint3-IOT/`: `ocr/servidor_ocr.py` y `ocr/prueba_servidor_ocr.py`
   (nuevos), `tools/arranca_ocr.sh` (nuevo), `ESTAT.md`, `README.md`, `DEMO.md`
   y `docs/DOCUMENTACION-TECNICA.md`.
+
+## Cámara solo para administración y orden al servo (15/12/2026, tarde)
+
+Dos cambios pedidos tras probar la cámara en clase: la cámara no puede estar
+abierta a cualquier cuenta y la lectura de una matrícula correcta tiene que
+accionar el servo de la barrera.
+
+### Solo administración
+
+La cámara es una herramienta del operador del parking, no del cliente. El
+cliente sigue usando el formulario de *Control de acceso* para sus vehículos.
+
+| Quién | `/camara.php` | `/ocr.php` | `/api/acceso.php` | Menú |
+|---|---|---|---|---|
+| Sin sesión | 303 → `/admin/login.php` | 403 JSON `sin_permiso` | 403 JSON `sin_permiso` | — |
+| Cliente | 303 → `/admin/login.php` | 403 JSON `sin_permiso` | 403 JSON `sin_permiso` | sin *Cámara* |
+| `OPERADOR` | 200 con «Solo consulta», sin vídeo | 403 JSON `sin_permiso` | 403 JSON `sin_permiso` | sin *Cámara* |
+| `AUXILIAR_PARKING` / `ADMIN_PARKING` | 200, solo sus parkings | 200 | 200 solo en sus parkings | *Cámara* (solo si tiene alguno asignado) |
+| `ADMIN` / `SUPERADMIN` | 200, todos los parkings | 200 | 200 | *Cámara* |
+
+- `camara.php` empieza con `Auth::checkAdmin()` (antes caía a `checkAuth()`):
+  un cliente con sesión abierta acaba en el login de administración.
+- `ocr.php` y `api/acceso.php` comprueban `Auth::admin()` y responden
+  `403 {"ok": false, "motivo": "sin_permiso"}`; si era un cliente con sesión,
+  el mensaje dice «Solo las cuentas de administración pueden usar la cámara»;
+  si no hay sesión de administración, «La sesión de administración ha
+  caducado. Vuelve a entrar».`api/acceso.php` ya no tiene la rama de cliente:
+  `$scope` se queda en `null` y se exige `Auth::puedeRegistrarAcceso($idParking)`.
+- Se quita el enlace *Cámara* del menú del cliente (`nav.php`) y el botón
+  *Leer con la cámara* de `access-control.php` solo sale a las cuentas de
+  administración que pueden registrar accesos en ese parking.
+- `operador` no ve el reproductor y la página le dice «Solo consulta».
+
+### La orden al servo
+
+El camino ya estaba: `AccessControl::entrada()` y `salida()` llaman a
+`avisarBarrera()` después de confirmar la transacción, que hace `POST /obre` al
+puente (puerto 8099), el puente publica `tarraco/barrera/<parking>/obre` (QoS
+1, TLS) y lo reciben la placa ESP32 o el simulador, que mueven el servo
+0°→90°→0° y publican estado y evento. La página de la cámara no habla MQTT:
+su `POST /api/acceso.php` pasa por `AccessControl` como el formulario.
+
+Lo que se ha añadido es la comprobación de punta a punta: la prueba exige que
+la respuesta JSON de entrada y de salida traiga `barrera.enviada = true` (el
+puente aceptó la orden con PUBACK), y que una matrícula denegada **no** avise
+a la barrera. Con el simulador en marcha en el parking 1, el log demuestra que
+la orden sale y el servo se mueve.
+
+Medido el 15/12/2026 en la VM con el simulador (parking 1):
+
+| Prueba | Resultado |
+|---|---|
+| `python3 tests/prueba_camara.py --host https://127.0.0.1:9443` | **44/44**: sin sesión y cliente rechazados (303/403), operador rechazado, auxiliar de Parc Central entra y lee, entrada y salida con `barrera.enviada=true`, denegada sin aviso, ámbito en otro parking |
+| Camara leída como `aux.parc` (`7268KWT`, `6062HJK`, `7741KLM`), simulador | **6 órdenes** en `logs/simulador.log` (dos por matrícula); dos ciclos `0°→90°→0°` por cada entrada y salida |
+| `logs/ocr.log` | matrícula leída en 53–63 ms; `POST /lee 200` desde el contenedor |
+| Chrome 152 como `aux.parc` (Playwright, cámara falsa `.y4m`, `6062HJK`) | **25/25**: entrada y salida por la cámara, aviso a la barrera, 7 tamaños, sin errores de JS |
+| Firefox 161 como `aux.parc` (`7741KLM`, canvas) | **15/15**: circuito completo y ventanas estrechas |
+| `tests/e2e_client.py` | **126/126** (sin regresiones) |
+| `scripts/smoke-test.sh` | **26/26** |
+| `php -l` de los 5 PHP tocados y `verifica-sintaxis.py` | sin errores; 45 archivos, 0 problemas |
+
+### Archivos tocados en esta pasada
+
+- `sprint2/tarraco-parkings/app/public/camara.php`, `ocr.php`,
+  `api/acceso.php`, `access-control.php`, `templates/nav.php`,
+  `tests/prueba_camara.py`.
+- Documentación: `sprint3-IOT/ESTAT.md`, `DEMO.md`, `README.md`,
+  `docs/DOCUMENTACION-TECNICA.md`, y en la aplicación `docs/SEGURIDAD-APP.md`,
+  `docs/MANUAL_USUARIO.md`.
 
 ## Resumen del 14/12/2026
 

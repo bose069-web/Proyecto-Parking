@@ -5,9 +5,11 @@ declare(strict_types=1);
  * Lector de matrículas para la página de la cámara.
  *
  * Recibe POST multipart con el campo `foto` (el recorte JPEG que el navegador
- * saca del vídeo), comprueba que el usuario tiene sesión y que el token CSRF
- * es válido, y reenvía la imagen al servicio OCR de la VM (sprint3-IOT/ocr),
- * que es quien ejecuta Pillow y Tesseract. Responde JSON:
+ * saca del vídeo), comprueba que la sesión es de administración con permiso de
+ * registrar accesos y que el token CSRF es válido, y reenvía la imagen al
+ * servicio OCR de la VM (sprint3-IOT/ocr), que es quien ejecuta Pillow y
+ * Tesseract. Los clientes no usan la cámara: su camino es el formulario de
+ * access-control.php. Responde JSON:
  *
  *     {"ok": true, "matricula": "4821KJM"}
  *     {"ok": false, "motivo": "sin_lectura", "mensaje": "..."}
@@ -23,33 +25,29 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
     json_response(['ok' => false, 'motivo' => 'metodo', 'mensaje' => 'Solo se admite POST.'], 405);
 }
 
-// Misma política que access-control.php: un cliente lee para sus vehículos y
-// un administrador solo si su rol y su ámbito le dejan registrar accesos.
-if (Auth::admin() !== null) {
-    Auth::checkAdmin();
-    $puedeLeer = false;
-    foreach (Parking::allActive() as $p) {
-        if (Auth::puedeRegistrarAcceso((int) $p['id_parking'])) {
-            $puedeLeer = true;
-            break;
-        }
+// Solo administración. Un cliente (o una petición sin sesión de administración)
+// recibe 403: la cámara no es para clientes.
+if (Auth::admin() === null) {
+    $mensaje = Auth::idCliente() !== null
+        ? 'Solo las cuentas de administración pueden usar la cámara.'
+        : 'La sesión de administración ha caducado. Vuelve a entrar.';
+    json_response(['ok' => false, 'motivo' => 'sin_permiso', 'mensaje' => $mensaje], 403);
+}
+Auth::checkAdmin();
+
+$puedeLeer = false;
+foreach (Parking::allActive() as $p) {
+    if (Auth::puedeRegistrarAcceso((int) $p['id_parking'])) {
+        $puedeLeer = true;
+        break;
     }
-    if (!$puedeLeer) {
-        json_response([
-            'ok'      => false,
-            'motivo'  => 'sin_permiso',
-            'mensaje' => 'Tu cuenta no puede registrar accesos en ningún parking.',
-        ], 403);
-    }
-} else {
-    if (Auth::idCliente() === null) {
-        json_response([
-            'ok'      => false,
-            'motivo'  => 'sin_sesion',
-            'mensaje' => 'La sesión ha caducado. Vuelve a entrar.',
-        ], 401);
-    }
-    Auth::checkAuth();
+}
+if (!$puedeLeer) {
+    json_response([
+        'ok'      => false,
+        'motivo'  => 'sin_permiso',
+        'mensaje' => 'Tu cuenta no puede registrar accesos en ningún parking.',
+    ], 403);
 }
 
 if (!csrf_valido()) {

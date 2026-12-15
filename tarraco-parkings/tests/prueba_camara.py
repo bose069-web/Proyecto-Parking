@@ -1,10 +1,17 @@
 #!/usr/bin/env python3
 """Prueba de extremo a extremo del lector de matrículas con cámara.
 
-Crea una cuenta y un vehículo nuevos, hace una reserva, genera una imagen de
-la matrícula con Pillow, la manda a /ocr.php (como haría el navegador) y
-registra la entrada y la salida por /api/acceso.php (como hace camara.js).
-Contra el stack real de la VM, con el servicio OCR y el puente arrancados.
+La cámara es solo de administración. La prueba crea una cuenta de cliente, un
+vehículo y una reserva (el camino normal del cliente), y comprueba que:
+  - el cliente NO puede entrar en /camara.php ni llamar a /ocr.php ni a
+    /api/acceso.php (403), y que su Control de acceso no enlaza la cámara;
+  - el operador (solo consulta) tampoco;
+  - un auxiliar de Parc Central sí: ve solo su parking, lee la imagen con
+    /ocr.php y registra entrada y salida por /api/acceso.php, con el aviso al
+    puente de la barrera (que es lo que mueve el servo).
+
+Contra el stack real de la VM, con el servicio OCR, el puente y el simulador
+arrancados.
 
 Uso:
     python3 tests/prueba_camara.py --host https://127.0.0.1:9443
@@ -15,7 +22,6 @@ import argparse
 import glob
 import io
 import re
-import sys
 import time
 from datetime import datetime, timedelta
 
@@ -45,6 +51,10 @@ def check(nombre: str, condicion: bool, detalle: str = "") -> bool:
 def csrf(html: str) -> str | None:
     m = re.search(r'name="_csrf" value="([^"]+)"', html)
     return m.group(1) if m else None
+
+
+def es_json(r: requests.Response) -> bool:
+    return r.headers.get("Content-Type", "").startswith("application/json")
 
 
 def matricula_nueva() -> str:
@@ -91,6 +101,17 @@ def registrar_cliente(s, base: str, email: str, clave: str) -> None:
     check("el registro crea la cuenta", "Cuenta creada" in r.text or "Entrar" in r.text)
 
 
+def login_admin(base: str, email: str, clave: str) -> requests.Session:
+    s = requests.Session()
+    s.verify = False
+    r = s.get(base + "/admin/login.php", timeout=15)
+    r = s.post(base + "/admin/login.php",
+               data={"email": email, "password": clave, "_csrf": csrf(r.text)},
+               timeout=15, allow_redirects=False)
+    check(f"login de administración {email} (303)", r.status_code == 303, f"rebut {r.status_code}")
+    return s
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--host", default="https://127.0.0.1:9443")
@@ -102,17 +123,16 @@ def main() -> int:
     anon = requests.Session()
     anon.verify = False
     r = anon.get(base + "/camara.php", timeout=15, allow_redirects=False)
-    check("GET /camara.php exige sesión (303)", r.status_code == 303, f"rebut {r.status_code}")
-    r = anon.post(base + "/ocr.php", timeout=15)
-    check("POST /ocr.php sin sesión da 401 JSON",
-          r.status_code == 401 and r.headers.get("Content-Type", "").startswith("application/json"),
-          f"{r.status_code} {r.headers.get('Content-Type')}")
-    r = anon.post(base + "/api/acceso.php", timeout=15)
-    check("POST /api/acceso.php sin sesión da 401 JSON",
-          r.status_code == 401 and r.headers.get("Content-Type", "").startswith("application/json"),
-          f"{r.status_code} {r.headers.get('Content-Type')}")
+    check("GET /camara.php redirige al login de administración",
+          r.status_code == 303 and "/admin/login.php" in r.headers.get("Location", ""),
+          f"{r.status_code} {r.headers.get('Location')}")
+    for ruta in ("/ocr.php", "/api/acceso.php"):
+        r = anon.post(base + ruta, timeout=15)
+        check(f"POST {ruta} sin sesión da 403 JSON sin_permiso",
+              r.status_code == 403 and es_json(r) and r.json().get("motivo") == "sin_permiso",
+              f"{r.status_code} {r.text[:120]}")
 
-    print("\n2. Cuenta nueva, vehículo y reserva")
+    print("\n2. El cliente hace su reserva pero NO usa la cámara")
     s = requests.Session()
     s.verify = False
     s.headers.update({"User-Agent": "tarraco-camara/1.0"})
@@ -152,14 +172,46 @@ def main() -> int:
                timeout=20)
     check("la reserva queda ACTIVA", "badge-ACTIVA" in r.text, r.text[:120])
 
-    print("\n3. Página de la cámara y cabeceras")
-    r = s.get(base + "/camara.php", timeout=15)
-    check("GET /camara.php con sesión da 200", r.status_code == 200, f"rebut {r.status_code}")
+    r = s.get(base + "/camara.php", timeout=15, allow_redirects=False)
+    check("con sesión de cliente, /camara.php redirige al login de administración",
+          r.status_code == 303 and "/admin/login.php" in r.headers.get("Location", ""),
+          f"{r.status_code} {r.headers.get('Location')}")
+
+    r = s.get(base + "/access-control.php", timeout=15)
+    check("el Control de acceso del cliente ya no enlaza la cámara",
+          r.status_code == 200 and "/camara.php" not in r.text)
+    check("el Control de acceso del cliente sigue teniendo su formulario",
+          'name="matricula"' in r.text and 'value="ENTRADA"' in r.text)
+    token_cli = csrf(r.text)
+
+    jpg = imagen_matricula(matricula)
+    r = s.post(base + "/ocr.php", data={"_csrf": token_cli},
+               files={"foto": ("captura.jpg", jpg, "image/jpeg")}, timeout=20)
+    check("un cliente no puede llamar a /ocr.php (403 sin_permiso)",
+          r.status_code == 403 and es_json(r) and r.json().get("motivo") == "sin_permiso",
+          f"{r.status_code} {r.text[:120]}")
+    r = s.post(base + "/api/acceso.php",
+               data={"_csrf": token_cli, "id_parking": 1, "matricula": matricula, "movimiento": "ENTRADA"},
+               timeout=20)
+    check("un cliente no puede llamar a /api/acceso.php (403 sin_permiso)",
+          r.status_code == 403 and es_json(r) and r.json().get("motivo") == "sin_permiso",
+          f"{r.status_code} {r.text[:120]}")
+
+    r = s.get(base + "/dashboard.php", timeout=15)
+    check("el menú del cliente no enseña Cámara", 'href="/camara.php"' not in r.text)
+
+    print("\n3. Administración: el auxiliar de Parc Central sí")
+    aux = login_admin(base, "aux.parc@tarraco.local", "AuxParc1234")
+    r = aux.get(base + "/camara.php", timeout=15)
+    check("GET /camara.php da 200 con sesión de administración", r.status_code == 200,
+          f"rebut {r.status_code}")
     check("la página trae el vídeo, la guía y el token CSRF",
           all(x in r.text for x in ('id="camara-video"', 'id="camara-guia"',
                                     'data-camara', 'data-csrf')))
     check("el formulario propone un parking y entrada/salida",
           'id="id_parking"' in r.text and 'value="ENTRADA"' in r.text and 'value="SALIDA"' in r.text)
+    check("el auxiliar ve su parking y no los demás",
+          "Parc Central" in r.text and "Port Esportiu" not in r.text, r.text[:120])
     check("la página carga camara.js",
           '<script src="/js/camara.js" defer></script>' in r.text)
     pp = r.headers.get("Permissions-Policy", "")
@@ -168,119 +220,105 @@ def main() -> int:
     check("Content-Security-Policy sigue sin unsafe-inline en scripts",
           "script-src 'self'" in r.headers.get("Content-Security-Policy", ""),
           r.headers.get("Content-Security-Policy", ""))
-    r = s.get(base + "/js/camara.js", timeout=15)
+    r = aux.get(base + "/js/camara.js", timeout=15)
     check("camara.js se sirve y llama a los dos endpoints",
           r.status_code == 200 and "/ocr.php" in r.text and "/api/acceso.php" in r.text)
-
-    r = s.get(base + "/access-control.php", timeout=15)
-    check("el control de acceso enlaza con la cámara",
+    r = aux.get(base + "/access-control.php", timeout=15)
+    check("el Control de acceso del administrador sí enlaza con la cámara",
           'href="/camara.php' in r.text)
-    r = s.get(base + "/camara.php", timeout=15)
-    check("el menú de cliente enseña Cámara", '<a href="/camara.php"' in r.text)
+    r = aux.get(base + "/admin/index.php", timeout=15)
+    check("el menú de administración enseña Cámara", 'href="/camara.php"' in r.text)
 
-    print("\n4. /ocr.php (lectura de la imagen)")
+    print("\n4. /ocr.php (lectura de la imagen) como administración")
+    r = aux.get(base + "/camara.php", timeout=15)
     token = csrf(r.text)
-    r = s.get(base + "/ocr.php", timeout=15)
+    r = aux.get(base + "/ocr.php", timeout=15)
     check("GET /ocr.php da 405 JSON",
           r.status_code == 405 and r.json().get("ok") is False, f"{r.status_code}")
 
-    jpg = imagen_matricula(matricula)
-    r = s.post(base + "/ocr.php", files={"foto": ("captura.jpg", jpg, "image/jpeg")}, timeout=30)
+    r = aux.post(base + "/ocr.php", files={"foto": ("captura.jpg", jpg, "image/jpeg")}, timeout=30)
     check("POST /ocr.php sin CSRF da 403 JSON",
           r.status_code == 403 and r.json().get("motivo") == "csrf", f"{r.status_code} {r.text[:120]}")
 
-    r = s.post(base + "/ocr.php",
-               data={"_csrf": token},
-               files={"foto": ("captura.jpg", b"esto no es una imagen", "image/jpeg")},
-               timeout=20)
+    r = aux.post(base + "/ocr.php", data={"_csrf": token},
+                 files={"foto": ("captura.jpg", b"esto no es una imagen", "image/jpeg")}, timeout=20)
     check("una imagen que no es imagen da 415 JSON",
           r.status_code == 415 and r.json().get("ok") is False, f"{r.status_code} {r.text[:120]}")
 
-    r = s.post(base + "/ocr.php", data={"_csrf": token},
-               files={"foto": ("vacia.jpg", b"", "image/jpeg")}, timeout=20)
+    r = aux.post(base + "/ocr.php", data={"_csrf": token},
+                 files={"foto": ("vacia.jpg", b"", "image/jpeg")}, timeout=20)
     check("un fichero vacío no se acepta",
           r.status_code == 413 and r.json().get("ok") is False, f"{r.status_code} {r.text[:120]}")
 
-    r = s.post(base + "/ocr.php", data={"_csrf": token},
-               files={"foto": ("captura.jpg", jpg, "image/jpeg")}, timeout=30)
-    datos = r.json() if r.headers.get("Content-Type", "").startswith("application/json") else {}
+    r = aux.post(base + "/ocr.php", data={"_csrf": token},
+                 files={"foto": ("captura.jpg", jpg, "image/jpeg")}, timeout=30)
+    datos = r.json() if es_json(r) else {}
     check("POST /ocr.php lee la matrícula de la imagen generada",
           r.status_code == 200 and datos.get("ok") is True and datos.get("matricula") == matricula,
           f"{r.status_code} {r.text[:200]}")
 
-    print("\n5. /api/acceso.php (entrada y salida)")
-    r = s.get(base + "/camara.php", timeout=15)
+    print("\n5. /api/acceso.php (entrada, salida y aviso al servo)")
+    r = aux.get(base + "/camara.php", timeout=15)
     token = csrf(r.text)
 
-    r = s.post(base + "/api/acceso.php",
-               data={"id_parking": 1, "matricula": matricula, "movimiento": "ENTRADA"},
-               timeout=20)
+    r = aux.post(base + "/api/acceso.php",
+                 data={"id_parking": 1, "matricula": matricula, "movimiento": "ENTRADA"},
+                 timeout=20)
     check("POST /api/acceso.php sin CSRF da 403 JSON",
           r.status_code == 403 and r.json().get("motivo") == "csrf", f"{r.status_code} {r.text[:120]}")
 
-    r = s.post(base + "/api/acceso.php",
-               data={"_csrf": token, "id_parking": 1, "matricula": matricula, "movimiento": "ENTRADA"},
-               timeout=20)
+    r = aux.post(base + "/api/acceso.php",
+                 data={"_csrf": token, "id_parking": 1, "matricula": matricula, "movimiento": "ENTRADA"},
+                 timeout=20)
     datos = r.json() if r.status_code == 200 else {}
     check("la entrada por la API se autoriza",
           datos.get("ok") is True and datos.get("movimiento") == "ENTRADA"
           and datos.get("reserva", {}).get("estado") == "EN_CURSO",
           f"{r.status_code} {r.text[:240]}")
-    check("la respuesta trae el aviso de la barrera",
-          isinstance(datos.get("barrera"), dict) and "enviada" in datos["barrera"],
-          f"{datos.get('barrera')}")
+    barrera_entrada = datos.get("barrera") or {}
+    check("la entrada avisa al puente y la orden sale hacia la barrera",
+          barrera_entrada.get("enviada") is True,
+          f"{barrera_entrada}")
 
-    r = s.post(base + "/api/acceso.php",
-               data={"_csrf": token, "id_parking": 1, "matricula": matricula, "movimiento": "SALIDA"},
-               timeout=20)
+    r = aux.post(base + "/api/acceso.php",
+                 data={"_csrf": token, "id_parking": 1, "matricula": matricula, "movimiento": "SALIDA"},
+                 timeout=20)
     datos = r.json() if r.status_code == 200 else {}
     check("la salida por la API se registra",
           datos.get("ok") is True and datos.get("reserva", {}).get("estado") == "FINALIZADA",
           f"{r.status_code} {r.text[:240]}")
+    barrera_salida = datos.get("barrera") or {}
+    check("la salida también avisa al puente y la orden sale hacia la barrera",
+          barrera_salida.get("enviada") is True, f"{barrera_salida}")
 
-    r = s.post(base + "/api/acceso.php",
-               data={"_csrf": token, "id_parking": 1, "matricula": "9999ZZZ", "movimiento": "ENTRADA"},
-               timeout=20)
+    r = aux.post(base + "/api/acceso.php",
+                 data={"_csrf": token, "id_parking": 1, "matricula": "9999ZZZ", "movimiento": "ENTRADA"},
+                 timeout=20)
     datos = r.json() if r.status_code == 200 else {}
     check("una matrícula desconocida se deniega por la API",
           datos.get("ok") is False and "no está registrada" in (datos.get("mensaje") or "").lower(),
           f"{r.status_code} {r.text[:240]}")
+    check("una matrícula denegada no avisa a la barrera",
+          not datos.get("barrera") or datos["barrera"].get("enviada") is not True,
+          f"{datos.get('barrera')}")
 
-    r = s.post(base + "/api/acceso.php",
-               data={"_csrf": token, "id_parking": 1, "matricula": matricula, "movimiento": "SALIDA"},
-               timeout=20)
+    r = aux.post(base + "/api/acceso.php",
+                 data={"_csrf": token, "id_parking": 1, "matricula": matricula, "movimiento": "SALIDA"},
+                 timeout=20)
     # La reserva ya está FINALIZADA: la API responde ok=false con el motivo, no un error de servidor.
     check("una salida sin estancia en curso se deniega con mensaje",
           r.status_code == 200 and r.json().get("ok") is False,
           f"{r.status_code} {r.text[:200]}")
 
-    print("\n6. Ámbito: otro cliente no mueve este vehículo")
-    otro = requests.Session()
-    otro.verify = False
-    r = otro.get(base + "/login.php", timeout=15)
-    r = otro.post(base + "/login.php",
-                  data={"email": "dhruva.mehta@example.com", "password": "Client1234", "_csrf": csrf(r.text)},
-                  timeout=15, allow_redirects=False)
-    check("el segundo cliente entra", r.status_code == 303)
-    r = otro.get(base + "/camara.php", timeout=15)
-    t_otro = csrf(r.text)
-    r = otro.post(base + "/api/acceso.php",
-                  data={"_csrf": t_otro, "id_parking": 1, "matricula": matricula, "movimiento": "ENTRADA"},
-                  timeout=20)
-    datos = r.json() if r.headers.get("Content-Type", "").startswith("application/json") else {}
-    check("otro cliente recibe el rechazo de ámbito",
-          r.status_code == 422 and datos.get("ok") is False
-          and "no está en tu cuenta" in (datos.get("mensaje") or "").lower(),
-          f"{r.status_code} {r.text[:200]}")
+    r = aux.post(base + "/api/acceso.php",
+                 data={"_csrf": token, "id_parking": 2, "matricula": matricula, "movimiento": "ENTRADA"},
+                 timeout=20)
+    check("el auxiliar no registra en un parking que no es el suyo (403)",
+          r.status_code == 403 and es_json(r) and r.json().get("motivo") == "sin_permiso",
+          f"{r.status_code} {r.text[:160]}")
 
-    print("\n7. Operador (solo consulta) y auxiliar de parking")
-    ope = requests.Session()
-    ope.verify = False
-    r = ope.get(base + "/admin/login.php", timeout=15)
-    r = ope.post(base + "/admin/login.php",
-                 data={"email": "operador@tarraco.local", "password": "Oper1234", "_csrf": csrf(r.text)},
-                 timeout=15, allow_redirects=False)
-    check("el operador entra", r.status_code == 303)
+    print("\n6. Operador (solo consulta) y otro administrador")
+    ope = login_admin(base, "operador@tarraco.local", "Oper1234")
     r = ope.get(base + "/camara.php", timeout=15)
     check("el operador no ve la cámara (solo consulta)",
           "Solo consulta" in r.text and "camara-video" not in r.text)
@@ -291,16 +329,10 @@ def main() -> int:
           r.status_code == 403 and r.json().get("motivo") == "sin_permiso",
           f"{r.status_code} {r.text[:120]}")
 
-    aux = requests.Session()
-    aux.verify = False
-    r = aux.get(base + "/admin/login.php", timeout=15)
-    r = aux.post(base + "/admin/login.php",
-                 data={"email": "aux.parc@tarraco.local", "password": "AuxParc1234", "_csrf": csrf(r.text)},
-                 timeout=15, allow_redirects=False)
-    check("el auxiliar entra", r.status_code == 303)
-    r = aux.get(base + "/camara.php", timeout=15)
-    check("el auxiliar ve su parking y no los demás",
-          r.status_code == 200 and "Parc Central" in r.text and "Port Esportiu" not in r.text,
+    port = login_admin(base, "admin.port@tarraco.local", "AdminPort1234")
+    r = port.get(base + "/camara.php", timeout=15)
+    check("el administrador de Port Esportiu ve solo su parking",
+          r.status_code == 200 and "Port Esportiu" in r.text and "Parc Central" not in r.text,
           r.text[:120])
 
     print(f"\nRESULTADO: {OK}/{OK + FALLOS} comprobaciones correctas.")

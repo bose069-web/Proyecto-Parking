@@ -405,19 +405,24 @@ Medido en la VM el 14/12/2026:
 ## 10. Lector de matrículas con cámara (15/12/2026)
 
 La página `camara.php` usa la webcam del dispositivo que abre la web (Chrome y
-Firefox, PC y móvil). El camino tiene dos endpoints nuevos en la aplicación y
-un servicio Python aparte en la VM. Lo que se ha cuidado:
+Firefox, PC y móvil). **Es solo para cuentas de administración** que pueden
+registrar accesos; los clientes usan el formulario de `access-control.php`. El
+camino tiene dos endpoints nuevos en la aplicación y un servicio Python aparte
+en la VM. Lo que se ha cuidado:
 
 - **Permiso de cámara limitado.** `Permissions-Policy: camera=(self)` en
   `Security::headers()`: solo la propia página puede pedirla; un iframe o un
   tercero no. Sin HTTPS el navegador no entrega la cámara (salvo `localhost`),
   y la página lo avisa antes de intentarlo.
-- **Misma autorización que el formulario.** `ocr.php` y `api/acceso.php`
-  empiezan con `Auth::checkAdmin()` o `Auth::checkAuth()` y `csrf_valido()`
-  (la misma comprobación que `verify_csrf()`, pero con respuesta JSON 403).
-  `api/acceso.php` aplica después `Auth::puedeRegistrarAcceso($idParking)` para
-  administradores y el `scope` por cliente de `AccessControl`; el `OPERADOR`
-  recibe 403 y no ve el formulario de la cámara.
+- **Solo administración.** `camara.php` empieza con `Auth::checkAdmin()`: sin
+  sesión de administración, o con una sesión de cliente, redirige a
+  `/admin/login.php`. `ocr.php` y `api/acceso.php` comprueban `Auth::admin()` y
+  responden `403 {"ok": false, "motivo": "sin_permiso"}` tanto a un anónimo
+  como a un cliente con sesión; después, `Auth::puedeRegistrarAcceso()` limita
+  cada uno a sus parkings y deja fuera al `OPERADOR` (solo consulta). El menú
+  del cliente ya no tiene *Cámara* y el botón *Leer con la cámara* de
+  `access-control.php` solo sale a administración. La prueba intenta con un
+  cliente real que su CSRF y su matrícula propia no abren la cámara.
 - **Entrada validada.** `ocr.php` solo acepta POST, exige un fichero subido
   (`is_uploaded_file`), tamaño entre 1 byte y 2 MB y un formato de imagen real
   reconocido por `getimagesize` (JPEG, PNG, WEBP o BMP); no confía en el
@@ -442,7 +447,7 @@ Medido el 15/12/2026 (VM `sprint2-ubuntu`):
 
 | Prueba | Resultado |
 |---|---|
-| `tests/prueba_camara.py --host https://127.0.0.1:9443` | **35/35**: 303/401 sin sesión, 403 sin CSRF, 405/413/415, `Permissions-Policy: camera=(self)`, CSP, ámbito entre clientes, `OPERADOR` rechazado |
+| `tests/prueba_camara.py --host https://127.0.0.1:9443` | **44/44** (15/12/2026, tarde): sin sesión y cliente rechazados (303/403), `OPERADOR` rechazado, auxiliar de Parc Central lee y registra con `barrera.enviada = true`, denegada sin aviso, ámbito en otro parking, sin CSRF 403, 405/413/415, `Permissions-Policy: camera=(self)`, CSP |
 | `tests/e2e_client.py` | **126/126** |
 | `scripts/smoke-test.sh` (con monitorización) | **26/26** |
 | `tests/check_injection.py` | sin hallazgos |

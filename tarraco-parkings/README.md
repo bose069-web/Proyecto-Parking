@@ -59,8 +59,9 @@ Si `tarraco.local` no resuelve, añade esta línea al archivo `hosts`:
 El Sprint 3 (ver `../sprint3-IOT/`) añade a esta aplicación dos cosas que el
 Sprint 2 dejaba fuera: la orden de apertura de la barrera por MQTT (a través
 del puente `pont_barrera.py`) y la lectura de la matrícula con la cámara del
-dispositivo en la página **Cámara** (`https://<servidor>/camara.php`, también
-en el menú).
+dispositivo en la página **Cámara** (`https://<servidor>/camara.php`, solo para
+cuentas de administración que pueden registrar accesos; los clientes siguen
+usando el formulario de *Control de acceso*).
 
 La cámara se pide con `getUserMedia` —así que la página tiene que ir por
 HTTPS—, el navegador recorta el recuadro que se ve sobre el vídeo y lo manda a

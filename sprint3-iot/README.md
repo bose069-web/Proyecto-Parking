@@ -94,7 +94,10 @@ bash tools/arranca_simulador.sh arranca               # sin placa: hace de ESP32
 ```
 
 La página de la cámara está en `https://<servidor>:9443/camara.php`, en el menú
-*Cámara*. El lector corre en la VM con Tesseract y Pillow
+*Cámara* de las cuentas de administración que pueden registrar accesos (los
+clientes no la tienen: usan el formulario de *Control de acceso*). Cuando la
+matrícula leída se autoriza, `AccessControl` avisa al puente y la orden llega
+por MQTT al servo (placa o simulador). El lector corre en la VM con Tesseract y Pillow
 (`sudo apt-get install -y tesseract-ocr python3-pil`) y se arranca con
 `bash tools/arranca_ocr.sh arranca`; la aplicación lo llama por
 `OCR_URL=http://host.docker.internal:8098/lee` con el token `OCR_TOKEN` que
@@ -126,10 +129,12 @@ ficheros; para la demo se pone `True`.
 6. **Abrir la placa en Viper IDE** (T05) y comprobar el LED con
    `esp32/prueba_led.py`. El paquete y la guía están en `esp32/viper/`; la
    placa lleva MicroPython 1.29.0 desde el 11/12/2026.
-7. **Con cámara**: entrar en `https://<servidor>:9443/camara.php` desde Chrome o
+7. **Con cámara**: con una cuenta de administración que pueda registrar
+   accesos, entrar en `https://<servidor>:9443/camara.php` desde Chrome o
    Firefox (PC o móvil), aceptar el permiso de la cámara y poner la matrícula
-   dentro del recuadro. La página lee la matrícula, la comprueba y registra la
-   entrada o la salida igual que el formulario. Detalle en `DEMO.md`.
+   dentro del recuadro. La página lee la matrícula, la comprueba, registra la
+   entrada o la salida igual que el formulario y envía la orden al servo.
+   Detalle en `DEMO.md`.
 
 ## El SIEM y la memoria
 

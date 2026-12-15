@@ -132,16 +132,22 @@ python3 tools/prueba_cliente.py --minutos 180 --espera deniega
 
 ### Caso 1.b · La misma entrada con la cámara del navegador (15/12/2026)
 
+**La cámara es solo de administración.** El cliente prepara la reserva como en
+el caso 1 (su cuenta no tiene cámara ni le sale en el menú). Después entra una
+cuenta de administración que pueda registrar accesos en ese parking:
+`aux.parc@tarraco.local` / `AuxParc1234` (auxiliar de Parc Central) o
+`admin@tarraco.local` / `Admin1234`, por `https://192.168.98.16:9443/admin/login.php`.
 Con el servicio OCR arrancado (`bash tools/arranca_ocr.sh estat` en la VM), en
 cualquier portátil o móvil que lea `https://192.168.98.16:9443`:
 
-1. Entrar como cliente, hacer la reserva como en el caso 1 y abrir
-   **Cámara** en el menú (también está el botón **Leer con la cámara** en
-   *Control de acceso*). El selector propone el parking de la reserva.
-2. Dejar **Entrada** marcado y pulsar **Activar cámara**. El navegador pide
-   permiso la primera vez (en el móvil, pulsa el icono de la cámara junto a la
-   dirección si no salta solo). En móvil se elige la cámara trasera; si el
-   dispositivo tiene varias, aparece **Cambiar cámara**.
+1. Abrir **Cámara** en el menú de administración (también está el botón
+   **Leer con la cámara** en *Control de acceso*). El selector propone el
+   parking del ámbito de la cuenta: `aux.parc` solo ve **Parc Central**.
+2. Elegir el parking de la reserva (Parc Central, parking 1, es donde escucha
+   el simulador), dejar **Entrada** marcado y pulsar **Activar cámara**. El
+   navegador pide permiso la primera vez (en el móvil, pulsa el icono de la
+   cámara junto a la dirección si no salta solo). En móvil se elige la cámara
+   trasera; si el dispositivo tiene varias, aparece **Cambiar cámara**.
 3. Poner la matrícula **dentro del recuadro** que se dibuja sobre el vídeo,
    recta y con buena luz. El estado va diciendo «Buscando una matrícula…»,
    «Posible matrícula: 4821KJM…» y, cuando la lee dos veces, «acceso
@@ -152,12 +158,16 @@ cualquier portátil o móvil que lea `https://192.168.98.16:9443`:
    matrícula** (o **Nueva lectura**) y volver a enseñar la matrícula. El
    resultado dice «Salida registrada» y la reserva queda **Finalizada**.
 
-Qué contar mientras se hace: la cámara solo sirve para capturar el recorte del
-recuadro y mandarlo a la aplicación por HTTPS; el lector sigue siendo el mismo
-(`matriculas/lee_matricula.py`, Pillow y Tesseract); la decisión y la orden a la
-barrera las toma `AccessControl` como en el formulario; la matrícula se da por
-buena cuando sale dos veces en 5 s; no se guarda ninguna foto. El permiso de
-cámara está limitado a la propia página (`Permissions-Policy: camera=(self)`).
+Qué contar mientras se hace: la cámara es una herramienta del operador, no del
+cliente —un cliente que llame a la cámara o a sus endpoints recibe 403, y el
+`OPERADOR` (solo consulta) tampoco la tiene—; solo sirve para capturar el
+recorte del recuadro y mandarlo a la aplicación por HTTPS; el lector sigue
+siendo el mismo (`matriculas/lee_matricula.py`, Pillow y Tesseract); cuando la
+matrícula leída se autoriza, `AccessControl` llama al puente (`/obre`), este
+publica en `tarraco/barrera/1/obre` y el servo del ESP32 —o el simulador— abre
+y cierra; la matrícula se da por buena cuando sale dos veces en 5 s; no se
+guarda ninguna foto. El permiso de cámara está limitado a la propia página
+(`Permissions-Policy: camera=(self)`).
 
 Notas de uso:
 

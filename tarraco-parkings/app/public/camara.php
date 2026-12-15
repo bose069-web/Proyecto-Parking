@@ -4,6 +4,11 @@ declare(strict_types=1);
 /**
  * Lector de matrículas con la cámara del dispositivo.
  *
+ * Herramienta de administración, no de cliente: la cámara solo la usan las
+ * cuentas de administración que pueden registrar accesos (SUPERADMIN, ADMIN,
+ * ADMIN_PARKING y AUXILIAR_PARKING con su parking asignado). Un cliente sigue
+ * usando el formulario de access-control.php para sus propios vehículos.
+ *
  * El navegador pide permiso para usar la webcam, recorta el recuadro central
  * de la imagen y lo manda a /ocr.php. Cuando la misma matrícula sale dos veces
  * (dos capturas seguidas), /api/acceso.php registra la entrada o la salida
@@ -16,29 +21,19 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../src/bootstrap.php';
 
-if (Auth::admin() !== null) {
-    Auth::checkAdmin();
-} else {
-    Auth::checkAuth();
-}
+// Solo administración. Sin sesión de administración (o con una sesión de
+// cliente) redirige al login de administración; una cuenta desactivada pierde
+// la sesión aquí mismo.
+Auth::checkAdmin();
 
 $parkings = Parking::allActive();
-if (Auth::admin() !== null) {
-    // Solo los parkings en los que este rol puede registrar accesos.
-    $parkings = array_values(array_filter(
-        $parkings,
-        static fn (array $p): bool => Auth::puedeRegistrarAcceso((int) $p['id_parking'])
-    ));
-}
+// Solo los parkings en los que este rol puede registrar accesos.
+$parkings = array_values(array_filter(
+    $parkings,
+    static fn (array $p): bool => Auth::puedeRegistrarAcceso((int) $p['id_parking'])
+));
 
 $idParking = (int) ($_GET['parking'] ?? 0);
-if ($idParking <= 0 && Auth::admin() === null) {
-    // Si el cliente tiene una reserva en vigor, se propone su parking.
-    $proxima = Reservation::proxima((int) Auth::idCliente());
-    if ($proxima !== null) {
-        $idParking = (int) $proxima['id_parking'];
-    }
-}
 $idsParkings = array_map('intval', array_column($parkings, 'id_parking'));
 if (!in_array($idParking, $idsParkings, true)) {
     $idParking = (int) ($parkings[0]['id_parking'] ?? 0);
@@ -46,7 +41,7 @@ if (!in_array($idParking, $idsParkings, true)) {
 
 $puedeRegistrar = $parkings !== [];
 
-render_header('Lector de matrículas', 'camara', Auth::admin() !== null);
+render_header('Lector de matrículas', 'camara', true);
 ?>
 
 <div class="page-head">
@@ -70,14 +65,12 @@ render_header('Lector de matrículas', 'camara', Auth::admin() !== null);
 <?php if (!$puedeRegistrar): ?>
     <div class="card">
         <div class="note">
-            <?php if (Auth::admin() !== null && Auth::rol() === 'OPERADOR'): ?>
+            <?php if (Auth::rol() === 'OPERADOR'): ?>
                 <strong>Solo consulta.</strong> Tu rol permite ver el historial de accesos,
-                pero no registrar entradas ni salidas.
-            <?php elseif (Auth::admin() !== null): ?>
+                pero no registrar entradas ni salidas ni usar la cámara.
+            <?php else: ?>
                 <strong>Sin parkings asignados.</strong> Tu cuenta no tiene ningún parking
                 donde pueda registrar accesos; pide a un administrador global que te asigne uno.
-            <?php else: ?>
-                <strong>Sin parkings activos.</strong> No hay ningún parking disponible ahora mismo.
             <?php endif; ?>
         </div>
     </div>

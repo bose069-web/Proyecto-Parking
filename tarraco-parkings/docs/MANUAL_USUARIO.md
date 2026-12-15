@@ -168,15 +168,19 @@ de gracia son 105 minutos, es decir, 2 horas de exceso. A 1,20 €/h se cobran
 Cada intento, autorizado o no, queda registrado con su motivo. Si la matrícula
 no existe, también.
 
-**También con la cámara (Sprint 3).** En el menú **Cámara** (o con el botón
-**Leer con la cámara** de *Control de acceso*) la matrícula se puede leer con
-la cámara del dispositivo, sin teclearla. Elige el parking y si es **Entrada**
-o **Salida**, pulsa **Activar cámara** y acepta el permiso del navegador; pon la
+**La cámara es solo para administración (Sprint 3).** Las cuentas de
+administración que pueden registrar accesos (superadministrador, administrador,
+administrador de parking y auxiliar de parking) tienen en su menú **Cámara**, y
+en *Control de acceso* el botón **Leer con la cámara**. Lee la matrícula con la
+cámara del dispositivo sin teclearla: elige el parking y si es **Entrada** o
+**Salida**, pulsa **Activar cámara** y acepta el permiso del navegador; pon la
 matrícula dentro del recuadro que se ve sobre el vídeo, recta y con buena luz.
 Cuando la aplicación lee la misma matrícula dos veces, registra el movimiento y
-muestra el resultado igual que el formulario. Funciona en Chrome y Firefox de
-PC y de móvil, siempre por HTTPS. La cámara se apaga con **Apagar cámara** o al
-salir de la página, y no se guarda ninguna foto.
+muestra el resultado igual que el formulario; si se autoriza, se envía la orden
+de apertura a la barrera (el servo). Funciona en Chrome y Firefox de PC y de
+móvil, siempre por HTTPS. La cámara se apaga con **Apagar cámara** o al salir
+de la página, y no se guarda ninguna foto. Los clientes no tienen cámara: usan
+este mismo formulario de *Control de acceso* para sus vehículos.
 
 ### 3.6 Mi perfil
 
