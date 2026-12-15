@@ -32,7 +32,10 @@ final class Security
         header('X-Frame-Options: SAMEORIGIN');
         header('Referrer-Policy: strict-origin-when-cross-origin');
         header('Cross-Origin-Opener-Policy: same-origin');
-        header('Permissions-Policy: geolocation=(), camera=(), microphone=(), payment=()');
+        // La cámara se permite solo a la propia página (camera=(self)): es la
+        // que usa el lector de matrículas (camara.php). Micrófono, geolocalización
+        // y pago siguen cerrados.
+        header('Permissions-Policy: geolocation=(), camera=(self), microphone=(), payment=()');
 
         // Todo el JavaScript vive en /js/app.js y todo el CSS en /css/, así
         // que los scripts no necesitan 'unsafe-inline'. Los estilos sí: hay

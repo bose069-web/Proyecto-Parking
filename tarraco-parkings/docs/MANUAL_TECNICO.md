@@ -125,8 +125,13 @@ script dice qué bloque.
 | `PMA_PORT` | `8080` | Puerto de phpMyAdmin |
 | `GRAFANA_USER` | `admin` | Usuario de Grafana |
 | `GRAFANA_PASSWORD` | `admin` | Contraseña de Grafana |
+| `PONT_URL` | vacío | URL del puente HTTP→MQTT del Sprint 3 (`http://host.docker.internal:8099/obre`). Vacío = no se avisa a la barrera |
+| `PONT_TOKEN` | vacío | Secreto compartido con el puente (`X-Tarraco-Token`) |
+| `OCR_URL` | vacío | URL del servicio de lectura de matrículas (`http://host.docker.internal:8098/lee`). Vacío = la cámara se ve pero no lee |
+| `OCR_TOKEN` | vacío | Secreto compartido con el servicio OCR (`X-Tarraco-Token`) |
 
-`.env` está en `.gitignore`. No se versiona.
+`.env` está en `.gitignore`. No se versiona. Las cuatro últimas son del Sprint 3;
+el detalle de los servicios está en `../sprint3-IOT/docs/DOCUMENTACION-TECNICA.md`.
 
 ---
 
@@ -465,6 +470,10 @@ vehículo y su parking, con datos distintos en cada pasada.
   la misma. Fijarla a `+01:00` desincronizaba una hora la base de datos de la
   aplicación entre marzo y octubre. Las comprobaciones de negocio usan `NOW()`
   de la base de datos, no el reloj de PHP.
+- La página de la cámara (Sprint 3) necesita HTTPS y el permiso del navegador
+  para usar la webcam. El lector está probado con letra impresa o de rotulador
+  grueso; la letra manuscrita no está garantizada. Si `OCR_URL` está vacía o el
+  servicio OCR no responde, el control de acceso manual sigue funcionando.
 
 ---
 
@@ -472,50 +481,56 @@ vehículo y su parking, con datos distintos en cada pasada.
 
 El enunciado pide la documentación técnica «con las tecnologías utilizadas y el código». Las
 tecnologías están en los apartados 1 a 7; el código completo va en el ZIP, y aquí se dice dónde
-está cada cosa y qué hace. Son **37 archivos PHP y 5.910 líneas** contadas con `wc -l` sobre
-`app/`, sin las pruebas.
+está cada cosa y qué hace. Son **43 archivos PHP y 8.399 líneas** contadas con `wc -l` sobre
+`app/` (recuento del 15/12/2026), sin las pruebas.
 
 | Grupo | Archivos | Líneas | Qué contiene |
 |---|---|---|---|
-| `app/src/` | 12 | 3.175 | Clases de dominio y arranque |
-| `app/public/` | 14 | 1.574 | Páginas y puntos de entrada del cliente |
-| `app/public/admin/` | 6 | 1.007 | Panel de administración |
-| `app/config/` | 2 | 48 | Conexión y parámetros |
-| `app/templates/` | 3 | 106 | Cabecera, navegación y pie |
+| `app/src/` | 14 | 4.622 | Clases de dominio y arranque |
+| `app/public/` | 16 | 2.091 | Páginas y puntos de entrada del cliente |
+| `app/public/api/` | 1 | 108 | Endpoint JSON de entrada/salida para la cámara |
+| `app/public/admin/` | 7 | 1.398 | Panel de administración |
+| `app/config/` | 2 | 62 | Conexión y parámetros |
+| `app/templates/` | 3 | 118 | Cabecera, navegación y pie |
 
 ### 12.1 Clases de dominio (`app/src/`)
 
 | Archivo | Líneas | Responsabilidad |
 |---|---|---|
-| `bootstrap.php` | 227 | Autocargador, sesión, cabeceras de seguridad y ayudas: `e()`, `money()`, `fecha()`, `csrf_token()`, `verify_csrf()`, `plural()`, `etiqueta_estado()` |
+| `bootstrap.php` | 269 | Autocargador, sesión, cabeceras de seguridad y ayudas: `e()`, `money()`, `fecha()`, `csrf_token()`, `csrf_valido()`, `verify_csrf()`, `json_response()`, `plural()`, `etiqueta_estado()` |
 | `Database.php` | 67 | Singleton PDO con sentencias preparadas reales y `transaction()`; `now()` lee el reloj de MariaDB |
-| `Auth.php` | 198 | Entrada de cliente y de administrador, `checkAuth()`, `checkAdmin()`, `requireRole()`, cierre de sesión y rehash de contraseñas |
-| `User.php` | 214 | Registro del cliente con su método de pago en la misma transacción, perfil y cambio de contraseña |
-| `Vehicle.php` | 167 | Alta, edición y baja lógica de vehículos; matrícula única y baja bloqueada si hay reservas vivas |
-| `Parking.php` | 490 | Parkings, plazas y tarifas con vigencia; `plazaDisponible()` busca con `NOT EXISTS` y `FOR UPDATE`; `create()` genera plazas y tarifa |
-| `Reservation.php` | 629 | Crear, modificar y cancelar; importes congelados, comprobación de solape por vehículo, condiciones aceptadas y cierre de caducadas |
+| `Auth.php` | 426 | Entrada de cliente y de administrador, `checkAuth()`, `checkAdmin()`, `requireRole()`, `puedeRegistrarAcceso()`, `puedeRegistrarAlgunAcceso()`, cierre de sesión y rehash de contraseñas |
+| `Security.php` | 261 | Cabeceras de seguridad (CSP, HSTS, `Permissions-Policy` con `camera=(self)`), política de contraseñas y límite de intentos |
+| `User.php` | 224 | Registro del cliente con su método de pago en la misma transacción, perfil y cambio de contraseña |
+| `Vehicle.php` | 169 | Alta, edición y baja lógica de vehículos; matrícula única y baja bloqueada si hay reservas vivas |
+| `Parking.php` | 751 | Parkings, plazas, horario semanal y tarifas con vigencia; `plazaDisponible()` busca con `NOT EXISTS` y `FOR UPDATE`; `create()` genera plazas y tarifa |
+| `Reservation.php` | 711 | Crear, modificar y cancelar; importes congelados, comprobación de solape por vehículo, condiciones aceptadas y cierre de caducadas |
 | `Payment.php` | 164 | `horasFacturables()`, `calcular()` (base + 10 %), `exceso()`, `registrar()` y consultas de cobros |
-| `AccessControl.php` | 439 | Entrada y salida por matrícula, márgenes, detección de exceso, motivos de denegación e historial |
-| `Audit.php` | 81 | Escritura y lectura de `REGISTRO_AUDITORIA`, con valores anteriores y nuevos |
-| `Metrics.php` | 138 | Contadores HTTP con `flock` y exposición en formato Prometheus |
-| `Pdf.php` | 361 | Generador de PDF propio: Helvetica, WinAnsi, anchuras reales, saltos de página y numeración |
+| `AccessControl.php` | 610 | Entrada y salida por matrícula, márgenes, detección de exceso, motivos de denegación, historial y aviso al puente de la barrera |
+| `Audit.php` | 114 | Escritura y lectura de `REGISTRO_AUDITORIA`, con valores anteriores y nuevos |
+| `Metrics.php` | 158 | Contadores HTTP con `flock` y exposición en formato Prometheus |
+| `Pdf.php` | 369 | Generador de PDF propio: Helvetica, WinAnsi, anchuras reales, saltos de página y numeración |
+| `Administrator.php` | 329 | Cuentas de administración: alta, edición, activación y asignación de parkings (Sprint 3) |
 
 ### 12.2 Páginas del cliente (`app/public/`)
 
 | Archivo | Líneas | Qué hace |
 |---|---|---|
 | `index.php` | 110 | Portada pública con los parkings, sus horarios y plazas libres |
-| `login.php` | 81 | Entrada de cliente |
+| `login.php` | 88 | Entrada de cliente |
 | `register.php` | 120 | Alta de cliente; crea también el método de pago simulado |
 | `logout.php` | 12 | Cierre de sesión |
-| `dashboard.php` | 110 | Panel del cliente: reservas activas, vehículos y próxima reserva |
+| `dashboard.php` | 118 | Panel del cliente: reservas activas, vehículos y próxima reserva |
 | `profile.php` | 156 | Datos personales, contraseña y método de pago |
 | `vehicles.php` | 155 | Alta, edición y baja de vehículos |
-| `reservation.php` | 250 | Formulario de reserva, comprobación de condiciones y creación |
-| `quote.php` | 66 | Cálculo del precio en vivo; responde JSON al `fetch` del formulario |
-| `my-reservations.php` | 116 | Historial con estados y cancelación |
+| `reservation.php` | 289 | Formulario de reserva, comprobación de condiciones y creación |
+| `quote.php` | 71 | Cálculo del precio en vivo; responde JSON al `fetch` del formulario |
+| `my-reservations.php` | 123 | Historial con estados y cancelación |
 | `reservation-pdf.php` | 147 | Resguardo PDF, solo para su dueño o un administrador |
-| `access-control.php` | 173 | Simulador de entrada y salida por matrícula |
+| `access-control.php` | 261 | Control de entrada y salida por matrícula, con enlace al lector de la cámara |
+| `camara.php` | 159 | Lector de matrículas con la cámara del dispositivo (Sprint 3) |
+| `ocr.php` | 204 | Endpoint JSON: recibe el recorte, valida sesión, CSRF y formato, y llama al servicio OCR |
+| `api/acceso.php` | 108 | Endpoint JSON de entrada/salida para la cámara: misma decisión que `access-control.php` |
 | `condiciones.php` | 69 | Texto de las condiciones de la reserva |
 | `metrics.php` | 9 | Punto de exposición de métricas para Prometheus |
 
@@ -523,20 +538,23 @@ está cada cosa y qué hace. Son **37 archivos PHP y 5.910 líneas** contadas co
 
 | Archivo | Líneas | Qué hace |
 |---|---|---|
-| `login.php` | 69 | Entrada de administración, separada de la del cliente |
-| `index.php` | 159 | Indicadores del día y accesos a las demás pantallas |
-| `reservations.php` | 211 | Listar, filtrar, editar fechas y plaza, y cancelar; nunca borrar |
-| `parkings.php` | 309 | Parkings, plazas (retirar y reponer) y tarifas con vigencia |
-| `users.php` | 126 | Clientes: búsqueda, alta lógica y activación o baja |
-| `audit.php` | 133 | Últimas cien acciones, con filtros y detalle |
+| `login.php` | 76 | Entrada de administración, separada de la del cliente |
+| `index.php` | 178 | Indicadores del día y accesos a las demás pantallas |
+| `reservations.php` | 261 | Listar, filtrar, editar fechas y plaza, y cancelar; nunca borrar |
+| `parkings.php` | 403 | Parkings, plazas (retirar y reponer), horario semanal y tarifas con vigencia |
+| `users.php` | 129 | Clientes: búsqueda, alta lógica y activación o baja |
+| `audit.php` | 143 | Últimas cien acciones, con filtros y detalle |
+| `admins.php` | 208 | Cuentas de administración y parkings asignados; solo `SUPERADMIN` |
 
 ### 12.4 Configuración y plantillas
 
 `config/config.php` guarda los parámetros de la aplicación, incluidos los tres valores de
-`business` que leen `AccessControl`, `Parking` y `Reservation`. `config/database.php` construye la
+`business` que leen `AccessControl`, `Parking` y `Reservation`, la configuración de `mqtt`
+(puente) y la de `ocr` (lector de la cámara). `config/database.php` construye la
 conexión desde las variables de entorno. `templates/header.php`, `nav.php` y `footer.php` son el
 marco común de todas las páginas; ninguna vista escribe SQL: valida la entrada, llama a una clase
-de `src/` y pinta.
+de `src/` y pinta. `app/public/js/app.js` tiene el comportamiento general y
+`app/public/js/camara.js` el de la página de la cámara.
 
 ### 12.5 Pruebas y herramientas
 
@@ -544,16 +562,17 @@ de `src/` y pinta.
 |---|---|
 | `tests/pricing_test.php` | 22 comprobaciones del cálculo y del exceso, sin base de datos |
 | `tests/check_schema.py` | 13 tablas, 17 claves foráneas y las filas de semilla de `db/init.sql` |
-| `tests/check_injection.py` | 40 PHP: sin funciones peligrosas, sin SQL concatenado con la petición, sin salida de superglobales sin escapar y `.htaccess` restrictivo |
+| `tests/check_injection.py` | PHP de la app: sin funciones peligrosas, sin SQL concatenado con la petición, sin salida de superglobales sin escapar y `.htaccess` restrictivo |
 | `tests/check_sql_params.php` | 120 consultas: cada marcador con nombre tiene su parámetro |
-| `tests/check_links.py` | 102 referencias internas de la aplicación y la documentación |
+| `tests/check_links.py` | 107 referencias internas de la aplicación y la documentación |
 | `tests/e2e_client.py` | 126 comprobaciones de extremo a extremo contra la aplicación en marcha |
+| `tests/prueba_camara.py` | 35 comprobaciones de `/camara.php`, `/ocr.php` y `/api/acceso.php` contra la aplicación y el servicio OCR en marcha |
 | `tools/empaqueta.py` | El ZIP de entrega, con la raíz y las exclusiones correctas |
 | `tools/gen-modelo.mjs` | Los diagramas E/R en SVG y `.dot` |
 | `tools/gen-presentacion.py` | Las 18 diapositivas y su PDF |
 | `tools/publica-documento.py` | El documento de presentación, con el índice numerado |
 | `tools/gen-video.mjs`, `tools/montar-video.mjs` | La grabación y el montaje del vídeo |
-| `tools/verifica-sintaxis.py` | La estructura de los 39 archivos PHP cuando no hay intérprete |
+| `tools/verifica-sintaxis.py` | La estructura de los 45 archivos PHP cuando no hay intérprete |
 
 ### 12.6 De la petición a la base de datos
 
@@ -585,6 +604,7 @@ falla, no queda nada a medias.
 | Reserva | `app/public/reservation.php`, `app/src/Reservation.php` |
 | Gestión y roles | `app/public/admin/*.php`, `Auth::requireRole()` |
 | Control de acceso | `app/public/access-control.php`, `app/src/AccessControl.php` |
+| Lector de matrículas con cámara (Sprint 3) | `app/public/camara.php`, `app/public/js/camara.js`, `app/public/ocr.php`, `app/public/api/acceso.php`, `../sprint3-IOT/ocr/servidor_ocr.py` |
 | Resguardo PDF | `app/public/reservation-pdf.php`, `app/src/Pdf.php` |
 | Condiciones aceptadas | `app/public/condiciones.php`, `Reservation::crear()` |
 | Auditoría | `app/public/admin/audit.php`, `app/src/Audit.php` |

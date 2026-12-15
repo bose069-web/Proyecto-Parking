@@ -30,4 +30,11 @@ return [
         'puente_url'   => getenv('PONT_URL') ?: '',
         'puente_token' => getenv('PONT_TOKEN') ?: '',
     ],
+    // Servicio de lectura de matrículas del Sprint 3 (la cámara de la web).
+    // Si `url` está vacía, la página de la cámara se ve pero no puede leer:
+    // el control de acceso manual sigue funcionando como siempre.
+    'ocr' => [
+        'url'   => getenv('OCR_URL') ?: '',
+        'token' => getenv('OCR_TOKEN') ?: '',
+    ],
 ];

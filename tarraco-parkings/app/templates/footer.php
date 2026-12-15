@@ -14,5 +14,8 @@
 </footer>
 
 <script src="/js/app.js" defer></script>
+<?php foreach ($scripts as $script): ?>
+    <script src="<?= e($script) ?>" defer></script>
+<?php endforeach; ?>
 </body>
 </html>

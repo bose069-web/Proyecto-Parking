@@ -261,6 +261,13 @@ p { margin: 0 0 .9rem; }
 .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
+/* Una tabla con min-width 640 dentro de una tarjeta que es hija de una rejilla
+   (grid o detail-grid) ensanchaba la columna hasta 640 px: la tarjeta se salía
+   de la pantalla en móvil. Con min-width: 0 en el hijo, la rejilla encoge y es
+   el .table-wrap quien se desplaza por dentro. */
+.grid > *, .detail-grid > *, .form-grid > * { min-width: 0; }
+.field, .field input, .field select, .field textarea { min-width: 0; max-width: 100%; }
+
 .stat {
     background: var(--surface);
     border: 1px solid var(--line);
@@ -481,14 +488,14 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
 @media (max-width: 900px) {
     .hero { grid-template-columns: 1fr; padding: 1.8rem; }
     .grid-3, .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .detail-grid { grid-template-columns: 1fr; }
+    .detail-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 640px) {
     .header-inner { gap: .6rem; padding-top: .6rem; padding-bottom: .6rem; }
     .site-nav { width: 100%; margin-left: 0; }
     .nav-user { border-left: 0; padding-left: 0; margin-left: 0; width: 100%; }
-    .grid-2, .grid-3, .grid-4, .form-grid { grid-template-columns: 1fr; }
+    .grid-2, .grid-3, .grid-4, .form-grid { grid-template-columns: minmax(0, 1fr); }
     .dl > div { grid-template-columns: 1fr; gap: .1rem; }
     .hero h1 { font-size: 1.6rem; }
     .page-head { align-items: flex-start; }
@@ -589,3 +596,179 @@ table.data.compacta td:last-child { padding-right: .35rem; }
    su contenido en vez de repartirse con las demás. */
 table.data.compacta th:last-child,
 table.data.compacta td:last-child { width: 1%; white-space: nowrap; }
+
+/* -----------------------------------------------------------------------
+   Lector de matrículas con la cámara (Sprint 3)
+   ----------------------------------------------------------------------- */
+
+/* `hidden` tiene que ganar siempre: si una clase pone display:flex o block,
+   el atributo deja de ocultar el elemento (el vídeo, el recuadro, los botones). */
+[hidden] { display: none !important; }
+
+.page-head-actions {
+    display: flex;
+    gap: .6rem;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.camara-config { margin-bottom: .2rem; }
+
+fieldset.field {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+}
+fieldset.field > legend {
+    padding: 0;
+    margin-bottom: .3rem;
+    font-size: .85rem;
+    font-weight: 600;
+    color: #2b3d4b;
+}
+
+.segmented {
+    display: flex;
+    gap: .3rem;
+    padding: .25rem;
+    background: #eef3f7;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+}
+.segmented-opt { position: relative; flex: 1 1 0; min-width: 0; }
+.segmented-opt input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    margin: 0;
+}
+.segmented-opt span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: .45rem .7rem;
+    border-radius: 8px;
+    font-size: .92rem;
+    font-weight: 600;
+    color: #2b3d4b;
+    text-align: center;
+    cursor: pointer;
+}
+.segmented-opt span:hover { background: #e2ecf4; }
+.segmented-opt input:checked + span { background: var(--brand); color: #fff; }
+.segmented-opt input:checked + span:hover { background: var(--brand-dark); }
+.segmented-opt input:focus-visible + span {
+    outline: 3px solid var(--brand);
+    outline-offset: 2px;
+}
+
+.camara-wrap {
+    position: relative;
+    margin-top: 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: #0b1a24;
+}
+.camara-video {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-width: 100%;
+    background: #000;
+}
+.camara-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .25rem;
+    min-height: 220px;
+    padding: 2rem 1.25rem;
+    text-align: center;
+    color: #cfe0ea;
+}
+.camara-placeholder-titulo { margin: 0; font-weight: 700; color: #fff; }
+.camara-placeholder .hint { color: #a9c0ce; margin: 0; }
+
+/* El recuadro donde tiene que caer la matrícula. El box-shadow enorme oscurece
+   lo que queda fuera y el overflow del contenedor lo recorta. */
+.camara-guia {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 86%;
+    aspect-ratio: 4.4 / 1;
+    transform: translate(-50%, -50%);
+    border: 3px dashed #fff;
+    border-radius: 10px;
+    box-shadow: 0 0 0 9999px rgba(4, 16, 24, .48);
+    pointer-events: none;
+}
+
+.camara-estado {
+    margin: .85rem 0 0;
+    font-size: .92rem;
+    font-weight: 600;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+}
+.camara-estado-info { color: var(--brand); }
+.camara-estado-ok { color: var(--ok); }
+.camara-estado-error { color: var(--danger); }
+.camara-estado-apagada { color: var(--muted); }
+
+.camara-acciones { margin-top: .85rem; }
+.camara-acciones .btn { min-height: 44px; }
+.camara-ayuda { margin: .9rem 0 0; }
+
+.camara-placa {
+    margin: 0 0 .9rem;
+    padding: .5rem .6rem;
+    border: 2px solid var(--ink);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--ink);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: clamp(1.6rem, 7vw, 2.2rem);
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-align: center;
+    line-height: 1.2;
+}
+.camara-resultado .alert { margin-bottom: .8rem; overflow-wrap: anywhere; }
+.camara-resultado .note { margin-bottom: .8rem; }
+.camara-datos { margin-top: .8rem; }
+.camara-datos dd.mono { font-size: .95em; }
+.camara-exceso { margin-top: .9rem; }
+.camara-resultado .btn-block { margin-top: 1rem; }
+.camara-escaneando { padding: 1.6rem 1rem; }
+.camara-nota { margin-top: 1.2rem; }
+
+/* -----------------------------------------------------------------------
+   Pantallas estrechas: remates de móvil para toda la aplicación
+   ----------------------------------------------------------------------- */
+@media (max-width: 640px) {
+    .container { padding: 0 1rem; }
+    .main { padding-top: 1.4rem; padding-bottom: 2rem; }
+    .card { padding: 1.05rem; }
+    .hero { padding: 1.4rem; }
+    /* La cabecera pegada con el menú en varias líneas se comía media pantalla. */
+    .site-header { position: static; }
+    .site-nav { gap: .2rem; }
+    .site-nav > a { padding: .5rem .6rem; }
+    .page-head { margin-bottom: 1.1rem; }
+    .form-actions .btn { flex: 1 1 auto; }
+    .table-wrap { -webkit-overflow-scrolling: touch; }
+    .camara-acciones .btn { flex: 1 1 100%; }
+    .camara-datos > div { grid-template-columns: 1fr; gap: .1rem; }
+}
+
+@media (max-width: 420px) {
+    .camara-wrap { margin-left: -0.25rem; margin-right: -0.25rem; }
+    .camara-guia { width: 90%; }
+    h1 { font-size: 1.55rem; }
+}

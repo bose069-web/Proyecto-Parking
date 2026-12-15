@@ -155,36 +155,62 @@ function csrf_field(): string
     return '<input type="hidden" name="_csrf" value="' . e(csrf_token()) . '">';
 }
 
+/**
+ * Comprueba el token CSRF del POST. Si no vale, deja el evento en el log de
+ * seguridad y devuelve false: el llamante decide si responde HTML o JSON.
+ */
+function csrf_valido(): bool
+{
+    $token = $_POST['_csrf'] ?? '';
+    if (is_string($token) && hash_equals(csrf_token(), $token)) {
+        return true;
+    }
+
+    Security::evento('csrf_invalido', [
+        'ip'      => Security::ipCliente(),
+        'ruta'    => $_SERVER['SCRIPT_NAME'] ?? '',
+        'metodo'  => $_SERVER['REQUEST_METHOD'] ?? '',
+        'agente'  => mb_substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 80),
+        'presente' => $token === '' ? 'no' : 'si',
+    ], 8);
+
+    return false;
+}
+
 /** Corta la petición si el token no es válido. */
 function verify_csrf(): void
 {
-    $token = $_POST['_csrf'] ?? '';
-    if (!is_string($token) || !hash_equals(csrf_token(), $token)) {
-        Security::evento('csrf_invalido', [
-            'ip'      => Security::ipCliente(),
-            'ruta'    => $_SERVER['SCRIPT_NAME'] ?? '',
-            'metodo'  => $_SERVER['REQUEST_METHOD'] ?? '',
-            'agente'  => mb_substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 80),
-            'presente' => $token === '' ? 'no' : 'si',
-        ], 8);
-        // 403 y no 419: 419 no es un código estándar y Apache lo convierte en
-        // un 500, que además ensucia las métricas y confunde un rechazo de
-        // seguridad con un fallo del servidor.
-        http_response_code(403);
-        // Una página de verdad, no un `exit` con texto plano: así el usuario
-        // no se queda con una pantalla en blanco sin forma de volver.
-        render_header('La sesión ha caducado', '', Auth::admin() !== null);
-        echo '<div class="card" style="max-width: 560px; margin: 2rem auto;">'
-            . '<h1>La sesión ha caducado</h1>'
-            . '<p class="parking-meta">El formulario llevaba demasiado tiempo abierto o se ha '
-            . 'abierto en otra pestaña. No se ha guardado nada.</p>'
-            . '<div class="form-actions">'
-            . '<a class="btn btn-primary" href="/login.php">Volver a entrar</a>'
-            . '<a class="btn btn-ghost" href="/index.php">Ir al inicio</a>'
-            . '</div></div>';
-        render_footer();
-        exit;
+    if (csrf_valido()) {
+        return;
     }
+
+    // 403 y no 419: 419 no es un código estándar y Apache lo convierte en
+    // un 500, que además ensucia las métricas y confunde un rechazo de
+    // seguridad con un fallo del servidor.
+    http_response_code(403);
+    // Una página de verdad, no un `exit` con texto plano: así el usuario
+    // no se queda con una pantalla en blanco sin forma de volver.
+    render_header('La sesión ha caducado', '', Auth::admin() !== null);
+    echo '<div class="card" style="max-width: 560px; margin: 2rem auto;">'
+        . '<h1>La sesión ha caducado</h1>'
+        . '<p class="parking-meta">El formulario llevaba demasiado tiempo abierto o se ha '
+        . 'abierto en otra pestaña. No se ha guardado nada.</p>'
+        . '<div class="form-actions">'
+        . '<a class="btn btn-primary" href="/login.php">Volver a entrar</a>'
+        . '<a class="btn btn-ghost" href="/index.php">Ir al inicio</a>'
+        . '</div></div>';
+    render_footer();
+    exit;
+}
+
+/** Respuesta JSON para los endpoints que usa el JavaScript (cámara). */
+function json_response(array $datos, int $status = 200): never
+{
+    http_response_code($status);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo json_encode($datos, JSON_UNESCAPED_UNICODE);
+    exit;
 }
 
 /**
@@ -231,7 +257,7 @@ function render_header(string $title, string $active = '', bool $adminLayout = f
     require APP_ROOT . '/templates/header.php';
 }
 
-function render_footer(): void
+function render_footer(array $scripts = []): void
 {
     require APP_ROOT . '/templates/footer.php';
 }

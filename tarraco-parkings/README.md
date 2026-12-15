@@ -54,6 +54,29 @@ Si `tarraco.local` no resuelve, añade esta línea al archivo `hosts`:
 
 ---
 
+## Sprint 3: cámara y barrera
+
+El Sprint 3 (ver `../sprint3-IOT/`) añade a esta aplicación dos cosas que el
+Sprint 2 dejaba fuera: la orden de apertura de la barrera por MQTT (a través
+del puente `pont_barrera.py`) y la lectura de la matrícula con la cámara del
+dispositivo en la página **Cámara** (`https://<servidor>/camara.php`, también
+en el menú).
+
+La cámara se pide con `getUserMedia` —así que la página tiene que ir por
+HTTPS—, el navegador recorta el recuadro que se ve sobre el vídeo y lo manda a
+`/ocr.php`, que llama al servicio `sprint3-iot/ocr/servidor_ocr.py` de la VM
+(Pillow + Tesseract). Cuando la matrícula sale dos veces igual, `camara.js`
+llama a `/api/acceso.php`, que decide y avisa a la barrera exactamente igual
+que `access-control.php`. Funciona en Chrome y Firefox de escritorio y de móvil
+y la maquetación se adapta hasta 360 px de ancho.
+
+Variables nuevas del `.env` (ver `.env.example`): `OCR_URL` (en la VM,
+`http://host.docker.internal:8098/lee`) y `OCR_TOKEN` (el mismo valor que en
+`mqtt/credencials-laboratori.txt`). Si `OCR_URL` está vacía, la página se ve
+pero no lee y lo dice.
+
+---
+
 ## Monitorización
 
 El stack de monitorización es un segundo archivo de composición. Se une a la
@@ -219,3 +242,8 @@ modificación, cancelación y auditoría.
 Lo que la aplicación **no hace**, a propósito: controlar hardware, abrir
 barreras, leer matrículas con cámara, gestionar la red del parking, ni cobrar
 de verdad. El pago está simulado y no se guarda ningún dato de tarjeta.
+
+> **Sprint 3 (15/12/2026).** La barrera y la lectura con cámara ya están
+> cubiertas fuera de esta carpeta, en `../sprint3-IOT/`: la barrera por MQTT y
+> la cámara del navegador (`app/public/camara.php`). El resto del alcance no ha
+> cambiado.

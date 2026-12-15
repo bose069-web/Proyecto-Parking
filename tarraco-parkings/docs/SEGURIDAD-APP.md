@@ -41,7 +41,9 @@ en Apache para que valgan también detrás del proxy de la demo.
 - `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`,
   `Referrer-Policy: strict-origin-when-cross-origin`,
   `Cross-Origin-Opener-Policy: same-origin` y
-  `Permissions-Policy` cerrando cámara, micrófono, geolocalización y pago.
+  `Permissions-Policy` con geolocalización, micrófono y pago cerrados y la
+  cámara solo para la propia página (`camera=(self)`): es lo que necesita el
+  lector de matrículas del Sprint 3 (apartado 10).
 
 Para que la CSP no rompa nada se quitaron los dos únicos manejadores inline que
 quedaban (`onclick="window.print()"` y `onchange="this.form.submit()"`) y se
@@ -399,3 +401,48 @@ Medido en la VM el 14/12/2026:
   (necesita migraciones y triggers); no hay un usuario aparte de solo lectura.
   Con las sentencias preparadas obligatorias, el riesgo de SQLi queda en una
   regresión de código; el escáner estático y el e2e la detectarían.
+
+## 10. Lector de matrículas con cámara (15/12/2026)
+
+La página `camara.php` usa la webcam del dispositivo que abre la web (Chrome y
+Firefox, PC y móvil). El camino tiene dos endpoints nuevos en la aplicación y
+un servicio Python aparte en la VM. Lo que se ha cuidado:
+
+- **Permiso de cámara limitado.** `Permissions-Policy: camera=(self)` en
+  `Security::headers()`: solo la propia página puede pedirla; un iframe o un
+  tercero no. Sin HTTPS el navegador no entrega la cámara (salvo `localhost`),
+  y la página lo avisa antes de intentarlo.
+- **Misma autorización que el formulario.** `ocr.php` y `api/acceso.php`
+  empiezan con `Auth::checkAdmin()` o `Auth::checkAuth()` y `csrf_valido()`
+  (la misma comprobación que `verify_csrf()`, pero con respuesta JSON 403).
+  `api/acceso.php` aplica después `Auth::puedeRegistrarAcceso($idParking)` para
+  administradores y el `scope` por cliente de `AccessControl`; el `OPERADOR`
+  recibe 403 y no ve el formulario de la cámara.
+- **Entrada validada.** `ocr.php` solo acepta POST, exige un fichero subido
+  (`is_uploaded_file`), tamaño entre 1 byte y 2 MB y un formato de imagen real
+  reconocido por `getimagesize` (JPEG, PNG, WEBP o BMP); no confía en el
+  `Content-Type` que manda el cliente. Revalida con una expresión regular la
+  matrícula que devuelve el servicio OCR. El fichero temporal de PHP y el del
+  servicio se borran solos: no se escribe nada en `uploads/` ni en disco.
+- **El servicio OCR no está abierto.** `ocr/servidor_ocr.py` exige
+  `X-Tarraco-Token` (comparado con `hmac.compare_digest`) antes de leer el
+  cuerpo, limita el cuerpo a 2 MB, reconoce el formato por los primeros bytes,
+  admite como mucho dos lecturas simultáneas y no registra imágenes en sus
+  logs. Escucha en la VM (puerto 8098, sin reenvío a la LAN); la aplicación lo
+  llama por `host.docker.internal`. El token está en `.env` y en
+  `mqtt/credencials-laboratori.txt`, que no se versionan.
+- **Sin amplificación.** El bucle del navegador está limitado a una petición
+  en vuelo; el servidor permite 120 lecturas por minuto y sesión y devuelve 429
+  a partir de ahí. La matrícula solo se envía a `api/acceso.php` cuando se lee
+  dos veces igual en 5 s.
+- **Sin XSS nuevo.** `camara.js` construye todo con `textContent` y
+  `createElement`, nunca `innerHTML`; la CSP sigue con `script-src 'self'`.
+
+Medido el 15/12/2026 (VM `sprint2-ubuntu`):
+
+| Prueba | Resultado |
+|---|---|
+| `tests/prueba_camara.py --host https://127.0.0.1:9443` | **35/35**: 303/401 sin sesión, 403 sin CSRF, 405/413/415, `Permissions-Policy: camera=(self)`, CSP, ámbito entre clientes, `OPERADOR` rechazado |
+| `tests/e2e_client.py` | **126/126** |
+| `scripts/smoke-test.sh` (con monitorización) | **26/26** |
+| `tests/check_injection.py` | sin hallazgos |

@@ -2,8 +2,8 @@
 
 **ASIX2 0379 · Grupo 6.** Material del Sprint 3. Incluye lo que ya funciona sin
 maquinaria —broker, cliente MQTT, firmware del servo con PWM falso, lector de
-matrículas y circuito completo— y lo que sigue dependiendo de la placa, la
-cámara o la VM.
+matrículas y circuito completo—, la cámara del navegador para leer la matrícula
+desde la web y lo que sigue dependiendo de la placa o de la VM.
 
 **Entrega: viernes 8/1/2027 a las 23:59**, según `pla/PLANIFICACION.md` (rama
 `sprint3-planificacion` del repositorio del grupo). La regla del plan: todo lo
@@ -18,13 +18,14 @@ vacaciones solo quedan documentación, presentación y revisión.
 | `pont/` | Puente HTTP a MQTT, simulador de barrera y circuito completo con OCR | No |
 | `esp32/` | Firmware del servo, cliente MQTT del ESP32, comprobación del LED, lanzador para el PC y paquete para Viper IDE en `esp32/viper/` | **Probado en placa el 11/12/2026 con 1.26.1**; la placa se reflasheó a 1.29.0 al final de la clase y hay que re-verificarla |
 | `matriculas/` | Lector de matrículas con Pillow y Tesseract, sin OpenCV, y su prueba | No |
+| `ocr/` | Servicio HTTP que lee las imágenes que le manda la aplicación (puerto 8098) y su prueba | No (necesita Tesseract y Pillow en la VM) |
 | `docs/` | Documentación técnica, en español, con los huecos marcados | No |
 | `pla/` | Planificación del sprint, Gantt en CSV y PNG, y el generador que los valida | No |
 | `siem/` | Wazuh: decoders, reglas, despliegue y lo que se vigila | No |
-| `tools/` | `recursos_sprint3.sh` (qué encender para no quedarse sin RAM), `arranca_puente.sh` (el puente HTTP→MQTT), `arranca_simulador.sh` (hace de ESP32 sin placa) y las pruebas de cliente | No |
+| `tools/` | `recursos_sprint3.sh` (qué encender para no quedarse sin RAM), `arranca_puente.sh` (el puente HTTP→MQTT), `arranca_simulador.sh` (hace de ESP32 sin placa), `arranca_ocr.sh` (el servicio de lectura) y las pruebas de cliente | No |
 | `enunciat/` | El enunciado original del Sprint 3 | No |
 | Placa ESP32 + servo SG90 | Fases 1 y 2 | **Hecho el 11/12/2026**: LED en GPIO2 y servo en GPIO13, los dos confirmados a ojo |
-| Cámara | La captura de la fase 3 | Sí, falta |
+| Cámara | La captura de la fase 3: `camara.php` usa la webcam del dispositivo que abre la web (Chrome y Firefox, PC y móvil) | **Hecho el 15/12/2026** con cámara falsa en Chrome y Firefox; falta probarlo con una cámara física |
 
 ## Lo que se puede ejecutar hoy en este PC
 
@@ -51,17 +52,20 @@ python3 pont/circuito_local.py --matricula 0000ZZZ    # caso denegado
 # 6. El lector de matrículas (6 de 6 con matrículas generadas)
 python3 matriculas/prueba_lee_matricula.py
 
-# 7. El mismo lector con las fotos reales del móvil (criterio de T06: 8 de 10)
+# 7. El servidor OCR por HTTP (6/6 sin token, 8/8 con token)
+python3 ocr/prueba_servidor_ocr.py --token prueba
+
+# 8. El mismo lector con las fotos reales del móvil (criterio de T06: 8 de 10)
 python3 matriculas/prueba_lee_matricula.py --fotos /ruta/a/las/fotos
 ```
 
 Con la VM encendida y el broker levantado, dos pruebas más:
 
 ```bash
-# 8. La seguridad del broker de verdad (T04): 8 comprobaciones
+# 9. La seguridad del broker de verdad (T04): 8 comprobaciones
 cd mqtt && ./prueba_seguridad.sh
 
-# 9. El cliente del ESP32 contra Mosquitto por TLS: 12 comprobaciones
+# 10. El cliente del ESP32 contra Mosquitto por TLS: 12 comprobaciones
 MQTT_HOST=192.168.98.16 MQTT_CA=/ruta/a/ca.crt \
   MQTT_PASS_APP=... MQTT_PASS_BARRERA=... \
   python3 mqtt/prueba_broker_real.py
@@ -85,8 +89,16 @@ bash Maquinas/_tools/recursos_sprint3.sh minim        # la VM
 # dentro de la VM:
 cd /opt/tarraco-parkings/sprint3-iot
 bash tools/arranca_puente.sh arranca                  # el eslabón que más se olvida
+bash tools/arranca_ocr.sh arranca                     # lectura de matrícula (cámara)
 bash tools/arranca_simulador.sh arranca               # sin placa: hace de ESP32
 ```
+
+La página de la cámara está en `https://<servidor>:9443/camara.php`, en el menú
+*Cámara*. El lector corre en la VM con Tesseract y Pillow
+(`sudo apt-get install -y tesseract-ocr python3-pil`) y se arranca con
+`bash tools/arranca_ocr.sh arranca`; la aplicación lo llama por
+`OCR_URL=http://host.docker.internal:8098/lee` con el token `OCR_TOKEN` que
+también está en `mqtt/credencials-laboratori.txt`.
 
 Sin placa, el flujo completo se prueba con el simulador: reserva pagada (coche
 fuera) → *Registrar entrada* (pasa a EN_CURSO y envía la orden) → *Registrar
@@ -114,8 +126,10 @@ ficheros; para la demo se pone `True`.
 6. **Abrir la placa en Viper IDE** (T05) y comprobar el LED con
    `esp32/prueba_led.py`. El paquete y la guía están en `esp32/viper/`; la
    placa lleva MicroPython 1.29.0 desde el 11/12/2026.
-7. **Solo entonces**, con cámara: sustituir la foto por la captura en vivo. El
-   lector ya está probado con imágenes fijas.
+7. **Con cámara**: entrar en `https://<servidor>:9443/camara.php` desde Chrome o
+   Firefox (PC o móvil), aceptar el permiso de la cámara y poner la matrícula
+   dentro del recuadro. La página lee la matrícula, la comprueba y registra la
+   entrada o la salida igual que el formulario. Detalle en `DEMO.md`.
 
 ## El SIEM y la memoria
 

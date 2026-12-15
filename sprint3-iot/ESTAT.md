@@ -1,4 +1,4 @@
-# Sprint 3 · IOT (tarea 86928) — estado, 14/12/2026
+# Sprint 3 · IOT (tarea 86928) — estado, 15/12/2026
 
 **Entrega: viernes 8/1/2027 a las 23:59**, según el plan replanificado del repo
 (`pla/PLANIFICACION.md`, en `main`). El aviso anterior de esta
@@ -9,6 +9,140 @@ lo sustituye y fija el 8/1 como vencimiento real. El volcado de Moodle que hay e
 La regla que ordena el trabajo: **todo lo que necesita hardware (ESP32, servo,
 cámara) se hace y se graba antes del 21/12**; en vacaciones solo quedan
 documentación, presentación y revisión.
+
+## Cámara del navegador: leer la matrícula desde la web (15/12/2026)
+
+La idea era entrar con el portátil o el móvil en la web, que el navegador pida
+permiso para usar la cámara y leer la matrícula con lo que vea. Está hecho y
+medido: la página es **`camara.php`** (menú *Cámara*, al lado de *Control de
+acceso*), funciona en Chrome y Firefox de escritorio y de móvil, y registra el
+movimiento por el mismo `AccessControl` que el formulario de siempre. La
+decisión, el registro y el aviso a la barrera no se duplican: son los mismos.
+
+### Cómo está montado
+
+El OCR sigue siendo `matriculas/lee_matricula.py` (Pillow + Tesseract, sin
+OpenCV). Lo nuevo es el camino desde el navegador hasta él:
+
+1. **`app/public/camara.php` + `app/public/js/camara.js`.** Pide la cámara con
+   `getUserMedia` (en móvil, cámara trasera con `facingMode: environment`; si hay
+   varias, botón *Cambiar cámara*). Saca de un `<canvas>` **solo el recorte del
+   recuadro** que se ve encima del vídeo y lo manda como JPEG a `POST /ocr.php`
+   cada poco más de un segundo. No se guarda ninguna foto.
+2. **`app/public/ocr.php`.** Exige sesión y token CSRF (responde JSON en vez de
+   HTML), comprueba tamaño (≤ 2 MB) y formato por `getimagesize`
+   (JPEG/PNG/WEBP/BMP), y llama por HTTP al servicio OCR con
+   `X-Tarraco-Token`. Tope: 120 lecturas por minuto y sesión. Revalida en PHP la
+   matrícula que devuelve el servicio (`^[0-9]{4}[BCDFGHJKLMNPRSTVWXYZ]{3}$`).
+3. **`sprint3-iot/ocr/servidor_ocr.py`.** Servicio Python en la VM, puerto 8098,
+   mismo patrón que el puente. Recibe la imagen entera en el cuerpo, la escribe
+   en un directorio temporal que se borra al terminar, la pasa por
+   `leer_matricula()` y contesta `{"ok": true, "matricula": "4821KJM"}`. Exige
+   la cabecera `X-Tarraco-Token` (comparación en tiempo constante) y limita a
+   dos lecturas simultáneas. `GET /salud` dice si Tesseract está listo.
+4. **Doble lectura.** El JS apunta las matrículas válidas de los últimos 5 s y
+   solo da la matrícula por buena cuando **la misma sale dos veces**. Así una
+   lectura suelta de un reflejo no dispara nada. Entonces manda
+   `POST /api/acceso.php` con `_csrf`, parking, matrícula y movimiento.
+5. **`app/public/api/acceso.php`.** Misma sesión, mismo ámbito y mismo CSRF que
+   `access-control.php`, y llama a `AccessControl::entrada()` o `salida()`. Si se
+   autoriza, `AccessControl` avisa al puente como siempre. La página pinta el
+   resultado en el panel de al lado (matrícula grande, autorizado/denegado,
+   aviso de barrera, reserva y exceso) sin recargar el vídeo; *Nueva lectura*
+   vuelve a escanear.
+
+Cabeceras y permisos: `Permissions-Policy` pasa de `camera=()` a
+`camera=(self)` (solo la propia página puede pedirla); la CSP sigue con
+`script-src 'self'`; `ocr.php` y `api/acceso.php` responden 401/403 JSON sin
+sesión o sin CSRF. El servicio OCR solo escucha en la VM (NAT), con token y sin
+guardar imágenes en sus registros.
+
+Para que quepa en móvil y en ventanas raras, `style.css` añade estilos para la
+cámara y remates por debajo de 640 px: la cabecera deja de ser fija, los botones
+de la cámara ocupan su fila, las tarjetas reducen relleno y nada se sale de
+ancho. Probado a 1280×800, 1024×768, 768×1024, 414×896, 390×844, 360×640 y
+740×360 (móvil en horizontal).
+
+La pasada por todas las páginas encontró un fallo que ya estaba: una tabla con
+`min-width: 640px` dentro de una tarjeta que es hija de una rejilla
+(`.grid`/`.detail-grid`) ensanchaba la columna y sacaba la tarjeta por la
+derecha en móvil (`/dashboard.php`, `/vehicles.php`, `/admin/index.php`,
+`/admin/admins.php`…). Se corrigió con `min-width: 0` en los hijos de las
+rejillas y `minmax(0, 1fr)` en las columnas únicas. Barrido de 17 páginas de
+cliente y de administración a 390, 360, 768 y 320 px: **51/51** y **17/17** sin
+desbordamiento horizontal.
+
+### Despliegue en la VM (15/12/2026)
+
+- `sudo apt-get install -y tesseract-ocr python3-pil` → Tesseract 5.3.4 y
+  Pillow 10.2.0 en la VM (antes no estaban; el puente usa `paho` en su venv y
+  el OCR usa el Python del sistema).
+- `/opt/tarraco-parkings/.env`: `OCR_URL=http://host.docker.internal:8098/lee`
+  y `OCR_TOKEN=<mismo valor que en mqtt/credencials-laboratori.txt>`.
+- `sudo docker compose up -d --build` (la app arranca con las variables nuevas)
+  y `sudo docker compose -f docker-compose.monitor.yml up -d` para el smoke.
+- En `sprint3-iot`: `bash tools/arranca_ocr.sh arranca` (nuevo guion:
+  `arranca|estat|atura`, deja `/salud` en verde), `bash tools/arranca_puente.sh
+  arranca` y `bash tools/arranca_simulador.sh arranca`.
+
+### Medido el 15/12/2026 (VM `sprint2-ubuntu`)
+
+| Prueba | Resultado |
+|---|---|
+| `python3 ocr/prueba_servidor_ocr.py --token prueba` (en la VM) | **8/8**: salud, lectura, imagen en blanco, 415, 413, 404 y 401 sin token o con token malo |
+| `python3 tests/prueba_camara.py --host https://127.0.0.1:9443` | **35/35**: sin sesión 401/303, página, `Permissions-Policy`, CSP, `/ocr.php`, `/api/acceso.php`, entrada/salida, denegada, ámbito entre clientes, operador y auxiliar |
+| Lectura real por HTTP desde el contenedor | matrícula `8790XDF` leída en **63 ms** (23 960 bytes); `logs/ocr.log` dice `172.18.0.4 POST /lee 200`; `logs/pont.log` y `logs/simulador.log`: **dos órdenes**, dos ciclos 0°→90°→0° |
+| `python3 tests/e2e_client.py --host https://127.0.0.1:9443` | **126/126** (sin regresiones) |
+| `sudo bash scripts/smoke-test.sh` (con monitorización) | **26/26** |
+| `php -l` en el contenedor (PHP 8.2) de los 10 PHP tocados | sin errores |
+| `python3 tools/verifica-sintaxis.py` | 45 archivos, 0 problemas |
+| `python3 tests/check_links.py` | 107 referencias, todas resuelven |
+| Chrome 152 de escritorio (Playwright + cámara falsa `.y4m`, matrícula `7788DFG`) | **25/25**: vídeo, guía dentro del vídeo, «Acceso autorizado» con aviso a la barrera, «Salida registrada» y «Finalizada», sin desbordamiento en 7 tamaños, sin errores de JS |
+| Chrome 152 con emulación de Pixel 7 (matrícula `9057LRX`) | **25/25** con el mismo recorrido |
+| Barrido responsive en Chrome (17 páginas de cliente y admin × 390, 360 y 768 px; y × 320 px) | **51/51** y **17/17** sin desbordamiento horizontal |
+| Firefox 161 (geckodriver sin interfaz) | **15/15**: cámara falsa de Firefox con `getUserMedia` real; después, matrícula dibujada en un `canvas.captureStream`, circuito completo (entrada + salida + barrera); sin desbordamiento a 1280, 768, 600 y 450 px de ventana; sin errores de JS |
+
+### Nota de uso real (15/12/2026, con cámara física en clase)
+
+Probado por el alumno con la cámara física: la matrícula se lee y el circuito
+funciona. Dos cosas que conviene decir en la demo y en el vídeo:
+
+- **Solo se lee lo que cae dentro del recuadro.** El OCR no busca en toda la
+  imagen: trabaja sobre el recorte de la guía (el resto del vídeo se descarta a
+  propósito, para que no haya texto de fondo que confunda a Tesseract).
+- **Cuadrar la matrícula cuesta un poco.** Tiene que quedar recta y ocupar casi
+  todo el ancho del recuadro; con margen de sobra o torcida no se lee hasta que
+  encaja. Si se mueve un poco, el bucle vuelve a capturar y lo pilla.
+
+### Lo que no se ha probado y conviene saber
+
+- **Cámara física.** Este PC no tiene `/dev/video*`. Las pruebas automatizadas
+  usan la cámara falsa de Chrome (vídeo `.y4m`) y de Firefox (patrón de prueba)
+  y, para el OCR, un `canvas.captureStream`. Sí se ha probado a mano con la
+  cámara física del portátil/móvil en clase el 15/12/2026 (ver la nota de uso
+  real de arriba): lee y registra el movimiento.
+- **HTTPS con certificado autofirmado.** En escritorio se acepta la excepción
+  del certificado; en móvil, para que no lo rechace, añadir `192.168.98.16
+  tarraco.local` o confiar en el certificado. Sin HTTPS el navegador no da la
+  cámara (salvo `localhost`).
+- **Letra escrita a mano y fotos reales (T06)** siguen pendientes: el banco
+  `--fotos` espera las diez fotos con el nombre de la matrícula.
+- No se ha probado Safari/iOS (se pedía Chrome y Firefox); el JS usa
+  `getUserMedia`, `canvas.toBlob` y `fetch`, que están en los navegadores
+  actuales.
+
+### Archivos tocados
+
+- En `sprint2/tarraco-parkings/`: `app/public/camara.php` (nuevo),
+  `app/public/ocr.php` (nuevo), `app/public/api/acceso.php` (nuevo),
+  `app/public/js/camara.js` (nuevo), `app/public/access-control.php`,
+  `app/public/css/style.css`, `app/src/Security.php`, `app/src/bootstrap.php`,
+  `app/src/Auth.php`, `app/config/config.php`, `app/templates/nav.php`,
+  `app/templates/footer.php`, `docker-compose.yml`, `.env.example`,
+  `tests/prueba_camara.py` (nuevo) y la documentación.
+- En `sprint3-IOT/`: `ocr/servidor_ocr.py` y `ocr/prueba_servidor_ocr.py`
+  (nuevos), `tools/arranca_ocr.sh` (nuevo), `ESTAT.md`, `README.md`, `DEMO.md`
+  y `docs/DOCUMENTACION-TECNICA.md`.
 
 ## Resumen del 14/12/2026
 

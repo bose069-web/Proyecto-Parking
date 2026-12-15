@@ -49,6 +49,10 @@ services:
       # publica la orden de apertura en el broker.
       PONT_URL: ${PONT_URL:-}
       PONT_TOKEN: ${PONT_TOKEN:-}
+      # Servicio de lectura de matrículas del Sprint 3 (cámara). Vacío = la
+      # cámara se ve pero no lee; el control manual sigue igual.
+      OCR_URL: ${OCR_URL:-}
+      OCR_TOKEN: ${OCR_TOKEN:-}
     # El puente corre en el host, no en un contenedor (decisión A del
     # apartado 8 de la documentación técnica). Desde dentro de la red Docker,
     # `host.docker.internal` es la puerta de enlace de esa red.

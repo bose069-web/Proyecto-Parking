@@ -535,12 +535,15 @@ motor de OCR.
 
 - **Letra escrita a mano de verdad.** No se puede simular con una tipografía:
   hace falta una foto de un papel con rotulador.
-- **Cámara en vivo.** Este PC no tiene webcam (`/dev/video*` vacío).
+- **Cámara física en clase.** El PC del aula no tiene webcam; desde el 15/12 la
+  captura en vivo se hace con la cámara del dispositivo que abre la web (ver
+  7.6) y se ha medido con cámaras falsas de Chrome y Firefox, no con una webcam
+  o un móvil de verdad.
 - **Poca luz, reflejos o matrícula en ángulo.** Se probarán con fotos de móvil.
 
-La vuelta que sí funciona sin cámara: hacer la foto con el móvil, copiarla al
-SSD y pasarla por el lector. Si se graba un vídeo, `ffmpeg` extrae fotogramas y
-se pasan uno a uno. Está todo instalado.
+Sin cámara también vale hacer la foto con el móvil, copiarla al SSD y pasarla
+por el lector. Si se graba un vídeo, `ffmpeg` extrae fotogramas y se pasan uno
+a uno; así se puede medir con `--fotos`.
 
 ### 7.5 Cómo entra en el circuito
 
@@ -549,6 +552,114 @@ una matrícula de ejemplo con Pillow; lee la matrícula; comprueba que está en 
 lista de pagadas —en la VM eso lo hace `AccessControl` contra MariaDB— y, si lo
 está, publica la orden. El caso denegado también está probado: una matrícula que
 no ha pagado no publica nada.
+
+### 7.6 La cámara del navegador (15/12/2026)
+
+La página que usa el lector en directo es `app/public/camara.php`, enlazada en
+el menú (*Cámara*) y desde *Control de acceso* → *Leer con la cámara*. No hace
+falta cámara en el servidor: la pone el dispositivo que abre la web, sea un
+portátil o un móvil, con `navigator.mediaDevices.getUserMedia`. La página solo
+funciona por HTTPS, porque los navegadores no dan la cámara en una conexión en
+claro (salvo `localhost`).
+
+El camino de una matrícula es este:
+
+```
+portátil / móvil (Chrome o Firefox)
+  camara.php + js/camara.js
+     getUserMedia -> <video> -> recorte de la guía en <canvas> -> JPEG
+                                    |
+                                    | POST /ocr.php  (_csrf + foto)
+                                    v
+  tarraco-app (PHP 8.2)
+     ocr.php -> HTTP + X-Tarraco-Token -> ocr/servidor_ocr.py :8098 (VM)
+                                              -> matriculas/lee_matricula.py
+                                                 (Pillow + Tesseract)
+     js/camara.js <- {"ok": true, "matricula": "4821KJM"}
+     2 lecturas iguales en 5 s
+     POST /api/acceso.php -> AccessControl::entrada() / salida()
+                              -> avisarBarrera() -> puente -> MQTT -> barrera
+```
+
+Las piezas nuevas de la aplicación:
+
+- **`camara.php`**: selector de parking y de movimiento (entrada o salida),
+  `<video>` con un recuadro guía encima y panel de resultado. Solo se muestra a
+  quien puede registrar accesos: un cliente para sus vehículos, y de
+  administración solo los roles con algún parking asignado; un `OPERADOR` ve el
+  aviso de «solo consulta».
+- **`js/camara.js`**: pide la cámara, elige la trasera en móvil
+  (`facingMode: { ideal: "environment" }`), permite cambiar de cámara si hay
+  varias y traduce los errores del navegador (permiso denegado, cámara ocupada,
+  ninguna cámara, página sin HTTPS). Captura cada ~1,5 s el **recorte del
+  recuadro** —coordenadas calculadas sobre el rectángulo que ocupa de verdad el
+  vídeo, no sobre el elemento—, lo manda a `/ocr.php` y acepta la matrícula
+  cuando la misma sale **dos veces en 5 s**; entonces llama a
+  `/api/acceso.php` y muestra el resultado sin recargar. Después se detiene
+  hasta *Nueva lectura*; el vídeo sigue encendido hasta *Apagar cámara* o hasta
+  salir de la página. No usa `innerHTML` para nada.
+- **`ocr.php`**: exige sesión (misma política que `access-control.php`), token
+  CSRF, archivo de hasta 2 MB y formato reconocido por `getimagesize` (JPEG,
+  PNG, WEBP o BMP). Llama al servicio OCR con `X-Tarraco-Token`, con tiempos de
+  espera cortos y sin proxy ni redirecciones, y revalida la matrícula con
+  `^[0-9]{4}[BCDFGHJKLMNPRSTVWXYZ]{3}$`. Tope de 120 lecturas por minuto y
+  sesión. La imagen no se escribe en disco: viaja del temporal de PHP al del
+  servicio, que los borra.
+- **`api/acceso.php`**: repite las comprobaciones de `access-control.php`
+  (sesión, `Auth::puedeRegistrarAcceso()`, `scope` por cliente y `verify_csrf`
+  → `csrf_valido()`) y llama a `AccessControl::entrada()` o `salida()`; devuelve
+  solo lo necesario para pintar el resultado: `ok`, `mensaje`, `matricula`,
+  `barrera`, `reserva` y `exceso`.
+- **`ocr/servidor_ocr.py`** (fuera de la aplicación, en la VM): `POST /lee`
+  recibe los bytes de la imagen (tope 2 MB), reconoce el formato por los
+  primeros bytes, la pasa por `leer_matricula()` en un directorio temporal y
+  responde JSON. `GET /salud` comprueba que Tesseract está instalado. Dos
+  lecturas a la vez como máximo; el token se compara con
+  `hmac.compare_digest`. Se arranca con `tools/arranca_ocr.sh arranca` y
+  escucha en el 8098 de la VM (el contenedor lo alcanza por
+  `host.docker.internal`).
+
+En seguridad, el cambio de cabecera es mínimo pero necesario:
+`Permissions-Policy` pasa de `camera=(), microphone=()` a
+`camera=(self), microphone=()` en `Security::headers()`; la CSP sigue siendo
+`script-src 'self'`, y las dos rutas nuevas solo hablan JSON, con 401/403 si no
+hay sesión o CSRF.
+
+En pantalla, la página es un `detail-grid` que se coloca en una columna por
+debajo de 900 px. El recuadro guía va en porcentaje y con `aspect-ratio`, así
+que sirve igual en un vídeo 16:9 de escritorio que en uno 3:4 de móvil; el
+`canvas` recorta exactamente la zona de debajo de la guía. A partir de 640 px el
+menú deja de estar pegado arriba, las tarjetas reducen relleno y los botones
+ocupan su fila, con una altura mínima de 44 px para tocarlos con el dedo.
+
+Al repasar todas las páginas con anchos de móvil salió un fallo anterior: una
+tabla de 640 px dentro de una tarjeta hija de una rejilla (`grid` o
+`detail-grid`) ensanchaba la columna y dejaba la tarjeta fuera de la pantalla.
+Se arregló con `min-width: 0` en los hijos de las rejillas y
+`grid-template-columns: minmax(0, 1fr)` en las columnas únicas. Resultado del
+barrido en Chrome: 17 páginas de cliente y administración a 390, 360 y 768 px
+(**51/51**) y a 320 px (**17/17**) sin desbordamiento horizontal.
+
+#### Resultados medidos el 15/12/2026
+
+| Prueba | Resultado |
+|---|---|
+| `python3 ocr/prueba_servidor_ocr.py --token prueba` (en la VM) | **8/8** |
+| `python3 tests/prueba_camara.py --host https://127.0.0.1:9443` | **35/35** |
+| OCR → `/api/acceso.php` → puente → simulador | `8790XDF` leída en 63 ms; **dos** órdenes en el puente y dos ciclos 0°→90°→0° en el simulador |
+| Chrome 152 de escritorio (Playwright con cámara falsa `.y4m`) | **25/25**: entrada y salida, barrera, 7 tamaños sin desbordamiento, sin errores de JS |
+| Chrome 152 con emulación de Pixel 7 | **25/25** con el mismo recorrido |
+| Firefox 161 (geckodriver): cámara falsa y `canvas.captureStream` | **15/15**: `getUserMedia` de Firefox, circuito completo y ventanas de 1280 a 450 px |
+| Barrido responsive de 17 páginas en Chrome (390, 360, 768 y 320 px) | **51/51** y **17/17** sin desbordamiento horizontal |
+
+Lo que no cubre la prueba automática: una webcam o un móvil físicos (el PC de
+clase no tiene `/dev/video*`), letra a mano y fotos reales de T06, y Safari/iOS.
+Con cámara física, probado a mano en clase el 15/12/2026: lee y registra el
+movimiento, aunque **solo lee lo que cae dentro del recuadro** (el OCR trabaja
+sobre ese recorte, no sobre todo el vídeo) y hay que cuadrar la matrícula recta
+y ocupando casi todo el ancho del recuadro. En un móvil con el certificado
+autofirmado hay que confiar en el certificado o añadir `192.168.98.16
+tarraco.local` en la red, igual que en un PC.
 
 ## 8. Integración con la aplicación
 
@@ -703,6 +814,9 @@ pendientes y no se presentan como hechas.
 | 11 | Circuito denegado: matrícula que no ha pagado | `python3 pont/circuito_local.py --matricula 0000ZZZ` | denegado, sin orden |
 | 12 | Lector de matrículas con rotación y desenfoque | `python3 matriculas/prueba_lee_matricula.py` | **6/6** |
 | 12.b | Lector con una carpeta de 10 fotos, nombre = matrícula esperada | `python3 matriculas/prueba_lee_matricula.py --fotos CARPETA` | **10/10** con fotos generadas; con fotos reales del móvil, pendiente (T06) |
+| 12.c | Servicio OCR por HTTP, con token | `python3 ocr/prueba_servidor_ocr.py --token prueba` | **8/8** en la VM (15/12/2026) |
+| 12.d | Cámara del navegador: página, `/ocr.php`, `/api/acceso.php` y ámbito | `python3 tests/prueba_camara.py --host https://127.0.0.1:9443` | **35/35** (15/12/2026) |
+| 12.e | Cámara en Chrome y Firefox, con cámara falsa y móvil emulado | Playwright (Chrome) y geckodriver (Firefox) | **25/25**, **25/25** y **15/15** (15/12/2026) |
 | 13 | Broker Mosquitto en la VM: contenedor Up y en la red del Sprint 2 | `docker compose -f docker-compose.mqtt.yml ps` | **Up**, alias `mosquitto` en `tarraco-parkings_tarraco` |
 | 14 | Cadena TLS del broker verificada con la CA del grupo | `openssl s_client -verify_return_error` | **Verification: OK** |
 | 15 | Seguridad del broker: sin credenciales, mala contraseña, sin CA y ACL | `mqtt/prueba_seguridad.sh` | **8/8** |
@@ -725,16 +839,18 @@ falla.
 |---|---|---|
 | 18 | Circuito con `curl` al puente real (`pont_barrera.py`) | falta paho en el host; el puente está escrito |
 | 19 | Ver girar el servo y encender el LED físico | **hecho el 11/12/2026**: el servo acciona y el LED de GPIO2 enciende, los dos confirmados a ojo |
-| 20 | Leer una matrícula con cámara en vivo y con letra a mano | falta cámara y falta la foto |
+| 20 | Leer una matrícula con cámara en vivo y con letra a mano | **cámara en vivo hecha el 15/12/2026** con la cámara del navegador (Chrome y Firefox, también móvil emulado); falta probarla con una webcam o un móvil físicos y la letra a mano |
 | 21 | Las 10 fotos reales del móvil de T06 (criterio 8/10) | faltan las fotos; el banco de medida ya está |
 | 24 | Circuito completo web → aplicación → MQTT → ESP32 | **hecho el 11/12/2026**: entrada y salida autorizadas abren; sin reserva y desconocida no publican nada |
 | 22 | Medir la latencia de la orden y del movimiento | falta hardware |
 | 23 | Respuesta activa del SIEM (bloquear la IP de la regla 100110) | decidido no ponerlo: en una red de aula con IPs compartidas puede dejar fuera a quien no ha hecho nada |
 
-**Lo que no se puede escribir en la memoria todavía:** que la cámara lee en
-vivo y que acierta con letra escrita a mano. Todo lo demás ya está ganado con
-números y con la placa delante: el broker arranca, el SIEM detecta, el TLS se
-verifica en el ESP32, el servo gira y el LED enciende.
+**Lo que no se puede escribir en la memoria todavía:** que acierta con letra
+escrita a mano y con fotos reales de móvil. La cámara en vivo sí está hecha
+desde el 15/12/2026: la del dispositivo que abre la web, en Chrome y Firefox,
+con cámara falsa en las pruebas. Todo lo demás ya está ganado con números y con
+la placa delante: el broker arranca, el SIEM detecta, el TLS se verifica en el
+ESP32, el servo gira y el LED enciende.
 
 La comprobación conjunta de las fases 1 y 2 está en `esp32/prueba_visual.py`:
 seis parpadeos del LED, tres ciclos del servo y otros seis parpadeos, en un

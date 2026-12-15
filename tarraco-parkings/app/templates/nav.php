@@ -21,6 +21,9 @@ $activeNav     = $activeNav ?? '';
             <a href="/admin/admins.php"<?= nav_active('admins', $activeNav) ?>>Administradores</a>
         <?php endif; ?>
         <a href="/access-control.php"<?= nav_active('acceso', $activeNav) ?>>Control de acceso</a>
+        <?php if (Auth::puedeRegistrarAlgunAcceso()): ?>
+            <a href="/camara.php"<?= nav_active('camara', $activeNav) ?>>Cámara</a>
+        <?php endif; ?>
     <?php endif; ?>
     <a href="/index.php" class="nav-secondary">Ver el sitio</a>
     <?php if ($adminActual): ?>
@@ -35,6 +38,7 @@ $activeNav     = $activeNav ?? '';
 
     <?php if ($clienteActual): ?>
         <a href="/access-control.php"<?= nav_active('acceso', $activeNav) ?>>Control de acceso</a>
+        <a href="/camara.php"<?= nav_active('camara', $activeNav) ?>>Cámara</a>
         <a href="/dashboard.php"<?= nav_active('panel', $activeNav) ?>>Mi panel</a>
         <a href="/my-reservations.php"<?= nav_active('reservas', $activeNav) ?>>Mis reservas</a>
         <a href="/vehicles.php"<?= nav_active('vehiculos', $activeNav) ?>>Vehículos</a>

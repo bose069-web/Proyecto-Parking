@@ -267,6 +267,23 @@ final class Auth
         return false;
     }
 
+    /**
+     * Indica si el rol actual puede registrar accesos en al menos un parking.
+     * Es lo que decide si el menú enseña «Cámara» a una cuenta de administración.
+     */
+    public static function puedeRegistrarAlgunAcceso(): bool
+    {
+        if (in_array(self::rol(), self::GLOBALES, true)) {
+            return true;
+        }
+        if (in_array(self::rol(), ['ADMIN_PARKING', 'AUXILIAR_PARKING'], true)) {
+            $permitidos = self::parkingsPermitidos();
+            return $permitidos !== null && $permitidos !== [];
+        }
+
+        return false;
+    }
+
     /** Busca a un administrador por identificador. */
     public static function findAdmin(int $id): ?array
     {

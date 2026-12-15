@@ -5,19 +5,21 @@ enseñar el circuito completo funcionando: matrícula en la web → decisión de
 aplicación → MQTT → servo de la placa.
 
 Todo lo que hay aquí está medido el **11/12/2026** con la placa delante, con
-MicroPython 1.26.1, y el **14/12/2026** con el simulador de barrera y la
-corrección del flujo de entrada y salida. Al final de la clase del 11 la placa
+MicroPython 1.26.1, el **14/12/2026** con el simulador de barrera y la
+corrección del flujo de entrada y salida, y el **15/12/2026** con el lector de
+la matrícula por la cámara del navegador. Al final de la clase del 11 la placa
 se reflasheó a **1.29.0** y el arranque automático pasó a depender de
 `AUTARRANQUE` (por defecto `False`). Antes de la demo, comprobar que
 `AUTARRANQUE = True` en `config.py`, o arrancar la barrera a mano desde Viper
 IDE. Ver `esp32/viper/GUIA-VIPER-IDE.md`.
 
-## Antes de empezar: los cuatro eslabones
+## Antes de empezar: los cinco eslabones
 
 | Eslabón | Dónde vive | Cómo se comprueba |
 |---|---|---|
 | Aplicación + broker + base de datos | VM `sprint2-ubuntu` | `docker compose ps`: contenedores `Up` (app, db, mqtt, phpmyadmin) |
 | Puente HTTP → MQTT | VM, puerto 8099 | `bash tools/arranca_puente.sh estat` |
+| Lector de matrículas (OCR) | VM, puerto 8098 | `bash tools/arranca_ocr.sh estat` → `salud: {"ok": true, "tesseract": true}` |
 | Barrera: placa ESP32 **o** simulador | USB del portátil, o VM | placa: LED parpadea con `AUTARRANQUE = True`; simulador: `bash tools/arranca_simulador.sh estat` |
 | Red | portátil y placa en `pedro` | la placa debe tener IP `192.168.98.x` |
 
@@ -40,6 +42,8 @@ ssh -p 2222 pere@127.0.0.1
 cd /opt/tarraco-parkings/sprint3-iot
 bash tools/arranca_puente.sh arranca
 bash tools/arranca_puente.sh estat        # tiene que decir "mqtt": "conectado"
+bash tools/arranca_ocr.sh arranca         # lector de matrículas (puerto 8098)
+bash tools/arranca_ocr.sh estat           # "ok": true y "tesseract": true"
 
 # 3. La barrera: placa o simulador
 #    Con la placa: se alimenta por USB. Con AUTARRANQUE = True arranca sola y
@@ -126,6 +130,53 @@ python3 tools/prueba_cliente.py --minutos 10 --espera autoriza --comproba-barrer
 python3 tools/prueba_cliente.py --minutos 180 --espera deniega
 ```
 
+### Caso 1.b · La misma entrada con la cámara del navegador (15/12/2026)
+
+Con el servicio OCR arrancado (`bash tools/arranca_ocr.sh estat` en la VM), en
+cualquier portátil o móvil que lea `https://192.168.98.16:9443`:
+
+1. Entrar como cliente, hacer la reserva como en el caso 1 y abrir
+   **Cámara** en el menú (también está el botón **Leer con la cámara** en
+   *Control de acceso*). El selector propone el parking de la reserva.
+2. Dejar **Entrada** marcado y pulsar **Activar cámara**. El navegador pide
+   permiso la primera vez (en el móvil, pulsa el icono de la cámara junto a la
+   dirección si no salta solo). En móvil se elige la cámara trasera; si el
+   dispositivo tiene varias, aparece **Cambiar cámara**.
+3. Poner la matrícula **dentro del recuadro** que se dibuja sobre el vídeo,
+   recta y con buena luz. El estado va diciendo «Buscando una matrícula…»,
+   «Posible matrícula: 4821KJM…» y, cuando la lee dos veces, «acceso
+   autorizado». El panel de la derecha muestra la matrícula grande, la reserva,
+   la plaza y «Barrera. Orden de apertura enviada al puente MQTT»; el servo (o
+   el simulador) abre.
+4. Para salir: cambiar **Movimiento** a **Salida**, pulsar **Leer otra
+   matrícula** (o **Nueva lectura**) y volver a enseñar la matrícula. El
+   resultado dice «Salida registrada» y la reserva queda **Finalizada**.
+
+Qué contar mientras se hace: la cámara solo sirve para capturar el recorte del
+recuadro y mandarlo a la aplicación por HTTPS; el lector sigue siendo el mismo
+(`matriculas/lee_matricula.py`, Pillow y Tesseract); la decisión y la orden a la
+barrera las toma `AccessControl` como en el formulario; la matrícula se da por
+buena cuando sale dos veces en 5 s; no se guarda ninguna foto. El permiso de
+cámara está limitado a la propia página (`Permissions-Policy: camera=(self)`).
+
+Notas de uso:
+
+- **HTTPS obligatorio.** El certificado es autofirmado: en el PC se acepta la
+  excepción la primera vez; en el móvil, si el navegador no deja, añadir
+  `192.168.98.16 tarraco.local` o confiar en el certificado. Sin HTTPS el
+  navegador no da la cámara.
+- El permiso de la cámara solo se puede dar una vez que la página ha cargado;
+  si se denegó por error, se vuelve a permitir desde el candado/icono junto a
+  la dirección y se pulsa **Activar cámara**.
+- Si el lector no está configurado o no responde, lo dice en el estado y el
+  botón **Teclear la matrícula** lleva al control de acceso de siempre.
+- La lectura más fiable es con letra impresa o rotulador grueso, sin sombras y
+  con la matrícula ocupando el ancho del recuadro. La letra escrita a mano no
+  está garantizada.
+- **Solo se lee lo que cae dentro del recuadro**: el OCR trabaja sobre ese
+  recorte, no sobre todo el vídeo. Hay que cuadrar la matrícula recta y que ocupe
+  casi todo el ancho; cuesta un poco al principio, pero en cuanto encaja, lee.
+
 ### Caso 2 · No abre, pero el sistema está sano
 
 Teclear la matrícula de un vehículo registrado **sin reserva activa**.
@@ -179,6 +230,9 @@ sudo docker exec tarraco-mqtt mosquitto_pub \
 | «El vehículo ya consta dentro de X» al registrar entrada | reserva `EN_CURSO` de una prueba anterior | registrar la salida en ese parking o aplicar `db/migracion-flujo-20261214.sql` |
 | «El vehículo está dentro de X, no de Y» al salir | el desplegable de parking no es el de la estancia | cambiar al parking que dice el mensaje; el enlace del detalle lo trae puesto |
 | Sin placa, la barrera no responde | el simulador está parado | `bash tools/arranca_simulador.sh arranca` |
+| La cámara no se activa o el navegador la deniega | falta permiso, el móvil está en otra red o la página no es HTTPS | permitir la cámara en el candado de la dirección, entrar por `https://192.168.98.16:9443` y pulsar **Activar cámara** |
+| «El lector de matrículas no responde» | el servicio OCR está parado | `bash tools/arranca_ocr.sh arranca` y mirar `bash tools/arranca_ocr.sh estat` |
+| «No se ha podido leer la matrícula» | letra pequeña, mal encuadrada, sombra o reflejo | acercar la matrícula, ponerla recta dentro del recuadro y mejorar la luz |
 | La placa no aparece en el broker | sin WiFi, o IP cambiada | ver el log serie; rehacer el certificado si cambió la IP |
 | La placa se reinicia en bucle | el servo ataca un tope y tira de corriente | soltar el tope o pasar el servo a 5 V / 2 A |
 | Falla el TLS con «certificate validity starts in the future» | el reloj de la placa no se sincronizó | comprobar que el AP deja salir NTP (UDP 123) |
@@ -187,6 +241,7 @@ sudo docker exec tarraco-mqtt mosquitto_pub \
 
 ```bash
 bash tools/arranca_simulador.sh atura     # si se usó el simulador
+bash tools/arranca_ocr.sh atura          # en la VM
 bash tools/arranca_puente.sh atura       # en la VM
 bash Maquinas/_tools/recursos_sprint3.sh atura   # en el portátil
 ```

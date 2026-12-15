@@ -106,8 +106,13 @@ render_header('Control de acceso', 'acceso', Auth::admin() !== null);
     <div>
         <p class="eyebrow">Simulación</p>
         <h1>Control de acceso</h1>
-        <p>Teclea la matrícula como lo haría el sistema al leerla. No hay barrera física: la decisión es lógica.</p>
+        <p>Teclea la matrícula como lo haría el sistema al leerla, o léela con la cámara. La decisión y el aviso a la barrera son los mismos.</p>
     </div>
+    <?php if ($puedeRegistrar): ?>
+        <div class="page-head-actions">
+            <a class="btn btn-accent" href="/camara.php?parking=<?= (int) $idParking ?>">Leer con la cámara</a>
+        </div>
+    <?php endif; ?>
 </div>
 
 <div class="detail-grid">
