@@ -1,4 +1,4 @@
-# Sprint 3 · IOT (tarea 86928) — estado, 15/12/2026
+# Sprint 3 · IOT (tarea 86928) — estado, 16/12/2026
 
 **Entrega: viernes 8/1/2027 a las 23:59**, según el plan replanificado del repo
 (`pla/PLANIFICACION.md`, rama `sprint3-planificacion`). El aviso anterior de esta
@@ -9,6 +9,40 @@ lo sustituye y fija el 8/1 como vencimiento real. El volcado de Moodle que hay e
 La regla que ordena el trabajo: **todo lo que necesita hardware (ESP32, servo,
 cámara) se hace y se graba antes del 21/12**; en vacaciones solo quedan
 documentación, presentación y revisión.
+
+## Prueba del 16/12/2026: stack arriba, la cadena web → MQTT y el servo pendiente de WiFi
+
+**Lo que funciona:** la VM `sprint2-ubuntu` con la aplicación, la base de datos,
+phpMyAdmin y Mosquitto; el puente (8099) dice `{"ok": true, "mqtt":
+"conectado"}` y el servicio OCR (8098) `{"ok": true, "tesseract": true}`. El
+simulador de barrera queda **parado** a propósito: la barrera tiene que ser la
+placa.
+
+| Prueba | Resultado |
+|---|---|
+| `python3 tools/prueba_cliente.py --minutos 10 --espera autoriza --comproba-barrera` (desde el portátil) | **15/15**: cuenta nueva, vehículo, reserva, entrada y salida; reserva `TR-2026-FDFE60F0`, matrícula `9349TSZ` |
+| Broker, `mosquitto_sub` a `tarraco/barrera/1/obre` | dos mensajes `{"accion": "abrir", "matricula": "9349TSZ"}` (`logs/escucha.log` en la VM) |
+| `logs/pont.log` | `Orden publicada: parking=1 matricula=9349TSZ` dos veces |
+| Prueba manual con cuenta de administración en `https://192.168.98.16:9443/access-control.php`, parking 4 (Institut vidal i barraquer), matrícula `123IHI` | entrada y salida **autorizadas** (`REGISTRO_ACCESO` 153 y 154) y publicadas en `tarraco/barrera/4/obre` |
+
+**Por qué no se movió el servo en la prueba manual.** La placa lleva
+`PARKING = 1` en `config.py` y solo se suscribe a `tarraco/barrera/1/obre`; las
+órdenes de la prueba fueron al **parking 4** y no las recibe nadie (el broker no
+tiene ningún suscriptor de `tarraco/barrera/4/obre`). Además la placa no está
+asociada al WiFi: Chrome (Viper IDE, `viper-ide.org`) tiene abierto
+`/dev/ttyUSB0` y la placa está en el REPL; en los últimos intentos el AP `pedro`
+se ve a −78 dBm y `w.status()` da 202 (contraseña) / 201 (AP no encontrado). El
+estado retenido de `tarraco/barrera/1/estado` sigue siendo el del simulador:
+`{"barrera": "sim", "estado": "cerrada", ...}`.
+
+**Pendiente, en cuanto se libere el puerto y se acerque el AP `pedro`:** reset
+de la placa → `[WIFI] conectado` → `[MQTT] conectado como barrera-sim` →
+`[MQTT] suscrito a tarraco/barrera/1/obre` → estado `"esp32"`; después repetir
+`prueba_cliente.py --comproba-barrera`, `tests/prueba_camara.py` y
+`tests/e2e_client.py` con la placa conectada y mirar `estado`/`evento` en el
+broker (ciclo 0°→90°→0° en 5 s). Para una demo con la barrera en el parking 4
+habría que poner `PARKING = 4` en el `config.py` de la placa; el muntaje de la
+demo es el Parc Central (parking 1).
 
 ## Requisito de la documentación de entrega: firmware y scripts del ESP32 (15/12/2026)
 
