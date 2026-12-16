@@ -41,7 +41,7 @@ de la placa → `[WIFI] conectado` → `[MQTT] conectado como barrera-sim` →
 `prueba_cliente.py --comproba-barrera`, `tests/prueba_camara.py` y
 `tests/e2e_client.py` con la placa conectada y mirar `estado`/`evento` en el
 broker (ciclo 0°→90°→0° en 5 s). Para una demo con la barrera en el parking 4
-habría que poner `PARKING = 4` en el `config.py` de la placa; el muntaje de la
+habría que poner `PARKING = 4` en el `config.py` de la placa; el montaje de la
 demo es el Parc Central (parking 1).
 
 ## Requisito de la documentación de entrega: firmware y scripts del ESP32 (15/12/2026)
