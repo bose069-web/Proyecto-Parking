@@ -201,8 +201,13 @@ propia, generada con las utilidades de OpenSSL Project (s. f.). El cliente
 verifica el certificado del servidor siempre:
 `require_certificate false` afecta al certificado del cliente, no a la
 verificación de la cadena. El certificado del servidor lleva
-`subjectAltName = DNS:localhost, DNS:tarraco-mqtt, IP:127.0.0.1, IP:192.168.98.16`,
-así que vale tanto por nombre como por IP.
+`subjectAltName = DNS:localhost, DNS:tarraco-mqtt, DNS:a204-102.local, IP:127.0.0.1, IP:192.168.98.16`,
+así que vale tanto por nombre como por IP. El 18/12/2026 se añadió
+`DNS:a204-102.local` (el nombre mDNS del portátil que hace de broker) para que
+el ESP32 encuentre el broker por nombre sin depender de la IP, que cambia con
+la red (`pedro`, `dlink`, ...); el firmware resuelve el nombre por mDNS y
+verifica el certificado contra él (`server_hostname`). Se re-firmó el mismo
+`server.crt` con la CA que ya había: el `ca.crt` de la placa no cambió.
 
 El certificado de cliente se descarta a propósito: el ESP32 tendría que llevar
 una clave privada en su memoria y el proyecto no gana nada con eso. La identidad

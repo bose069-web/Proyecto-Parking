@@ -57,6 +57,9 @@ python3 ocr/prueba_servidor_ocr.py --token prueba
 
 # 8. El mismo lector con las fotos reales del móvil (criterio de T06: 8 de 10)
 python3 matriculas/prueba_lee_matricula.py --fotos /ruta/a/las/fotos
+
+# 8.b WiFi con varias redes y broker por nombre (mDNS): 41 comprobaciones
+python3 esp32/prueba_wifi_en_pc.py
 ```
 
 Con la VM encendida y el broker levantado, dos pruebas más:

@@ -5,8 +5,11 @@
 #
 # Hace tres cosas y se puede repetir sin miedo (es idempotente):
 #   1. Crea mosquitto/certs con una CA propia y un certificado de servidor
-#      con subjectAltName para localhost, tarraco-mqtt, 127.0.0.1 y la IP que
-#      se pase como primer argumento.
+#      con subjectAltName para localhost, tarraco-mqtt, tarraco-mqtt.local
+#      (el nombre fijo del broker en mDNS), el nombre mDNS del portátil
+#      (MQTT_BROKER_DNS, por defecto a204-102.local), 127.0.0.1 y la IP que
+#      se pase como primer argumento. La placa se conecta por el nombre, no
+#      por la IP, que cambia con la red.
 #   2. Crea mosquitto/passwd con los tres usuarios del proyecto.
 #   3. Deja los permisos en orden: passwd en 600 y la clave del servidor en 640.
 #
@@ -31,6 +34,9 @@ ACL_FILE="$MOSQ_DIR/acl"
 IMAGE="eclipse-mosquitto:2"
 
 IP_BROKER="${MQTT_BROKER_IP:-192.168.98.16}"
+# Nombre mDNS del portátil que hace de broker (lo publica avahi): la placa
+# resuelve este nombre y verifica contra él el certificado.
+DNS_NAME="${MQTT_BROKER_DNS:-a204-102.local}"
 FORCE=0
 
 for arg in "$@"; do
@@ -81,7 +87,7 @@ SRV_CSR="$CERTS_DIR/server.csr"
 SRV_CRT="$CERTS_DIR/server.crt"
 EXT_FILE="$CERTS_DIR/server.ext"
 
-SAN="DNS:localhost,DNS:tarraco-mqtt,IP:127.0.0.1,IP:$IP_BROKER"
+SAN="DNS:localhost,DNS:tarraco-mqtt,DNS:tarraco-mqtt.local,DNS:$DNS_NAME,IP:127.0.0.1,IP:$IP_BROKER"
 
 if [ "$FORCE" -eq 1 ] || [ ! -s "$CA_CRT" ] || [ ! -s "$CA_KEY" ]; then
     echo "[1/3] Generando la CA propia (10 anos)..."

@@ -80,6 +80,17 @@ class ErrorMQTT(Exception):
     """Fallo de protocolo, de red o de autenticación."""
 
 
+def _es_ipv4(texto):
+    """True si `texto` es una IPv4 con los cuatro octetos en rango."""
+    partes = texto.split(".")
+    if len(partes) != 4:
+        return False
+    for parte in partes:
+        if not parte.isdigit() or int(parte) > 255:
+            return False
+    return True
+
+
 def _es_timeout(exc):
     codigo = exc.args[0] if exc.args else None
     if codigo in _ESPERAS:
@@ -131,9 +142,14 @@ class ClienteMQTT:
     """Cliente MQTT 3.1.1 mínimo, síncrono y sin hilos."""
 
     def __init__(self, cliente_id, host, puerto=1883, usuario=None, contrasena=None,
-                 keepalive=60, tls=False, ca=None):
+                 keepalive=60, tls=False, ca=None, server_hostname=None):
         self.cliente_id = cliente_id
         self.host = host
+        # Nombre con el que se verifica el certificado del servidor (SNI y CN).
+        # Si no se da, es el mismo `host`. Sirve para conectar a una IP
+        # resuelta aparte (por ejemplo por mDNS) y seguir verificando el
+        # certificado contra el nombre, que es lo que lleva el SAN.
+        self.server_hostname = server_hostname or host
         self.puerto = puerto
         self.usuario = usuario
         self.contrasena = contrasena
@@ -161,10 +177,18 @@ class ClienteMQTT:
         # uno conecte: en una red IPv4, el primero (::1) falla y el segundo no.
         sock = None
         errores = []
-        try:
-            direcciones = socket.getaddrinfo(self.host, self.puerto)
-        except OSError as exc:
-            raise ErrorMQTT("no se puede resolver %s: %s" % (self.host, exc))
+        # Una IPv4 literal no pasa por el DNS: en la placa, getaddrinfo()
+        # con una IP seguia preguntando al router y podia tardar o fallar
+        # (OSError -202) cuando el DNS de la red no respondia. La
+        # direccion se monta a mano y se salta getaddrinfo.
+        if _es_ipv4(self.host):
+            direcciones = [(socket.AF_INET, socket.SOCK_STREAM, 0, None,
+                            (self.host, self.puerto))]
+        else:
+            try:
+                direcciones = socket.getaddrinfo(self.host, self.puerto)
+            except OSError as exc:
+                raise ErrorMQTT("no se puede resolver %s: %s" % (self.host, exc))
         for familia, tipo, _proto, _canon, direccion in direcciones:
             intento = socket.socket(familia, tipo)
             intento.settimeout(espera)
@@ -219,10 +243,10 @@ class ClienteMQTT:
                 # El plazo se pone en el socket crudo, que es el que lee
                 # mbedtls por debajo.
                 sock.settimeout(10)
-                return contexto.wrap_socket(sock, server_hostname=self.host)
+                return contexto.wrap_socket(sock, server_hostname=self.server_hostname)
             return ssl.wrap_socket(
                 sock,
-                server_hostname=self.host,
+                server_hostname=self.server_hostname,
                 cert_reqs=ssl.CERT_REQUIRED,
                 ca_certs=self.ca,
             )

@@ -173,7 +173,7 @@ def main() -> int:
     texto = plantilla.read_text(encoding="utf-8") if plantilla.exists() else ""
     comprueba("existe config_ejemplo.py en el paquete", plantilla.exists())
     comprueba("config_ejemplo.py declara AUTARRANQUE", "AUTARRANQUE" in texto)
-    for clave in ("WIFI_SSID", "WIFI_PASS", "HOST", "PUERTO", "USUARIO",
+    for clave in ("WIFI_REDES", "HOST", "HOSTS", "PUERTO", "USUARIO",
                   "CONTRASENA", "TLS", "CA", "PARKING", "PIN_SERVO",
                   "SEGUNDOS_ABIERTA", "PIN_LED", "TIEMPO_LIMITE"):
         comprueba(f"config_ejemplo.py declara {clave}", clave in texto)
@@ -182,6 +182,8 @@ def main() -> int:
     if config.exists():
         real = config.read_text(encoding="utf-8")
         comprueba("config.py declara AUTARRANQUE", "AUTARRANQUE" in real)
+        comprueba("config.py declara las redes WiFi",
+                  "WIFI_REDES" in real or "WIFI_SSID" in real)
     else:
         avisos.append(
             "no hay config.py en la carpeta: en un clon limpio es normal "

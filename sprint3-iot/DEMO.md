@@ -21,7 +21,7 @@ IDE. Ver `esp32/viper/GUIA-VIPER-IDE.md`.
 | Puente HTTP → MQTT | VM, puerto 8099 | `bash tools/arranca_puente.sh estat` |
 | Lector de matrículas (OCR) | VM, puerto 8098 | `bash tools/arranca_ocr.sh estat` → `salud: {"ok": true, "tesseract": true}` |
 | Barrera: placa ESP32 **o** simulador | USB del portátil, o VM | placa: LED parpadea con `AUTARRANQUE = True`; simulador: `bash tools/arranca_simulador.sh estat` |
-| Red | portátil y placa en `pedro` | la placa debe tener IP `192.168.98.x` |
+| Red | portátil y placa en la misma red (`pedro` o `dlink`) | la placa debe tener IP `192.168.98.x`; el broker se busca por el nombre `a204-102.local` (`HOSTS`), no por la IP |
 
 Sin placa a mano, el **simulador hace de ESP32**: se suscribe al mismo tema,
 mueve el servo simulado (0° → 90° → 0°) y publica el estado como `"barrera":

@@ -47,11 +47,12 @@ i la lògica d'arrencada (vegeu §8).
   funcionar igual, però les proves d'aquesta guia es van escriure per a 1.29.0.
 
 - **El `config.py` d'aquesta carpeta** ja porta els valors de l'última classe
-  (xarxa `pedro`, broker `192.168.98.16`, usuari `barrera-sim`). Si la xarxa o
-  la IP canvien, es toquen aquestes línies abans d'enganxar-lo. Si `config.py`
-  no hi és (per exemple, perquè has clonat el repositori i el `.gitignore`
-  l'ha deixat fora), copia `config_ejemplo.py` a `config.py` i omple les
-  línies de §5.1.
+  (xarxes `pedro` i `dlink` a `WIFI_REDES`, broker pel nom `a204-102.local`
+  amb la IP de respatller a `HOSTS`, usuari `barrera-sim`). Si la xarxa o el
+  portàtil canvien, es toquen aquestes línies abans d'enganxar-lo. Si
+  `config.py` no hi és (per exemple, perquè has clonat el repositori i el
+  `.gitignore` l'ha deixat fora), copia `config_ejemplo.py` a `config.py` i
+  omple les línies de §5.1.
 
 - **No cal esborrar res** per començar. Els fitxers que hi hagi a la placa es
   poden sobreescriure; `boot.py` i `main.py` són els que manen.
@@ -179,8 +180,12 @@ el GND comú.
 Abans d'executar res, mira que aquestes línies siguin les de la xarxa de classe:
 
 ```python
-WIFI_SSID = "pedro"
-HOST = "192.168.98.16"      # la IP del broker (la VM) dins de la mateixa xarxa
+WIFI_REDES = [
+    ("pedro", "la-clave"),
+    ("dlink", "la-clave"),
+]
+HOST = "a204-102.local"     # el NOM del portàtil que fa de broker (mDNS), no la IP
+HOSTS = ["a204-102.local", "192.168.98.16"]   # en ordre; la IP només de respatller
 PUERTO = 8883
 USUARIO = "barrera-sim"
 TLS = True
@@ -189,7 +194,23 @@ PIN_SERVO = 13
 AUTARRANQUE = False
 ```
 
-Les contrasenyes (`WIFI_PASS` i la del broker) ja hi són; no es copien a
+Amb `WIFI_REDES` la placa prova totes les xarxes de la llista, en aquest ordre:
+al arrancar escaneja les que es veuen i es queda amb la primera que connecta;
+si una està caiguda (per exemple `pedro`) no gasta l'espera i passa a la
+següent (`dlink`). El `config.py` antic, amb `WIFI_SSID` i `WIFI_PASS`,
+segueix valent per a una sola xarxa.
+
+Amb `HOST` i `HOSTS` el broker es busca pel **nom** del portàtil
+(`a204-102.local`, el que publica avahi; es pot comprovar amb
+`getent hosts a204-102.local`), no per la IP que el router dóna avui i que
+canvia quan canvia la xarxa (`pedro`, `dlink`, una altra...). El firmware
+resol el nom per mDNS, connecta a la IP que rep i verifica el certificat
+contra el nom (`server_hostname`): el SAN de `server.crt` ha de portar
+`DNS:a204-102.local` (el posa `crea-credencials.sh` amb
+`MQTT_BROKER_DNS`). Si el mDNS no respon, passa al següent de `HOSTS` (la IP
+de respatller).
+
+Les contrasenyes (`WIFI_REDES` i la del broker) ja hi són; no es copien a
 aquesta guia ni es pugen al repositori.
 
 ### 5.2 Arrancar-la a mà (el mode normal de classe)
@@ -205,15 +226,20 @@ Ha de sortir, en aquest ordre:
 
 ```
 [ARRANQUE] parking=1 pin=13 segundos=5.0
-[WIFI] conectando a pedro...
+[WIFI] conectando a dlink (1 de 2)...
 [WIFI] conectado: 192.168.98.xx
 [RELOJ] sincronizado: ...
 [SERVO] en posicion cerrada
 [LED] en GPIO2, parpadeo de arranque hecho
-[MQTT] conectado a 192.168.98.16:8883 como barrera-sim
+[MQTT] conectado a a204-102.local (192.168.98.16):8883 como barrera-sim
 [MQTT] suscrito a tarraco/barrera/1/obre
 [MQTT] estado publicado: cerrada
 ```
+
+Amb `pedro` caiguda, l'escàner no la veu i la primera que es prova és `dlink`.
+Si `pedro` torna a estar a la vista, surt primer `[WIFI] conectando a pedro
+(1 de 2)...`; si no respon en 15 s, passa a `[WIFI] conectando a dlink
+(2 de 2)...`.
 
 A partir d'aquí, la placa escolta. Per aturar-la, `Ctrl-C`.
 
@@ -235,9 +261,14 @@ Per ordre:
    machine.RTC().datetime((2026, 12, 15, 10, 0, 0, 0, 0))
    ```
 
-2. **La IP del certificat.** El certificat del broker ha de portar al SAN la IP
-   a la qual es connecta la placa (`192.168.98.16`). Si la IP ha canviat, s'ha
-   de regenerar **només el certificat del servidor**, no la CA.
+2. **El nom del certificat.** El certificat del broker ha de portar al SAN el
+   nom amb el qual es connecta la placa (`DNS:a204-102.local`, el del portàtil
+   que fa de broker, i el `tarraco-mqtt` de sempre). Si el portàtil canvia de
+   nom, s'ha de regenerar **només el certificat del servidor**, no la CA:
+   s'edita `server.ext` a la carpeta de certificats de la VM, es crea una CSR
+   nova amb `server.key` i es torna a signar amb `ca.crt`/`ca.key`
+   (`openssl x509 -req ... -extfile server.ext`). No es fa servir `--force`
+   de `crea-credencials.sh`: regeneraria la CA i la placa rebutjaria el broker.
 
 3. **El `ca.crt`.** Ha de ser exactament el de
    `../../mqtt/mosquitto/certs/ca.crt`. Una CA diferent fa que la placa rebutgi
@@ -307,7 +338,8 @@ He provat això al PC l'11/12/2026, sense placa:
 - Les còpies del paquet són idèntiques als originals (sha256).
 - El firmware de la barrera i el client MQTT segueixen passant les proves que ja
   passaven: 23/23 del servo, 2/2 del LED, 24/24 del broker i 14/14 de la
-  integració en CPython.
+  integració en CPython. La tria de xarxa WiFi (diverses xarxes a `WIFI_REDES`,
+  una de caiguda i una altra a la vista) és `prueba_wifi_en_pc.py`, 23/23.
 
 **No he pogut provar això** (necessita placa, navegador i xarxa de classe):
 

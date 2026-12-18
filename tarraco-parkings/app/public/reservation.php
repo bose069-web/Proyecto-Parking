@@ -248,7 +248,7 @@ render_header('Nueva reserva', 'reservas');
                     </div>
 
                     <div class="field field-full">
-                        <label class="check">
+                        <label class="check check-condiciones">
                             <input type="checkbox" name="condiciones" value="1" required
                                 <?= ($_POST['condiciones'] ?? '') === '1' ? 'checked' : '' ?>>
                             <span>He leído y acepto las

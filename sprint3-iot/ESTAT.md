@@ -1,4 +1,4 @@
-# Sprint 3 · IOT (tarea 86928) — estado, 16/12/2026
+# Sprint 3 · IOT (tarea 86928) — estado, 18/12/2026
 
 **Entrega: viernes 8/1/2027 a las 23:59**, según el plan replanificado del repo
 (`pla/PLANIFICACION.md`, rama `sprint3-planificacion`). El aviso anterior de esta
@@ -9,6 +9,39 @@ lo sustituye y fija el 8/1 como vencimiento real. El volcado de Moodle que hay e
 La regla que ordena el trabajo: **todo lo que necesita hardware (ESP32, servo,
 cámara) se hace y se graba antes del 21/12**; en vacaciones solo quedan
 documentación, presentación y revisión.
+
+## 18/12/2026: la red pasa a `dlink` y el broker se busca por nombre
+
+**Lo que cambió:** `pedro` ya no está; ahora hay otra red llamada `dlink`
+(abierta, sin contraseña). Como la IP del portátil cambia con la red
+(`192.168.98.16` hoy), el broker ya no se busca por IP sino por el **nombre
+mDNS** del portátil, `a204-102.local`: el firmware resuelve el nombre, conecta
+a la IP que contesta y verifica el certificado contra el nombre
+(`server_hostname`).
+
+| Fichero | Cambio |
+|---|---|
+| `esp32/config.py`, `esp32/viper/config.py` | `WIFI_REDES = [("pedro", ...), ("dlink", "")]`; `HOST = "a204-102.local"` y `HOSTS = ["a204-102.local", "192.168.98.16"]` |
+| `esp32/cliente_barrera.py` | `conecta_wifi()` con `WIFI_REDES` (escanea y prueba primero las visibles); `resuelve_host()` (DNS del router y mDNS para `.local`) y `conecta()` recorriendo `HOSTS` |
+| `mqtt/mqtt_min.py` | `ClienteMQTT(..., server_hostname=...)`: el socket va a la IP y el TLS verifica el nombre |
+| VM, `server.crt` | re-firmado con la misma CA: SAN `DNS:localhost, DNS:tarraco-mqtt, DNS:a204-102.local, IP:127.0.0.1, IP:192.168.98.16`; `tarraco-mqtt` reiniciado |
+| `mqtt/crea-credencials.sh` | `MQTT_BROKER_DNS` (por defecto `a204-102.local`) añadido al SAN |
+
+**Medido:**
+- `python3 esp32/prueba_wifi_en_pc.py` → **41/41** (redes, mDNS, HOSTS, server_hostname).
+- `python3 esp32/prueba_mqtt_en_pc.py` → **44/44**; `esp32/viper/prueba_pack_en_pc.py` → **63/63**.
+- TLS contra Mosquitto por IP con `-servername a204-102.local` y
+  `-verify_hostname a204-102.local` → `Verification: OK`; el cliente `mqtt_min`
+  conecta con `server_hostname="a204-102.local"` y recibe el estado retenido.
+- El mDNS de `a204-102.local` contesta `192.168.98.16` (avahi del portátil).
+
+**Pendiente (hasta liberar `/dev/ttyUSB0`, que tiene Chrome/Viper):** subir a
+la placa `cliente_barrera.py`, `mqtt_min.py` y `config.py` (los tres: el
+`cliente_barrera.py` viejo no entiende `WIFI_REDES` ni `HOSTS`), reiniciar y
+comprobar `[WIFI] conectando a dlink` → `[WIFI] conectado` →
+`[MQTT] conectado a a204-102.local (192.168.98.16):8883 como barrera-sim` →
+estado retenido `"barrera": "esp32"`. Después, `tools/prueba_cliente.py
+--comproba-barrera` (parking 1) para ver el servo abrir.
 
 ## Prueba del 16/12/2026: stack arriba, la cadena web → MQTT y el servo pendiente de WiFi
 

@@ -406,6 +406,32 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
 .check { display: flex; align-items: center; gap: .5rem; font-weight: 500; }
 .check input { width: auto; }
 
+/* Aceptar las condiciones es obligatorio y se pulsaba en una casilla de 13 px:
+   demasiado pequeña, sobre todo en el móvil. La caja entera es clicable, con
+   una casilla de 24 px y 48 px de alto mínimo (Objetivo táctil, WCAG 2.5.8). */
+.check-condiciones {
+    width: 100%;
+    align-items: flex-start;
+    gap: .75rem;
+    padding: .85rem 1rem;
+    border: 1px solid #c9d6e0;
+    border-radius: 10px;
+    background: #f7fafc;
+    line-height: 1.45;
+    cursor: pointer;
+    min-height: 48px;
+}
+.check-condiciones input[type="checkbox"] {
+    width: 1.5rem;
+    height: 1.5rem;
+    flex: 0 0 auto;
+    margin: .1rem 0 0;
+    accent-color: var(--brand);
+    cursor: pointer;
+}
+.check-condiciones:hover { border-color: var(--brand); }
+.check-condiciones:has(input:checked) { background: #e8f1f7; border-color: var(--brand); }
+
 /* -------------------------------- avisos ------------------------------- */
 .alert {
     border-radius: 10px;

@@ -12,12 +12,27 @@
 # ASIX2 0379 · Sprint 3 (IOT) · Grupo 6
 
 # --- WiFi -------------------------------------------------------------------
-WIFI_SSID = "NOMBRE-DE-LA-RED"
-WIFI_PASS = "CLAVE-DEL-WIFI"
+# Redes a las que se puede conectar la placa, en orden de preferencia. Al
+# arrancar se prueban todas: primero las que el escáner ve ahora mismo. El
+# ESP32 solo entiende 2,4 GHz: si el AP va a 5 GHz no lo verá.
+#
+# La versión anterior de config.py traía WIFI_SSID y WIFI_PASS; si solo están
+# esas dos, el firmware las usa como una única red (sigue funcionando).
+WIFI_REDES = [
+    ("NOMBRE-DE-LA-RED", "CLAVE-DEL-WIFI"),
+    ("OTRA-RED", "CLAVE-DE-LA-OTRA-RED"),
+]
 
 # --- Broker MQTT ------------------------------------------------------------
-# En el despliegue del Sprint 2, el broker corre en la VM y publica el 8883.
-HOST = "192.168.98.16"
+# El broker se llama por NOMBRE, no por IP: la IP del portátil cambia con la
+# red (pedro, dlink, ...) y el nombre no. `tarraco-mqtt.local` lo contesta el
+# respondedor mDNS del portátil (tools/descubre_broker.py); si no está, el
+# firmware pasa al siguiente de HOSTS (una IP de respaldo). El certificado
+# del servidor lleva ese nombre en el SAN y se verifica contra él.
+HOST = "tarraco-mqtt.local"
+HOSTS = ["tarraco-mqtt.local", "192.168.98.16"]
+# Servidores NTP a probar, en orden. El primero por IP no necesita DNS.
+NTP_HOSTS = ["192.168.128.90", "pool.ntp.org"]
 PUERTO = 8883
 USUARIO = "barrera-sim"
 CONTRASENA = "LA-CONTRASENA-QUE-DIJO-crea-credencials.sh"

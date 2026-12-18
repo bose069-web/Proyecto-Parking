@@ -196,6 +196,36 @@ una CA distinta hace que la placa rechace el certificado del broker.
 `config.py` no se sube al repositorio: lleva la contraseña del WiFi y la del
 broker. El `.gitignore` de `sprint3-iot/` lo excluye.
 
+Las redes WiFi van en `config.py` como una lista, en orden de preferencia:
+
+```python
+WIFI_REDES = [
+    ("pedro", "CLAVE-DE-PEDRO"),
+    ("dlink", "CLAVE-DE-DLINK"),
+]
+```
+
+`cliente_barrera.py` escanea las redes que hay y prueba primero las que están a
+la vista; si la primera no conecta, pasa a la siguiente. Así una red caída (por
+ejemplo `pedro`) no gasta la espera antes de probar `dlink`. El formato antiguo
+de una sola red (`WIFI_SSID` y `WIFI_PASS`) sigue funcionando.
+
+El broker se busca por **nombre**, no por IP: la IP del portátil cambia con la
+red y el nombre no.
+
+```python
+HOST = "a204-102.local"                      # nombre mDNS del portátil (avahi)
+HOSTS = ["a204-102.local", "192.168.98.16"]   # en orden; la IP de respaldo
+```
+
+El firmware resuelve el nombre por mDNS (consulta a `224.0.0.251:5353`, con el
+bit QU para que avahi conteste por unicast), conecta a la IP que recibe y
+verifica el certificado contra el nombre (`server_hostname`). Por eso el SAN
+de `server.crt` tiene que llevar `DNS:a204-102.local`; el 18/12/2026 se
+re-firmó el certificado del servidor con la CA de siempre para añadirlo. El
+SAN lo pone `crea-credencials.sh` (`MQTT_BROKER_DNS`, por defecto
+`a204-102.local`).
+
 ## 5. Primera prueba, por orden
 
 1. **LED.** Ejecutar `esp32/prueba_led.py` desde el REPL (`import prueba_led;

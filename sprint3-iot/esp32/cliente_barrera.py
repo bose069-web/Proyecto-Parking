@@ -18,8 +18,8 @@
 # CONFIGURACIÓN
 # `config.py`, al lado de este fichero, con estas constantes:
 #
-#   WIFI_SSID = "mi-red"
-#   WIFI_PASS = "la-clave-del-wifi"
+#   WIFI_REDES = [("mi-red", "la-clave-del-wifi"), ("otra-red", "su-clave")]
+#   (o, como antes, WIFI_SSID = "mi-red" y WIFI_PASS = "la-clave-del-wifi")
 #   HOST = "192.168.98.16"
 #   PUERTO = 8883
 #   USUARIO = "barrera-sim"
@@ -36,6 +36,7 @@
 #
 # ASIX2 0379 · Sprint 3 (IOT) · Grupo 6
 
+import gc
 import json
 import sys
 import time
@@ -43,11 +44,22 @@ import time
 import mqtt_min
 from barrera import Barrera, Led, Servo
 
+# Reloj monotono para los plazos. En el ESP32 `time.time()` es un entero de
+# segundos desde 2000 y los float son de 32 bits: `time.time() + 2.0` pierde
+# la fraccion y la comparacion se vuelve falsa (medido el 18/12/2026: el
+# bucle de mDNS no llegaba a ejecutarse ni una vez). Se usan ticks_ms, que
+# no salta cuando el RTC se pone en hora, y en CPython monotonic.
+_ahora_ms = mqtt_min._ahora_ms
+_ms_desde = mqtt_min._ms_desde
+
 # Valores de arranque. Los de verdad se ponen en config.py o por argumentos.
 CONFIG = {
     "wifi_ssid": None,
     "wifi_pass": None,
+    "wifi_redes": None,
     "host": "192.168.1.50",
+    "hosts": None,
+    "ntp": None,
     "puerto": 8883,
     "usuario": "barrera-sim",
     "contrasena": "",
@@ -87,9 +99,74 @@ def traza(texto):
     print(texto)
 
 
-def conecta_wifi(ssid, clave, espera=15):
-    """Conecta el WiFi si hay ssid. En el PC no hay módulo network y se salta."""
-    if not ssid:
+def _lista_de_redes(redes):
+    """Normaliza lo que haya en config.py a una lista de pares (ssid, clave).
+
+    Acepta una red suelta (texto), una lista de nombres (redes abiertas) y
+    una lista de pares `("ssid", "clave")`.
+    """
+    if not redes:
+        return []
+    if isinstance(redes, (str, bytes)):
+        return [(redes, "")]
+    salida = []
+    for red in redes:
+        if isinstance(red, (str, bytes)):
+            salida.append((red, ""))
+        elif isinstance(red, (list, tuple)):
+            if len(red) >= 2:
+                salida.append((red[0], red[1] or ""))
+            elif len(red) == 1:
+                salida.append((red[0], ""))
+    return salida
+
+
+def _nombre_de_red(valor):
+    """El escáner de MicroPython puede devolver el SSID como texto o bytes."""
+    if isinstance(valor, bytes):
+        try:
+            return valor.decode("utf-8")
+        except UnicodeError:
+            return valor.decode("utf-8", "replace")
+    return valor
+
+
+def _redes_a_la_vista(wlan):
+    """Nombres de las redes que el escáner ve ahora, o None si no puede."""
+    try:
+        vistas = wlan.scan()
+    except Exception as exc:
+        traza("[WIFI] el escáner no responde (%s); se prueban todas las redes" % exc)
+        return None
+    nombres = []
+    for red in vistas:
+        if red and red[0]:
+            nombres.append(_nombre_de_red(red[0]))
+    return nombres
+
+
+def conecta_wifi(ssid, clave=None, espera=15):
+    """Conecta el WiFi probando, en orden, las redes de config.py.
+
+    Se puede llamar con una sola red, como antes:
+
+        conecta_wifi("pedro", "hola1234")
+
+    o con la lista de `WIFI_REDES`:
+
+        conecta_wifi([("pedro", "hola1234"), ("dlink", "la-clave")])
+
+    Si el escáner ve alguna de las redes de la lista, se prueban primero esas
+    (en el orden de config.py) y una red caída no gasta la espera; después se
+    prueban las demás. En el PC no hay módulo network y se salta.
+    """
+    if isinstance(ssid, (list, tuple)):
+        redes = _lista_de_redes(ssid)
+    elif ssid:
+        redes = [(ssid, clave or "")]
+    else:
+        redes = []
+    if not redes:
         traza("[WIFI] sin ssid: se supone que ya hay red (modo PC)")
         return True
     try:
@@ -100,31 +177,103 @@ def conecta_wifi(ssid, clave, espera=15):
 
     wlan = network.WLAN(network.STA_IF)
     wlan.active(True)
-    if not wlan.isconnected():
-        traza("[WIFI] conectando a %s..." % ssid)
-        wlan.connect(ssid, clave)
-    for _ in range(espera * 2):
-        if wlan.isconnected():
-            traza("[WIFI] conectado: %s" % (wlan.ifconfig()[0],))
-            return True
-        time.sleep(0.5)
-    traza("[WIFI] no se ha conectado en %d s" % espera)
+    if wlan.isconnected():
+        traza("[WIFI] ya conectado: %s" % (wlan.ifconfig()[0],))
+        return True
+
+    vistas = _redes_a_la_vista(wlan)
+    if vistas:
+        orden = [red for red in redes if _nombre_de_red(red[0]) in vistas]
+        orden += [red for red in redes if red not in orden]
+    else:
+        orden = list(redes)
+
+    for numero, red in enumerate(orden, 1):
+        nombre = _nombre_de_red(red[0])
+        clave_red = red[1] or ""
+        # El AP de clase llega flojo (-77 dBm) y la asociación falla a ratos:
+        # se reintenta. Medido el 18/12/2026: conectó en el 5.º intento.
+        for intento in range(1, 4):
+            traza("[WIFI] conectando a %s (%d de %d, intento %d)..." % (
+                nombre, numero, len(orden), intento))
+            try:
+                wlan.disconnect()
+            except Exception:
+                pass
+            time.sleep(0.3)
+            try:
+                if clave_red:
+                    wlan.connect(nombre, clave_red)
+                else:
+                    wlan.connect(nombre)
+            except Exception as exc:
+                traza("[WIFI] no se ha podido conectar a %s: %s" % (nombre, exc))
+                time.sleep(1)
+                continue
+            for _ in range(max(1, int(espera * 2))):
+                if wlan.isconnected():
+                    traza("[WIFI] conectado: %s" % (wlan.ifconfig()[0],))
+                    return True
+                time.sleep(0.5)
+            traza("[WIFI] %s no responde en %d s" % (nombre, espera))
+    traza("[WIFI] ninguna de las %d redes ha funcionado" % len(orden))
     return False
 
 
-def sincroniza_reloj(espera=10):
+def resuelve_host(nombre):
+    """IPv4 (texto) para un nombre: un literal, o lo que diga getaddrinfo.
+
+    En el ESP32 `socket.getaddrinfo()` pregunta por mDNS a los nombres
+    `*.local` (lo hace lwIP): `tarraco-mqtt.local` lo contesta el respondedor
+    del portátil (`tools/descubre_broker.py`). Así el broker se busca por
+    nombre y no por la IP, que cambia con la red (`pedro`, `dlink`, ...).
+    """
+    if not nombre:
+        return None
+    if mqtt_min._es_ipv4(nombre):
+        return nombre
+    try:
+        import socket
+        for info in socket.getaddrinfo(nombre, 0):
+            if info[0] != socket.AF_INET:
+                continue
+            direccion = info[4]
+            if isinstance(direccion, (tuple, list)):
+                # CPython y el puerto esp32: sockaddr = (ip, puerto).
+                ip = direccion[0] if direccion else None
+            elif isinstance(direccion, (bytes, bytearray)) and len(direccion) >= 8:
+                # Puerto unix de MicroPython: sockaddr codificado (familia 2
+                # bytes, puerto 2, IPv4 4 bytes en big-endian).
+                ip = "%d.%d.%d.%d" % (direccion[4], direccion[5], direccion[6], direccion[7])
+            else:
+                ip = None
+            if ip and mqtt_min._es_ipv4(ip):
+                return ip
+    except Exception as exc:
+        traza("[RED] no se puede resolver %s: %s" % (nombre, exc))
+    return None
+
+
+def sincroniza_reloj(espera=10, hosts=None):
     """Pone en hora el RTC del ESP32 con NTP.
 
     Sin esto, la placa arranca en 2000-01-01 y mbedtls rechaza el certificado
     del broker con "not yet valid": el certificado se emitió en 2026. En el
     puerto unix de MicroPython no hay `ntptime` y el reloj ya es el del PC, así
     que la falta del módulo no es un error.
+
+    `hosts` es la lista de servidores NTP (config.py: NTP_HOSTS). Se prueba
+    primero uno por IP, sin DNS: el DNS del router falla a ratos y con él
+    `pool.ntp.org` se queda en OSError y el reloj sin arreglar.
     """
     try:
         import ntptime
     except ImportError:
         traza("[RELOJ] sin ntptime (modo PC); se usa el reloj del sistema")
         return True
+
+    if not hosts:
+        hosts = ["192.168.128.90", "pool.ntp.org"]
 
     # Hay dos generaciones de la API y no coinciden:
     #   - `ntptime.settime()` existe en todas las versiones de MicroPython;
@@ -134,20 +283,21 @@ def sincroniza_reloj(espera=10):
     tiene_sntp_sync = hasattr(ntptime, "sntp_sync")
 
     for intento in range(3):
-        try:
-            if tiene_sntp_sync:
-                ntptime.sntp_sync("pool.ntp.org")
-            else:
-                ntptime.host = "pool.ntp.org"
-                ntptime.settime()
-            anio = time.localtime()[0]
-            if anio < 2020:
-                raise OSError("el RTC sigue en %d" % anio)
-            traza("[RELOJ] sincronizado: %s" % (time.localtime(),))
-            return True
-        except (OSError, AttributeError) as exc:
-            traza("[RELOJ] intento %d fallido: %s" % (intento + 1, exc))
-            time.sleep(2)
+        for host in hosts:
+            try:
+                if tiene_sntp_sync:
+                    ntptime.sntp_sync(host)
+                else:
+                    ntptime.host = host
+                    ntptime.settime()
+                anio = time.localtime()[0]
+                if anio < 2020:
+                    raise OSError("el RTC sigue en %d" % anio)
+                traza("[RELOJ] sincronizado con %s: %s" % (host, time.localtime()))
+                return True
+            except (OSError, AttributeError) as exc:
+                traza("[RELOJ] %s falló (intento %d): %s" % (host, intento + 1, exc))
+        time.sleep(2)
     # Último recurso: si el RTC ya tenía una fecha plausible, se sigue.
     anio = time.localtime()[0]
     if anio >= 2020:
@@ -170,6 +320,8 @@ def config_de_argv(argv=None):
             nombre = clave.upper()
             if hasattr(local, nombre):
                 cfg[clave] = getattr(local, nombre)
+        if hasattr(local, "NTP_HOSTS"):
+            cfg["ntp"] = local.NTP_HOSTS
 
     if argv is None:
         # En algunas placas sys.argv no existe: se arranca por import main.
@@ -195,10 +347,34 @@ def config_de_argv(argv=None):
                 elif nombre in ("segundos", "tiempo_limite"):
                     valor = float(valor)
                 cfg[nombre] = valor
+                if nombre == "host":
+                    cfg["hosts"] = [valor]
                 i += 2
                 continue
         traza("[CONFIG] argumento ignorado: %s" % arg)
         i += 1
+    # Lista de redes: si config.py trae WIFI_REDES se usa tal cual. Si solo
+    # trae las constantes antiguas WIFI_SSID/WIFI_PASS, se monta con esa red.
+    if not cfg.get("wifi_redes") and cfg.get("wifi_ssid"):
+        cfg["wifi_redes"] = [(cfg["wifi_ssid"], cfg.get("wifi_pass") or "")]
+    # Lista de brokers a probar: HOSTS si esta en config.py; si no, el HOST
+    # de siempre como unica direccion.
+    if cfg.get("hosts"):
+        if not isinstance(cfg["hosts"], (list, tuple)):
+            cfg["hosts"] = [cfg["hosts"]]
+        else:
+            cfg["hosts"] = list(cfg["hosts"])
+        cfg["host"] = cfg["hosts"][0]
+    elif cfg.get("host"):
+        cfg["hosts"] = [cfg["host"]]
+    else:
+        cfg["hosts"] = []
+    # Servidores NTP: NTP_HOSTS de config.py; si no esta, la lista de casa.
+    if cfg.get("ntp"):
+        if not isinstance(cfg["ntp"], (list, tuple)):
+            cfg["ntp"] = [cfg["ntp"]]
+        else:
+            cfg["ntp"] = list(cfg["ntp"])
     return cfg
 
 
@@ -235,12 +411,12 @@ def main(cfg=None):
         traza("[ERROR] falta la contraseña MQTT. Ponla en config.py o con --contrasena.")
         return 2
 
-    conecta_wifi(cfg["wifi_ssid"], cfg["wifi_pass"])
+    conecta_wifi(cfg.get("wifi_redes"))
 
     if cfg["tls"]:
         # El certificado se emitió con fecha real: sin reloj correcto, mbedtls
         # lo declara "not yet valid" y el handshake falla.
-        sincroniza_reloj()
+        sincroniza_reloj(hosts=cfg.get("ntp"))
 
     servo = Servo(int(cfg["pin"]))
     barrera = Barrera(servo, parking, float(cfg["segundos"]))
@@ -264,6 +440,7 @@ def main(cfg=None):
         keepalive=30,
         tls=bool(cfg["tls"]),
         ca=cfg["ca"],
+        server_hostname=cfg["host"],
     )
 
     # El callback solo cambia el estado. Publicar aquí dentro anidaría la
@@ -292,18 +469,48 @@ def main(cfg=None):
     cliente.al_recibir = al_recibir
 
     def conecta():
-        cliente.conectar(espera=10)
-        cliente.suscribir(tema_obre(parking), qos=1)
-        traza("[MQTT] conectado a %s:%d como %s" % (cfg["host"], int(cfg["puerto"]), cfg["usuario"]))
-        traza("[MQTT] suscrito a %s" % tema_obre(parking))
-        publica(cliente, parking, "estado", {
-            "barrera": "esp32",
-            "parking": parking,
-            "estado": barrera.estado,
-            "matricula": ultima[0] if barrera.estado == "abierta" else None,
-            "ts": marca_de_tiempo(),
-        }, retain=True)
-        traza("[MQTT] estado publicado: %s" % barrera.estado)
+        """Conecta al primer broker de `cfg["hosts"]` que conteste.
+
+        Cada nombre se resuelve en el momento (DNS del router o mDNS para los
+        *.local). Si la IP del portatil cambia, la siguiente reconexion
+        resuelve el mismo nombre a la IP nueva: no hay que tocar config.py.
+        El socket va a la IP, pero el certificado se verifica contra el
+        nombre (`server_hostname`), que es lo que lleva el SAN del servidor.
+        """
+        ultimo = None
+        for nombre in cfg["hosts"]:
+            gc.collect()
+            ip = resuelve_host(nombre)
+            if not ip:
+                traza("[MQTT] no se puede resolver %s" % nombre)
+                ultimo = mqtt_min.ErrorMQTT("no se puede resolver %s" % nombre)
+                continue
+            cliente.host = ip
+            cliente.server_hostname = nombre
+            try:
+                gc.collect()
+                cliente.conectar(espera=10)
+                cliente.suscribir(tema_obre(parking), qos=1)
+            except mqtt_min.ErrorMQTT as exc:
+                traza("[MQTT] %s (%s): %s" % (nombre, ip, exc))
+                ultimo = exc
+                continue
+            if nombre == ip:
+                traza("[MQTT] conectado a %s:%d como %s" % (ip, int(cfg["puerto"]), cfg["usuario"]))
+            else:
+                traza("[MQTT] conectado a %s (%s):%d como %s" % (
+                    nombre, ip, int(cfg["puerto"]), cfg["usuario"]))
+            traza("[MQTT] suscrito a %s" % tema_obre(parking))
+            publica(cliente, parking, "estado", {
+                "barrera": "esp32",
+                "parking": parking,
+                "estado": barrera.estado,
+                "matricula": ultima[0] if barrera.estado == "abierta" else None,
+                "ts": marca_de_tiempo(),
+            }, retain=True)
+            traza("[MQTT] estado publicado: %s" % barrera.estado)
+            return
+        raise mqtt_min.ErrorMQTT("ningun broker responde (%s)" % ultimo)
 
     try:
         conecta()
@@ -311,16 +518,16 @@ def main(cfg=None):
         traza("[ERROR] %s" % exc)
         return 2
 
-    inicio = time.time()
-    proximo_intento = 0.0
+    inicio = _ahora_ms()
+    proximo_intento = None
     try:
         while True:
             try:
                 cliente.bucle(0.2)
             except mqtt_min.ErrorMQTT as exc:
                 traza("[MQTT] conexion perdida: %s" % exc)
-                if time.time() >= proximo_intento:
-                    proximo_intento = time.time() + 3.0
+                if proximo_intento is None or _ms_desde(_ahora_ms(), proximo_intento) >= 0:
+                    proximo_intento = _ahora_ms() + 3000
                     try:
                         conecta()
                     except mqtt_min.ErrorMQTT as segundo:
@@ -374,7 +581,7 @@ def main(cfg=None):
                 }, retain=False)
                 traza("[BARRERA] cerrada")
 
-            if cfg["tiempo_limite"] and time.time() - inicio >= float(cfg["tiempo_limite"]):
+            if cfg["tiempo_limite"] and _ms_desde(_ahora_ms(), inicio) >= int(float(cfg["tiempo_limite"]) * 1000):
                 traza("[FIN] tiempo de prueba cumplido")
                 break
     finally:
