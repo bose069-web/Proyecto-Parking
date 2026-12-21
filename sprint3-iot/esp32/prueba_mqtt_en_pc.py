@@ -260,9 +260,12 @@ def escenario(runtime: str, cert: str | None = None, clave: str | None = None) -
         antes = len(firmware.lineas)
         app.publicar("tarraco/barrera/2/obre",
                      '{"accion":"abrir","matricula":"9999ZZZ"}', qos=1)
-        time.sleep(1.2)
-        comprueba("una orden de otro parking no llega",
-                  not any("9999ZZZ" in l for l in firmware.lineas[antes:]), firmware.texto())
+        # La placa es la única barrera del montaje: obedece órdenes de
+        # cualquier parking (tarraco/barrera/+/obre) y publica el estado en
+        # ese mismo parking.
+        pos = firmware.espera("[BARRERA] abierta matricula=9999ZZZ", 5, antes)
+        comprueba("una orden de otro parking también llega (la placa es la única barrera)",
+                  pos > 0, firmware.texto())
 
         codigo = firmware.proceso.wait(timeout=15)
         comprueba("el firmware termina con código 0", codigo == 0, f"código={codigo}")

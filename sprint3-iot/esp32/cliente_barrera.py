@@ -567,8 +567,17 @@ def main(cfg=None):
     # espera del PUBACK con la lectura del mensaje: se publica en el bucle.
     pendiente = [None]
     ultima = [None]
+    parking_actual = [parking]
 
-    def al_recibir(_tema, carga, _qos, _retain):
+    def al_recibir(tema, carga, _qos, _retain):
+        # Acepta órdenes de CUALQUIER parking (tarraco/barrera/<n>/obre): la
+        # placa es la única barrera del montaje y en la web es fácil registrar
+        # el acceso en otro parking (la app avisa, pero la orden sale). El
+        # estado y el evento se publican en el parking de la orden recibida.
+        for parte in tema.split("/"):
+            if parte.isdigit():
+                parking_actual[0] = int(parte)
+                break
         try:
             orden = json.loads(carga.decode("utf-8"))
         except (ValueError, UnicodeError):
@@ -614,7 +623,7 @@ def main(cfg=None):
                 gc.collect()
                 traza("[MEM] antes del TLS: %s" % mqtt_min.memoria())
                 cliente.conectar(espera=10)
-                cliente.suscribir(tema_obre(parking), qos=1)
+                cliente.suscribir("tarraco/barrera/+/obre", qos=1)
                 # El estado se publica enseguida para que la aplicación sepa
                 # que la placa está viva. Si el PUBACK no llega, se cierra y
                 # se prueba el siguiente broker.
@@ -635,7 +644,7 @@ def main(cfg=None):
             else:
                 traza("[MQTT] conectado a %s (%s):%d como %s" % (
                     nombre, ip, int(cfg["puerto"]), cfg["usuario"]))
-            traza("[MQTT] suscrito a %s" % tema_obre(parking))
+            traza("[MQTT] suscrito a tarraco/barrera/+/obre")
             traza("[MQTT] estado publicado: %s" % barrera.estado)
             return
         raise mqtt_min.ErrorMQTT("ningun broker responde (%s)" % ultimo)
@@ -693,17 +702,18 @@ def main(cfg=None):
             if pendiente[0] is not None and cliente.conectado:
                 estado, matricula = pendiente[0]
                 pendiente[0] = None
-                if publica_seguro(cliente, parking, "estado", {
+                destino = parking_actual[0]
+                if publica_seguro(cliente, destino, "estado", {
                     "barrera": "esp32",
-                    "parking": parking,
+                    "parking": destino,
                     "estado": estado,
                     "matricula": matricula,
                     "ts": marca_de_tiempo(),
                 }, retain=True):
                     traza("[MQTT] estado publicado: %s" % estado)
-                publica_seguro(cliente, parking, "evento", {
+                publica_seguro(cliente, destino, "evento", {
                     "barrera": "esp32",
-                    "parking": parking,
+                    "parking": destino,
                     "evento": estado,
                     "matricula": matricula,
                     "ts": marca_de_tiempo(),
