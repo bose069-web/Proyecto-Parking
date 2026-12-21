@@ -12,6 +12,13 @@ documentación, presentación y revisión.
 
 ## 21/12/2026: la placa ya no se queda sin conexión (y se sube con una orden)
 
+**Petición de ayuda abierta (21/12, 17:30):** la placa conecta por TCP al 8883
+pero `ssl.wrap_socket` se queda colgado antes del ClientHello (ver
+`docs/ASISTENCIA-20261221.md`, con lo medido, lo descartado y lo que ha
+cambiado desde el 18/12). También aclara, con números, que el parking 1 no
+tiene plazas ni reservas de otros: lo que hay es basura de los parkings que
+crea `tests/e2e_client.py` y deja activos (21 activos, solo 4 reales).
+
 El 18/12 la placa no llegó a mover el servo: `dlink` llega floja y el firmware
 hacía **un solo intento** de WiFi y de broker al arrancar; si fallaba,
 `main()` devolvía 2 y la placa se quedaba en el REPL. Y si la conexión se caía
