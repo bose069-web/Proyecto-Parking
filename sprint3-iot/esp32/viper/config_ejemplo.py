@@ -30,7 +30,7 @@ WIFI_REDES = [
 # firmware pasa al siguiente de HOSTS (una IP de respaldo). El certificado
 # del servidor lleva ese nombre en el SAN y se verifica contra él.
 HOST = "tarraco-mqtt.local"
-HOSTS = ["tarraco-mqtt.local", "192.168.98.16"]
+HOSTS = ["tarraco-mqtt.local", "192.168.98.55"]
 # Servidores NTP a probar, en orden. El primero por IP no necesita DNS.
 NTP_HOSTS = ["192.168.128.90", "pool.ntp.org"]
 PUERTO = 8883

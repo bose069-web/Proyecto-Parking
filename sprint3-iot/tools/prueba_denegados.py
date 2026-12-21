@@ -8,6 +8,7 @@ Entra como administrador y registra dos accesos que NO deben abrir la barrera:
 Lo que se comprueba después es en el broker: ningún mensaje en
 `tarraco/barrera/1/obre`.
 """
+import os
 import re
 import sys
 
@@ -16,7 +17,8 @@ import urllib3
 
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
-BASE = "https://127.0.0.1:9443"
+# Con la VM en modo puente la web está en https://<IP de la VM> (443).
+BASE = os.environ.get("TARRACO_URL", "https://127.0.0.1:9443")
 s = requests.Session()
 s.verify = False
 

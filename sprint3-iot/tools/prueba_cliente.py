@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import re
 import string
+import os
 import sys
 import time
 from datetime import datetime, timedelta
@@ -39,7 +40,9 @@ import urllib3
 
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
-BASE = "https://127.0.0.1:9443"
+# Con la VM en modo puente la web está en https://<IP de la VM> (443).
+# TARRACO_URL permite apuntar a otra URL sin tocar el guion.
+BASE = os.environ.get("TARRACO_URL", "https://127.0.0.1:9443")
 OK = 0
 FALLOS = 0
 

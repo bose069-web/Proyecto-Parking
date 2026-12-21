@@ -61,10 +61,27 @@ aviso() { printf '   %s\n' "$*"; }
 fallo() { printf '   ERROR: %s\n' "$*" >&2; }
 
 # ---------------------------------------------------------------------------
+# La VM está en modo puente (misma LAN que el portátil y la placa): tiene su
+# propia IP 192.168.98.x y se entra por el puerto 22, sin NAT. La IP se toma de
+# la variable VM_IP, del fichero Maquinas/_work/sprint3-placa/vm-ip.txt o de la
+# tabla ARP del portátil (por la MAC de la VM).
+MAC_VM="08:00:27:37:dc:80"
+VM_IP="${VM_IP:-}"
+
+detecta_vm_ip() {
+    [ -n "$VM_IP" ] && return 0
+    local f="$MAQUINAS/_work/sprint3-placa/vm-ip.txt"
+    [ -r "$f" ] && VM_IP="$(tr -d ' \r\n' < "$f")"
+    if [ -z "$VM_IP" ] && command -v ip >/dev/null 2>&1; then
+        VM_IP="$(ip neigh 2>/dev/null | grep -i "$MAC_VM" | awk '{print $1}' | head -1)"
+    fi
+    [ -n "$VM_IP" ]
+}
+
 ssh_vm() {
     ssh -q -o IdentitiesOnly=yes -o StrictHostKeyChecking=no \
         -o UserKnownHostsFile=/dev/null -o ConnectTimeout=8 \
-        -i "$LLAVE" -p 2222 pere@127.0.0.1 "$@"
+        -i "$LLAVE" -p 22 "pere@$VM_IP" "$@"
 }
 
 vm_encendida() {
@@ -74,7 +91,7 @@ vm_encendida() {
 espera_ssh() {
     local i
     for i in $(seq 1 90); do
-        (echo > /dev/tcp/127.0.0.1/2222) 2>/dev/null && return 0
+        (echo > /dev/tcp/"$VM_IP"/22) 2>/dev/null && return 0
         sleep 2
     done
     return 1
@@ -102,8 +119,13 @@ servicios() {
     else
         aviso "$VM ya estaba encendida"
     fi
+    if ! detecta_vm_ip; then
+        fallo "no se encuentra la IP de la VM en la LAN (modo puente). Ponla en Maquinas/_work/sprint3-placa/vm-ip.txt o en la variable VM_IP."
+        return 1
+    fi
+    aviso "VM en puente: $VM_IP (SSH puerto 22)"
     if ! espera_ssh; then
-        fallo "el SSH de $VM (127.0.0.1:2222) no responde; ¿arrancó la VM?"
+        fallo "el SSH de $VM ($VM_IP:22) no responde; ¿arrancó la VM?"
         return 1
     fi
     ssh_vm 'cd /opt/tarraco-parkings && sudo docker compose up -d >/dev/null 2>&1; cd sprint3-iot/mqtt && sudo docker compose -f docker-compose.mqtt.yml up -d >/dev/null 2>&1' || true
@@ -115,30 +137,35 @@ servicios() {
         fallo "el puente no está conectado al broker"
         return 1
     fi
-    if ! curl -sk -o /dev/null -w '%{http_code}' https://127.0.0.1:9443/login.php 2>/dev/null | grep -q '200'; then
-        fallo "la aplicación no responde en https://127.0.0.1:9443"
+    if ! curl -sk -o /dev/null -w '%{http_code}' "https://$VM_IP/login.php" 2>/dev/null | grep -q '200'; then
+        fallo "la aplicación no responde en https://$VM_IP"
         return 1
     fi
-    aviso "web 9443: 200"
+    aviso "web https://$VM_IP: 200"
     return 0
 }
 
 mdns() {
-    paso "2. Respondedor mDNS del broker (tarraco-mqtt.local)"
-    if ! pgrep -f 'tools/descubre_broker.py' >/dev/null 2>&1; then
-        local log="$MAQUINAS/_work/sprint3-placa/descubre_broker.log"
-        mkdir -p "$(dirname "$log")"
-        (cd "$ARREL" && setsid nohup python3 -u tools/descubre_broker.py >> "$log" 2>&1 &)
-        sleep 1
-        aviso "arrancado (log: $log)"
-    else
-        aviso "ya estaba corriendo"
-    fi
+    paso "2. Respondedor mDNS del broker (tarraco-mqtt.local -> $VM_IP)"
+    detecta_vm_ip || { fallo "sin IP de la VM no se puede contestar el mDNS"; return 1; }
     local ip
     ip="$(cd "$ARREL" && python3 tools/descubre_broker.py --probar 2>&1)"
+    if ! echo "$ip" | grep -q "$VM_IP"; then
+        # O no está corriendo, o contesta otra IP (la del portátil, de cuando
+        # había NAT). Se para y se arranca apuntando a la VM en puente.
+        pkill -f 'tools/descubre_broker.py' 2>/dev/null && sleep 0.5
+        local log="$MAQUINAS/_work/sprint3-placa/descubre_broker.log"
+        mkdir -p "$(dirname "$log")"
+        (cd "$ARREL" && setsid nohup python3 -u tools/descubre_broker.py --ip "$VM_IP" >> "$log" 2>&1 &)
+        sleep 1.2
+        ip="$(cd "$ARREL" && python3 tools/descubre_broker.py --probar 2>&1)"
+        aviso "arrancado con --ip $VM_IP (log: $log)"
+    else
+        aviso "ya estaba corriendo y contesta $VM_IP"
+    fi
     echo "   $ip"
-    if ! echo "$ip" | grep -q '192\.168\.'; then
-        fallo "el respondedor mDNS no contesta"
+    if ! echo "$ip" | grep -q "$VM_IP"; then
+        fallo "el respondedor mDNS no contesta con la IP de la VM ($VM_IP)"
         return 1
     fi
     return 0
@@ -153,7 +180,10 @@ ntp() {
     if ! pgrep -f 'tools/servidor_ntp.py' >/dev/null 2>&1; then
         local log="$MAQUINAS/_work/sprint3-placa/servidor_ntp.log"
         mkdir -p "$(dirname "$log")"
-        sudo -v || { fallo "hace falta sudo para el puerto 123"; return 1; }
+        if ! sudo -n true 2>/dev/null; then
+            aviso "sin sudo no se puede abrir el puerto 123; la placa usará NTP_HOSTS (pool.ntp.org)"
+            return 0
+        fi
         if command -v ufw >/dev/null 2>&1 && sudo -n ufw status 2>/dev/null | grep -q 'Status: active'; then
             sudo -n ufw allow 123/udp >/dev/null 2>&1 && aviso "ufw: 123/udp abierto"
         fi
@@ -190,6 +220,7 @@ estado_broker() {
 estado() {
     paso "Estado"
     vm_encendida && aviso "VM $VM: encendida" || aviso "VM $VM: apagada"
+    detecta_vm_ip && aviso "IP de la VM (puente): $VM_IP" || aviso "IP de la VM: sin detectar (¿vm-ip.txt?)"
     if vm_encendida && espera_ssh; then
         ssh_vm 'cd /opt/tarraco-parkings/sprint3-iot && bash tools/arranca_puente.sh estat' 2>&1 | sed 's/^/   /'
         ssh_vm 'cd /opt/tarraco-parkings/sprint3-iot && bash tools/arranca_ocr.sh estat' 2>&1 | sed 's/^/   /'
@@ -410,7 +441,8 @@ PY
 
 prueba_cliente() {
     paso "7. Prueba de cliente: entrada y salida (dos órdenes al servo)"
-    (cd "$ARREL" && python3 tools/prueba_cliente.py --minutos 10 --espera autoriza --comproba-barrera)
+    detecta_vm_ip || true
+    (cd "$ARREL" && TARRACO_URL="https://${VM_IP:-127.0.0.1:9443}" python3 tools/prueba_cliente.py --minutos 10 --espera autoriza --comproba-barrera)
     local rc=$?
     if [ $rc -eq 0 ]; then
         aviso "prueba_cliente: 15 correctas, 0 fallos"
