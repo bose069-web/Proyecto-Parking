@@ -142,7 +142,7 @@ def main() -> int:
     comprueba("devuelve True", resultado is True, repr(resultado))
     comprueba("se conecta a dlink", wlan.llamadas == [("dlink", "clave-dlink")], str(wlan.llamadas))
     comprueba("no gasta la espera en pedro", "pedro" not in salida, salida)
-    comprueba("dice a quién conecta", "[WIFI] conectando a dlink (1 de 2" in salida, salida)
+    comprueba("dice a quién conecta", "[WIFI] conectando a dlink (1 de 1" in salida, salida)
     comprueba("dice la IP", "[WIFI] conectado: 192.168.98.65" in salida, salida)
 
     print("\n== 2. Las dos a la vista: manda el orden de WIFI_REDES ==")
@@ -153,17 +153,15 @@ def main() -> int:
     comprueba("se conecta a pedro (la primera de la lista)",
               wlan.llamadas == [("pedro", "hola1234")], str(wlan.llamadas))
 
-    print("\n== 3. Ninguna de la lista a la vista: se prueban todas ==")
+    print("\n== 3. Ninguna de la lista a la vista: no se pierde tiempo ==")
+    # Una red que el escáner no ve gasta 3x15 s por vuelta (pedro ya no
+    # existe; dlink es la única). Se devuelve False en seguida y el bucle de
+    # main() vuelve a escanear a los 3 s.
     wlan = WLANFalso(visibles=["OTRA-RED"], claves={"dlink": "clave-dlink"})
     resultado, salida = ejecuta([("pedro", "hola1234"), ("dlink", "clave-dlink")], wlan)
-    comprueba("devuelve True", resultado is True, repr(resultado))
-    comprueba("prueba pedro y luego dlink",
-              ["pedro", "dlink"] == [c[0] for c in wlan.llamadas][:1] + [c[0] for c in wlan.llamadas][-1:],
-              str(wlan.llamadas))
-    comprueba("reintenta pedro 3 veces", salida.count("[WIFI] conectando a pedro") == 3, salida)
-    comprueba("avisa de que pedro no responde", "[WIFI] pedro no responde en 1 s" in salida,
-              salida)
-    comprueba("acaba conectado a dlink", wlan.actual == "dlink", str(wlan.actual))
+    comprueba("devuelve False", resultado is False, repr(resultado))
+    comprueba("no intenta conectar a ninguna", wlan.llamadas == [], str(wlan.llamadas))
+    comprueba("lo dice", "ninguna de las 2 redes de config.py a la vista" in salida, salida)
 
     print("\n== 3.b El escáner falla: se prueban todas igualmente ==")
     wlan = WLANFalso(visibles=["dlink"], claves={"dlink": "clave-dlink"}, escaneo=False)
