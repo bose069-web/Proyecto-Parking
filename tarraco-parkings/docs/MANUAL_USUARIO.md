@@ -214,7 +214,7 @@ ingresos confirmados. Debajo están los tres parkings con su ocupación, las
 últimas reservas y los últimos accesos.
 
 El botón **Cerrar reservas caducadas** marca como `NO_PRESENTADA` las reservas
-activas que ya deberían haber entrado hace más de 30 minutos y no lo han hecho.
+activas cuya franja ya ha terminado sin que el vehículo haya entrado.
 También cancela las reservas que se quedaron sin pagar hace más de 15 minutos.
 
 ### 4.3 Parkings
@@ -318,7 +318,7 @@ sistema sin ningún superadministrador activo.
 | FINALIZADA | Salida dentro del tiempo previsto |
 | CON_EXCESO | Salida tardía; el exceso se cobra aparte |
 | CANCELADA | Anulada antes de empezar, con reembolso |
-| NO_PRESENTADA | Pasada la hora de entrada más 30 minutos sin entrar |
+| NO_PRESENTADA | La franja terminó sin que el vehículo entrara |
 
 ---
 

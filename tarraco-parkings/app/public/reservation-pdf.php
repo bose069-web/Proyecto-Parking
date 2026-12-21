@@ -128,8 +128,9 @@ $pdf->caja('Código de acceso', $codigo . '   ·   plaza ' . ($reserva['codigo_p
 $pdf->salto(14);
 $pdf->texto('Condiciones', 9.5, true);
 $pdf->texto(
-    'La reserva cubre la franja indicada. La entrada se autoriza hasta 30 minutos después '
-    . 'de la hora prevista; pasado ese plazo la reserva puede marcarse como no presentada. '
+    'La reserva cubre la franja indicada. La entrada se autoriza desde 30 minutos antes '
+    . 'de la hora prevista y mientras la franja no haya terminado; si acaba sin entrada, '
+    . 'la reserva puede marcarse como no presentada. '
     . 'La salida con más de 15 minutos de retraso genera un cobro de exceso por horas '
     . 'completas o fracción, con el mismo método de pago de la reserva. La reserva no se '
     . 'borra nunca: solo cambia de estado.',

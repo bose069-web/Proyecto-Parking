@@ -359,7 +359,7 @@ PENDIENTE_PAGO ──► ACTIVA ──► EN_CURSO ──► FINALIZADA
 - **FINALIZADA:** salida dentro del tiempo previsto.
 - **CON_EXCESO:** salida tardía; el exceso se cobra en un pago aparte.
 - **CANCELADA:** anulada antes de empezar, con reembolso.
-- **NO_PRESENTADA:** pasada la hora de entrada más 30 minutos sin entrada real.
+- **NO_PRESENTADA:** la franja terminó sin que el vehículo entrara.
 
 `FINALIZADA`, `CON_EXCESO`, `CANCELADA` y `NO_PRESENTADA` son terminales. No se vuelve de ellas.
 

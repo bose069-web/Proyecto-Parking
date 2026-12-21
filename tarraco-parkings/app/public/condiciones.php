@@ -32,9 +32,10 @@ render_header('Condiciones de la reserva', 'reservas');
             has pagado.</p>
 
         <div class="card-head" style="margin-top:1.4rem;"><h2>3. Entrada</h2></div>
-        <p>Puedes entrar desde <strong>30 minutos antes</strong> de la hora prevista y hasta
-            30 minutos después. Pasado ese margen, la reserva puede marcarse como
-            <em>no presentada</em> y la plaza vuelve a quedar libre.</p>
+        <p>Puedes entrar desde <strong>30 minutos antes</strong> de la hora prevista y
+           mientras tu franja no haya terminado (hasta la hora de salida prevista). Si la
+           franja acaba sin que hayas entrado, la reserva puede marcarse como
+           <em>no presentada</em> y la plaza vuelve a quedar libre.</p>
 
         <div class="card-head" style="margin-top:1.4rem;"><h2>4. Salida y exceso</h2></div>
         <p>Si sales más de <strong>15 minutos</strong> después de la hora prevista, se cobra
