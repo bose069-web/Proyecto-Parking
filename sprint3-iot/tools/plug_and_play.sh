@@ -252,25 +252,74 @@ sube_placa() {
             return 1
         fi
     done
-    local f intento ok
+    # Los tres módulos grandes se suben compilados (.mpy). Compilar un .py en
+    # la placa al importarlo necesita mucha RAM de golpe; el montículo de
+    # MicroPython crece para conseguirla y no la devuelve, y se la quita al
+    # montículo de ESP-IDF, que es de donde mbedtls saca sus ~35 KB para el
+    # handshake. Resultado: MBEDTLS_ERR_MD_ALLOC_FAILED, ENOMEM o un
+    # wrap_socket colgado aunque gc.mem_free() diga 100 KB (issue #7).
+    # Medido en MicroPython de PC: importar los .py pide > 96 KB de montículo;
+    # los .mpy, menos de 40 KB.
+    local tmp_mpy="" version_placa version_mpy
+    if python3 -c 'import mpy_cross' >/dev/null 2>&1; then
+        version_placa="$(mpremote connect "$PUERTO" exec 'import sys; print("%d.%d.%d" % sys.implementation.version[:3])' 2>/dev/null | tr -d '\r' | tail -1)"
+        version_mpy="$(python3 -m mpy_cross --version 2>/dev/null | grep -o 'v[0-9]*\.[0-9]*\.[0-9]*' | head -1 | tr -d v)"
+        if [ -n "$version_placa" ] && [ "$version_placa" = "$version_mpy" ]; then
+            tmp_mpy="$(mktemp -d)"
+            local m
+            for m in cliente_barrera mqtt_min barrera; do
+                if ! python3 -m mpy_cross -o "$tmp_mpy/$m.mpy" "$ARREL/esp32/viper/$m.py"; then
+                    fallo "mpy-cross no compila $m.py"
+                    return 1
+                fi
+            done
+            aviso "compilados a .mpy con mpy-cross $version_mpy (placa $version_placa)"
+        else
+            aviso "AVISO: mpy-cross $version_mpy no coincide con la placa ($version_placa): se suben los .py"
+        fi
+    else
+        aviso "AVISO: sin mpy-cross se suben los .py y el TLS puede quedarse sin memoria."
+        aviso "       Instálalo con: pip install 'mpy-cross==1.29.0.post2' (misma versión que la placa)"
+    fi
+
+    local f intento ok src dst
     for f in $FICHEROS; do
+        src="$(origen "$f")"
+        dst="$f"
+        if [ -n "$tmp_mpy" ] && [ -f "$tmp_mpy/${f%.py}.mpy" ]; then
+            src="$tmp_mpy/${f%.py}.mpy"
+            dst="${f%.py}.mpy"
+        fi
         ok=0
         # El primer intento puede fallar si udev/ModemManager acaba de abrir
         # el puerto: se reintenta un par de veces antes de rendirse.
         for intento in 1 2 3 4 5; do
-            if mpremote connect "$PUERTO" fs cp "$(origen "$f")" ":$f" >/dev/null 2>&1; then
+            if mpremote connect "$PUERTO" fs cp "$src" ":$dst" >/dev/null 2>&1; then
                 ok=1
                 break
             fi
             sleep 2
         done
         if [ "$ok" -eq 1 ]; then
-            printf '   subido  %s\n' "$f"
+            printf '   subido  %s\n' "$dst"
         else
-            fallo "no se ha podido subir $f (¿otro programa tiene el puerto?)"
+            fallo "no se ha podido subir $dst (¿otro programa tiene el puerto?)"
             return 1
         fi
+        if [ "$dst" != "$f" ]; then
+            # MicroPython importa el .py antes que el .mpy: si se queda el .py
+            # viejo en la placa, el .mpy no se usa.
+            mpremote connect "$PUERTO" fs rm ":$f" >/dev/null 2>&1 || true
+        else
+            # Y al revés: si se sube el .py, fuera un .mpy de otra subida (el
+            # .py ya gana al importar, pero así no queda código viejo).
+            case "$f" in
+                cliente_barrera.py|mqtt_min.py|barrera.py)
+                    mpremote connect "$PUERTO" fs rm ":${f%.py}.mpy" >/dev/null 2>&1 || true ;;
+            esac
+        fi
     done
+    [ -n "$tmp_mpy" ] && rm -rf "$tmp_mpy"
     return 0
 }
 
