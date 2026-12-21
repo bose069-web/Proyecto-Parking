@@ -117,7 +117,11 @@ class Barrera:
             # Volver a abrir reinicia el temporizador: si pasan dos coches
             # seguidos, la barrera no se cierra en la cara del segundo.
             self._cierra_en = _ahora_ms() + int(self.segundos_abierta * 1000)
-            return {"ok": True, "estado": self.estado, "nota": "ya estaba abierta"}
+            # La matrícula pasa a ser la del último coche que ha pedido paso:
+            # si entran dos seguidos, el estado publicado lleva la del segundo.
+            self.matricula = matricula
+            return {"ok": True, "estado": self.estado, "matricula": matricula,
+                    "nota": "ya estaba abierta"}
 
         self.servo.mover(ANGULO_ABIERTO)
         self.estado = "abierta"

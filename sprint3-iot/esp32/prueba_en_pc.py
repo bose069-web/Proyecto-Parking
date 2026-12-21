@@ -75,6 +75,8 @@ print("\n-- Abrir otra vez mientras ya está abierta --")
 r = barrera.procesar_orden({"accion": "abrir", "matricula": "1234BBB"})
 comprueba("no se mueve otra vez", r.get("nota"), "ya estaba abierta")
 comprueba("el servo sigue a 90", servo.angulo, 90)
+comprueba("la matrícula pasa a ser la del segundo coche", r.get("matricula"), "1234BBB")
+comprueba("y el estado guarda esa matrícula", barrera.matricula, "1234BBB")
 
 print("\n-- Órdenes que se tienen que rechazar --")
 for carga, motivo in [
