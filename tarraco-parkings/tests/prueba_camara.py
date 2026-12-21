@@ -67,7 +67,9 @@ def matricula_nueva() -> str:
 
 
 def dni_unico() -> str:
-    return f"{int(time.time() * 7) % 100000000:08d}X"
+    # Con la letra de control correcta: el alta la comprueba.
+    n = int(time.time() * 7) % 100000000
+    return f"{n:08d}" + "TRWAGMYFPDXBNJZSQVHLCKE"[n % 23]
 
 
 def fuente() -> str:

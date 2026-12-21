@@ -80,7 +80,9 @@ def matricula():
 
 
 def dni_unico():
-    return "%08dX" % (time.time_ns() % 100000000)
+    """DNI con la letra de control correcta (User::letraDocumentoValida)."""
+    n = time.time_ns() % 100000000
+    return "%08d%s" % (n, "TRWAGMYFPDXBNJZSQVHLCKE"[n % 23])
 
 
 mat = matricula()
