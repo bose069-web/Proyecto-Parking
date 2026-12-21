@@ -34,7 +34,11 @@ el siguiente reset.
 - `mqtt_min.py`: en el ESP32 la IPv4 literal se sigue saltando `getaddrinfo`
   (como el 18/12); en el puerto unix/PC se usa `getaddrinfo` y se filtran solo
   las direcciones **TCP** (el `getaddrinfo` sin tipo devolvía UDP, que «conecta»
-  siempre y luego fallaba al leer).
+  siempre y luego fallaba al leer). `_recibe()` envuelve en `ErrorMQTT` el
+  `OSError` del camino TLS de MicroPython (antes salía crudo y el bucle se iba
+  al REPL) y lleva `ultimo_recibido`: si el broker no da señales en 1,5
+  keepalives (45 s con keepalive 30), cierra y lanza `ErrorMQTT` para que la
+  placa reconecte aunque el socket no haya visto el FIN.
 - `tools/plug_and_play.sh` (nuevo): en el portátil arranca la VM/stack, el
   puente, el OCR y el respondedor mDNS; espera a `/dev/ttyUSB0`; sube el
   paquete `Maquinas/_work/sprint3-placa/actualizacion-20261221` con `mpremote`;
@@ -56,6 +60,26 @@ simulador parado: `tools/prueba_cliente.py --minutos 10 --espera autoriza
 `tarraco-mqtt.local` por mDNS si contesta; si no, con el nombre y la IP de
 `HOSTS`), recibe las dos órdenes de `prueba_cliente.py` y el PWM falso marca
 1.500.000 ns (90°) y 500.000 ns (0°).
+
+**Rama `revision-errores-2112` fusionada (21/12, Dhruva, `5510d97`).** Traía 12
+fallos corregidos que no estaban en `main`: en la app (no presentadas hasta el
+fin de la franja; preferencia de plaza y adaptadas sin coche normal; vehículo
+con reservas vivas; matrícula dada de baja que se reactiva; resguardo PDF con
+ámbito; `/metrics.php` solo loopback y Docker; contraseñas fuera de la sesión;
+letra del DNI; `ocr.php` suelta la sesión), en el puente (`ESPERA_PUBLICACION`
+1,5 s, no encola con el broker caído) y en el firmware (heartbeat). El conflicto
+de `cliente_barrera.py` se resolvió quedándose la versión del 21/12 (incluye los
+reintentos y `candidatos_broker`). Tras la fusión, `prueba_camara.py` y
+`tools/prueba_cliente.py` generaban un DNI con letra fija `X` y la validación
+nueva lo rechazaba: se les puso la letra de control; 44/44 y 15/15. Textos de
+`condiciones.php`, del PDF y de los manuales alineados con la regla nueva
+(la entrada se autoriza mientras la franja no haya terminado).
+
+**En la VM (21/12):** app copiada y reconstruida; `php -l` limpio;
+`e2e_client.py` **126/126**; `prueba_camara.py` **44/44**; `smoke-test.sh`
+24/26 (los 2 fallos son Prometheus y Grafana, que no se levantan en modo
+mínimo); `metrics.php` 200 por loopback y **403 por la LAN**; puente con el
+código fusionado reiniciado (pid 35503, mqtt conectado).
 
 **Pendiente (17:00, con el servo delante):** subir el paquete nuevo con
 `bash tools/plug_and_play.sh` y repetir `prueba_cliente.py` para ver el servo
