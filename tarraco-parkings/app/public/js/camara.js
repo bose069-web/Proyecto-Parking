@@ -118,13 +118,13 @@
                 aviso = crear('div', 'alert alert-info', '');
                 aviso.setAttribute('role', 'status');
                 aviso.appendChild(crear('strong', '', 'Barrera. '));
-                aviso.appendChild(document.createTextNode('Orden de apertura enviada al puente MQTT.'));
+                aviso.appendChild(document.createTextNode(datos.barrera.aviso || 'Orden de apertura enviada al puente MQTT.'));
             } else if (datos.barrera.configurada) {
                 aviso = crear('div', 'alert alert-warning', '');
                 aviso.setAttribute('role', 'status');
                 aviso.appendChild(crear('strong', '', 'Barrera. '));
                 aviso.appendChild(document.createTextNode(
-                    'El movimiento se ha registrado, pero el puente no ha confirmado la orden de apertura.'
+                    datos.barrera.aviso || 'El movimiento se ha registrado, pero el puente no ha confirmado la orden de apertura.'
                 ));
             } else {
                 aviso = crear('div', 'note', '');

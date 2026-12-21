@@ -144,6 +144,45 @@ mdns() {
     return 0
 }
 
+ntp() {
+    paso "2b. Hora para la placa (servidor NTP en el portátil, UDP 123)"
+    # Sin hora la placa se queda en el año 2000 y el handshake TLS con el
+    # broker no termina: el certificado es de 2026. En `dlink` no hay otro
+    # NTP al que llegar, así que la hora la da este portátil. El firmware
+    # pregunta primero a la IP del broker (servidores_ntp en cliente_barrera).
+    if ! pgrep -f 'tools/servidor_ntp.py' >/dev/null 2>&1; then
+        local log="$MAQUINAS/_work/sprint3-placa/servidor_ntp.log"
+        mkdir -p "$(dirname "$log")"
+        sudo -v || { fallo "hace falta sudo para el puerto 123"; return 1; }
+        if command -v ufw >/dev/null 2>&1 && sudo -n ufw status 2>/dev/null | grep -q 'Status: active'; then
+            sudo -n ufw allow 123/udp >/dev/null 2>&1 && aviso "ufw: 123/udp abierto"
+        fi
+        (cd "$ARREL" && sudo -n setsid nohup python3 -u tools/servidor_ntp.py >> "$log" 2>&1 &)
+        sleep 1
+        aviso "arrancado (log: $log)"
+    else
+        aviso "ya estaba corriendo"
+    fi
+    local hora
+    hora="$(python3 - <<'PY'
+import socket, struct, time
+q = bytearray(48); q[0] = 0x1B
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.settimeout(2)
+try:
+    s.sendto(q, ("127.0.0.1", 123)); m = s.recv(48)
+    print(time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime(struct.unpack("!I", m[40:44])[0] - 2208988800)))
+except OSError as exc:
+    print("sin respuesta:", exc)
+PY
+)"
+    echo "   $hora"
+    if ! echo "$hora" | grep -q '^20[2-9][0-9]-'; then
+        fallo "el servidor NTP no contesta (¿otro programa en el puerto 123?)"
+        return 1
+    fi
+    return 0
+}
+
 estado_broker() {
     ssh_vm 'cd /opt/tarraco-parkings/sprint3-iot && . mqtt/credencials-laboratori.txt && sudo docker exec tarraco-mqtt mosquitto_sub -h localhost -p 8883 --cafile /mosquitto/config/certs/ca.crt -u admin-lab -P "$MQTT_PASS_ADMIN" -t tarraco/barrera/1/estado -C 1 -W 6 2>/dev/null' 2>/dev/null
 }
@@ -157,6 +196,7 @@ estado() {
         aviso "estado retenido: $(estado_broker)"
     fi
     pgrep -f 'tools/descubre_broker.py' >/dev/null 2>&1 && aviso "mDNS: corriendo" || aviso "mDNS: PARADO"
+    pgrep -f 'tools/servidor_ntp.py' >/dev/null 2>&1 && aviso "NTP: corriendo" || aviso "NTP: PARADO (la placa no tendrá hora)"
     if [ -e "$PUERTO" ]; then aviso "placa: $PUERTO presente"; else aviso "placa: $PUERTO NO está"; fi
 }
 
@@ -193,11 +233,22 @@ sube_placa() {
         fallo "no existe el paquete $PAQUETE"
         return 1
     fi
-    aviso "paquete: $PAQUETE"
+    aviso "paquete (config.py y ca.crt): $PAQUETE"
+    aviso "código: $ARREL/esp32/viper (el del repositorio)"
+    # El código sale del repositorio y no de la copia del paquete: si no, un
+    # arreglo del firmware subido a GitHub no llegaba nunca a la placa. Del
+    # paquete solo salen los dos ficheros que no están en el repo: config.py
+    # (WiFi y contraseña) y ca.crt.
+    origen() {
+        case "$1" in
+            config.py|ca.crt) echo "$PAQUETE/$1" ;;
+            *) if [ -f "$ARREL/esp32/viper/$1" ]; then echo "$ARREL/esp32/viper/$1"; else echo "$PAQUETE/$1"; fi ;;
+        esac
+    }
     local f
     for f in $FICHEROS; do
-        if [ ! -f "$PAQUETE/$f" ]; then
-            fallo "falta $PAQUETE/$f"
+        if [ ! -f "$(origen "$f")" ]; then
+            fallo "falta $(origen "$f")"
             return 1
         fi
     done
@@ -207,7 +258,7 @@ sube_placa() {
         # El primer intento puede fallar si udev/ModemManager acaba de abrir
         # el puerto: se reintenta un par de veces antes de rendirse.
         for intento in 1 2 3 4 5; do
-            if mpremote connect "$PUERTO" fs cp "$PAQUETE/$f" ":$f" >/dev/null 2>&1; then
+            if mpremote connect "$PUERTO" fs cp "$(origen "$f")" ":$f" >/dev/null 2>&1; then
                 ok=1
                 break
             fi
@@ -223,8 +274,14 @@ sube_placa() {
     return 0
 }
 
+# Momento del reinicio (UTC, epoch). comprueba_estado lo usa para no dar por
+# buena una placa que no se ha conectado: el estado es retenido y el de una
+# sesión anterior sigue en el broker aunque la placa esté sin conexión.
+INICIO_RESET=""
+
 reinicia_y_escucha() {
     paso "5. Reiniciando y leyendo la consola (máx. $ESCUCHA s)"
+    INICIO_RESET="$(date -u +%s)"
     python3 - "$PUERTO" "$ESCUCHA" <<'PY'
 import sys
 import time
@@ -266,15 +323,40 @@ comprueba_estado() {
     for i in $(seq 1 10); do
         est="$(estado_broker)"
         if echo "$est" | grep -q '"barrera": "esp32"'; then
+            if [ -n "$INICIO_RESET" ] && ! estado_reciente "$est" "$INICIO_RESET"; then
+                # Retenido de antes del reinicio: la placa de ahora no ha
+                # publicado. Antes esto pasaba como bueno y la prueba
+                # automática salía en verde con la placa desconectada.
+                sleep 3
+                continue
+            fi
             echo "   $est"
-            aviso "la placa es la barrera (esp32)"
+            aviso "la placa es la barrera (esp32) y ha publicado después del reinicio"
             return 0
         fi
         sleep 3
     done
     echo "   $est"
-    fallo "el estado retenido no dice esp32 (¿queda el simulador o la placa no publicó?)"
+    if echo "$est" | grep -q '"barrera": "esp32"' && [ -n "$INICIO_RESET" ]; then
+        fallo "el estado retenido es de ANTES del reinicio: la placa no se ha conectado ahora (mira en la consola [RELOJ] y [MQTT])"
+    else
+        fallo "el estado retenido no dice esp32 (¿queda el simulador o la placa no publicó?)"
+    fi
     return 1
+}
+
+# ¿El "ts" del estado es posterior al reinicio? La placa lo escribe con su
+# reloj en UTC (NTP); si sigue en 2000, tampoco cuenta.
+estado_reciente() {
+    python3 - "$1" "$2" <<'PY'
+import calendar, json, sys, time
+try:
+    ts = json.loads(sys.argv[1]).get("ts") or ""
+    t = calendar.timegm(time.strptime(ts[:19], "%Y-%m-%dT%H:%M:%S"))
+except (ValueError, TypeError, AttributeError):
+    sys.exit(1)
+sys.exit(0 if t >= int(sys.argv[2]) - 120 else 1)
+PY
 }
 
 prueba_cliente() {
@@ -303,6 +385,7 @@ case "$modo" in
     sin-prueba)
         servicios || exit 1
         mdns || exit 1
+        ntp || exit 1
         espera_placa || exit 1
         sube_placa || exit 1
         reinicia_y_escucha || aviso "sin '[MQTT] estado publicado: cerrada' en consola (se mira el broker)"
@@ -312,6 +395,7 @@ case "$modo" in
     todo)
         servicios || exit 1
         mdns || exit 1
+        ntp || exit 1
         espera_placa || exit 1
         sube_placa || exit 1
         reinicia_y_escucha || aviso "sin '[MQTT] estado publicado: cerrada' en consola (se mira el broker)"

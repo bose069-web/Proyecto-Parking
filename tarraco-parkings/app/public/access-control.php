@@ -44,8 +44,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST' && Auth::admin() === null) 
         }
     }
 }
+// Parkings con barrera física según el puente (null si no se sabe).
+$conBarrera = AccessControl::parkingsConBarrera();
 if ($idParking <= 0) {
-    $idParking = (int) ($parkings[0]['id_parking'] ?? 0);
+    // Por defecto, el parking donde está la barrera; si no se sabe, el primero
+    // por orden alfabético (Estació de Trens), que no es el de la placa.
+    $idsParkings = array_map('intval', array_column($parkings, 'id_parking'));
+    $candidatos = array_values(array_intersect($conBarrera ?? [], $idsParkings));
+    $idParking = (int) ($candidatos[0] ?? $parkings[0]['id_parking'] ?? 0);
 }
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
@@ -128,7 +134,7 @@ render_header('Control de acceso', 'acceso', Auth::admin() !== null);
                     <select id="id_parking" name="id_parking" required>
                         <?php foreach ($parkings as $p): ?>
                             <option value="<?= (int) $p['id_parking'] ?>" <?= $idParking === (int) $p['id_parking'] ? 'selected' : '' ?>>
-                                <?= e($p['nombre']) ?><?php if ($p['horario'] !== '24 h'): ?> · <?= e($p['horario']) ?><?php endif; ?>
+                                <?= e($p['nombre']) ?><?php if ($p['horario'] !== '24 h'): ?> · <?= e($p['horario']) ?><?php endif; ?><?php if (in_array((int) $p['id_parking'], $conBarrera ?? [], true)): ?> · con barrera<?php endif; ?>
                             </option>
                         <?php endforeach; ?>
                     </select>
@@ -179,12 +185,11 @@ render_header('Control de acceso', 'acceso', Auth::admin() !== null);
                 <?php $barrera = $resultado['barrera']; ?>
                 <?php if (!empty($barrera['enviada'])): ?>
                     <div class="alert alert-info" role="status" style="margin-top:.6rem;">
-                        <strong>Barrera.</strong> Orden de apertura enviada al puente MQTT.
+                        <strong>Barrera.</strong> <?= e($barrera['aviso'] ?? 'Orden de apertura enviada al puente MQTT.') ?>
                     </div>
                 <?php elseif (!empty($barrera['configurada'])): ?>
                     <div class="alert alert-warning" role="status" style="margin-top:.6rem;">
-                        <strong>Barrera.</strong> El movimiento se ha registrado, pero el puente
-                        no ha confirmado la orden de apertura.
+                        <strong>Barrera.</strong> <?= e($barrera['aviso'] ?? 'El movimiento se ha registrado, pero el puente no ha confirmado la orden de apertura.') ?>
                     </div>
                 <?php else: ?>
                     <div class="note" style="margin-top:.6rem;">

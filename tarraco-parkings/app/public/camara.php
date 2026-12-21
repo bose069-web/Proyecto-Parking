@@ -35,8 +35,12 @@ $parkings = array_values(array_filter(
 
 $idParking = (int) ($_GET['parking'] ?? 0);
 $idsParkings = array_map('intval', array_column($parkings, 'id_parking'));
+// Parkings con barrera física según el puente (null si no se sabe).
+$conBarrera = AccessControl::parkingsConBarrera();
 if (!in_array($idParking, $idsParkings, true)) {
-    $idParking = (int) ($parkings[0]['id_parking'] ?? 0);
+    // Por defecto, el parking donde está la barrera; si no se sabe, el primero.
+    $candidatos = array_values(array_intersect($conBarrera ?? [], $idsParkings));
+    $idParking = (int) ($candidatos[0] ?? $parkings[0]['id_parking'] ?? 0);
 }
 
 $puedeRegistrar = $parkings !== [];
@@ -83,7 +87,7 @@ render_header('Lector de matrículas', 'camara', true);
                 <select id="id_parking" name="id_parking">
                     <?php foreach ($parkings as $p): ?>
                         <option value="<?= (int) $p['id_parking'] ?>" <?= $idParking === (int) $p['id_parking'] ? 'selected' : '' ?>>
-                            <?= e($p['nombre']) ?><?php if ($p['horario'] !== '24 h'): ?> · <?= e($p['horario']) ?><?php endif; ?>
+                            <?= e($p['nombre']) ?><?php if ($p['horario'] !== '24 h'): ?> · <?= e($p['horario']) ?><?php endif; ?><?php if (in_array((int) $p['id_parking'], $conBarrera ?? [], true)): ?> · con barrera<?php endif; ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
