@@ -215,7 +215,7 @@ def main() -> int:
     check("el auxiliar ve su parking y no los demás",
           "Parc Central" in r.text and "Port Esportiu" not in r.text, r.text[:120])
     check("la página carga camara.js",
-          '<script src="/js/camara.js" defer></script>' in r.text)
+          re.search(r'<script src="/js/camara\.js(\?v=\d+)?" defer></script>', r.text) is not None)
     pp = r.headers.get("Permissions-Policy", "")
     check("Permissions-Policy permite la cámara a la propia página",
           "camera=(self)" in pp, f"rebut {pp!r}")
