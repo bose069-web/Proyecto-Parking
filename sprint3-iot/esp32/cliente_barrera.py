@@ -145,7 +145,7 @@ def _redes_a_la_vista(wlan):
     return nombres
 
 
-def conecta_wifi(ssid, clave=None, espera=15, intentos=3, al_paso=None):
+def conecta_wifi(ssid, clave=None, espera=15, intentos=20, al_paso=None):
     """Conecta el WiFi probando, en orden, las redes de config.py.
 
     Se puede llamar con una sola red, como antes:
@@ -184,13 +184,23 @@ def conecta_wifi(ssid, clave=None, espera=15, intentos=3, al_paso=None):
     if wlan.isconnected():
         traza("[WIFI] ya conectado: %s" % (wlan.ifconfig()[0],))
         return True
+    # Sin ahorro de energía: con el AP de clase flojo (dlink a -84 dBm) el
+    # modem-sleep corta la asociación a mitad (medido el 21/12/2026: pm=1).
+    try:
+        wlan.config(pm=0)   # PM_NONE
+    except Exception:
+        pass
 
     vistas = _redes_a_la_vista(wlan)
     if vistas:
+        # Solo las que el escáner ve: una red que no está gasta 3x20 s por
+        # vuelta (pedro ya no existe; dlink es la única).
         orden = [red for red in redes if _nombre_de_red(red[0]) in vistas]
-        orden += [red for red in redes if red not in orden]
     else:
         orden = list(redes)
+    if not orden:
+        traza("[WIFI] ninguna de las %d redes de config.py a la vista" % len(redes))
+        return False
 
     for numero, red in enumerate(orden, 1):
         nombre = _nombre_de_red(red[0])
@@ -214,17 +224,29 @@ def conecta_wifi(ssid, clave=None, espera=15, intentos=3, al_paso=None):
                 traza("[WIFI] no se ha podido conectar a %s: %s" % (nombre, exc))
                 time.sleep(1)
                 continue
-            for _ in range(max(1, int(espera * 2))):
+            for paso in range(max(1, int(espera * 2))):
                 if wlan.isconnected():
                     traza("[WIFI] conectado: %s" % (wlan.ifconfig()[0],))
                     return True
+                # 201 NO_AP_FOUND, 202 AUTH_FAIL, 203 ASSOC_FAIL, 204/205
+                # HANDSHAKE_TIMEOUT: con la señal muy floja (dlink a -78/-84
+                # dBm) la autenticación falla en 1-2 s. Antes se esperaban los
+                # 15-20 s enteros antes de reintentar; ahora se corta y se
+                # vuelve a llamar a connect() en seguida.
+                if paso >= 2:
+                    try:
+                        if wlan.status() in (201, 202, 203, 204, 205):
+                            break
+                    except Exception:
+                        pass
                 if al_paso is not None:
                     try:
                         al_paso()
                     except Exception:
                         pass
                 time.sleep(0.5)
-            traza("[WIFI] %s no responde en %d s" % (nombre, espera))
+            if paso >= max(1, int(espera * 2)) - 1:
+                traza("[WIFI] %s no responde en %d s" % (nombre, espera))
     traza("[WIFI] ninguna de las %d redes ha funcionado" % len(orden))
     return False
 
