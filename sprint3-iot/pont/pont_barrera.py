@@ -64,6 +64,9 @@ except ImportError:  # pragma: no cover - depende del entorno
 CA_POR_DEFECTO = str(Path(__file__).resolve().parent.parent / "mqtt" / "mosquitto" / "certs" / "ca.crt")
 
 QOS_ORDEN = 1
+# Estados (retained) de todas las barreras: sirven para saber en qué parkings
+# hay una barrera escuchando.
+TEMA_ESTADOS = "tarraco/barrera/+/estado"
 # Segundos que se espera el PUBACK antes de dar 503. Tiene que ser menor que
 # el plazo con el que llama la aplicación (CURLOPT_TIMEOUT_MS = 2000 en
 # AccessControl::avisarBarrera): con 10 s la aplicación se cansaba antes y
@@ -95,6 +98,12 @@ class ClienteBarreras:
         self.contrasena = os.environ.get("MQTT_PASS", "")
         self._conectado = threading.Event()
         self._cliente: mqtt.Client | None = None
+        # Barreras que han publicado su estado (retained), por parking. Sirve
+        # para avisar cuando una orden va a un parking donde no escucha nadie:
+        # la placa del aula solo está en un parking y, desde la web, es fácil
+        # registrar la entrada en otro.
+        self._barreras: dict[int, dict[str, Any]] = {}
+        self._cerrojo = threading.Lock()
 
     # -- configuración -----------------------------------------------------
 
@@ -134,6 +143,7 @@ class ClienteBarreras:
         cliente.reconnect_delay_set(min_delay=1, max_delay=60)
         cliente.on_connect = self._al_conectar
         cliente.on_disconnect = self._al_desconectar
+        cliente.on_message = self._al_recibir
 
         try:
             cliente.connect(self.host, self.puerto, keepalive=30)
@@ -156,6 +166,9 @@ class ClienteBarreras:
         if getattr(rc, "value", rc) == 0:
             self._conectado.set()
             print(f"Conectado a {self.host}:{self.puerto} como {self.usuario}", flush=True)
+            # La ACL deja a tarraco-app leer el estado. Al suscribirse llegan
+            # los retained de todas las barreras que se han anunciado.
+            cliente.subscribe(TEMA_ESTADOS, qos=1)
         else:
             self._conectado.clear()
             print(f"ERROR: el broker rechaza la conexión: {rc}", flush=True)
@@ -164,6 +177,28 @@ class ClienteBarreras:
         self._conectado.clear()
         if getattr(rc, "value", rc) != 0:
             print(f"Aviso: desconectado del broker ({rc}). Reconectando...", flush=True)
+
+    def _al_recibir(self, _cliente: mqtt.Client, _datos: Any, mensaje: Any) -> None:
+        partes = mensaje.topic.split("/")
+        if len(partes) != 4 or not partes[2].isdigit():
+            return
+        parking = int(partes[2])
+        with self._cerrojo:
+            if not mensaje.payload:
+                # Retained borrado: ya no hay barrera en ese parking.
+                self._barreras.pop(parking, None)
+                return
+            try:
+                estado = json.loads(mensaje.payload.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                return
+            if isinstance(estado, dict):
+                self._barreras[parking] = estado
+
+    def barreras(self) -> dict[int, dict[str, Any]]:
+        """Copia de las barreras conocidas: {parking: último estado}."""
+        with self._cerrojo:
+            return dict(self._barreras)
 
     def cerrar(self) -> None:
         if self._cliente is not None:
@@ -199,7 +234,17 @@ class ClienteBarreras:
                 f"{ESPERA_PUBLICACION:.1f} segundos. La orden no se ha entregado."
             )
 
-        return {"ok": True, "tema": tema, "qos": QOS_ORDEN, "orden": orden}
+        conocidas = self.barreras()
+        return {
+            "ok": True,
+            "tema": tema,
+            "qos": QOS_ORDEN,
+            "orden": orden,
+            # False: la orden ha llegado al broker, pero en ese parking no se
+            # ha anunciado ninguna barrera, así que no la va a recibir nadie.
+            "barrera_en_parking": parking in conocidas,
+            "parkings_con_barrera": sorted(conocidas),
+        }
 
 
 def normaliza_matricula(valor: Any) -> str:
@@ -247,7 +292,11 @@ def crea_manejador(barreras: ClienteBarreras, token: str = ""):
                 conectado = barreras._conectado.is_set()  # noqa: SLF001
                 self._responde(
                     HTTPStatus.OK,
-                    {"ok": conectado, "mqtt": "conectado" if conectado else "desconectado"},
+                    {
+                        "ok": conectado,
+                        "mqtt": "conectado" if conectado else "desconectado",
+                        "barreras": {str(k): v for k, v in sorted(barreras.barreras().items())},
+                    },
                 )
                 return
             self._error(HTTPStatus.NOT_FOUND, "Ruta no encontrada. Usa POST /obre o GET /salud.")
@@ -315,6 +364,12 @@ def crea_manejador(barreras: ClienteBarreras, token: str = ""):
                 f"{marca_de_tiempo()} Orden publicada: parking={parking} matricula={matricula}",
                 flush=True,
             )
+            if not resultado["barrera_en_parking"]:
+                print(
+                    f"{marca_de_tiempo()} AVISO: en el parking {parking} no hay ninguna barrera "
+                    f"anunciada; las hay en {resultado['parkings_con_barrera'] or 'ninguno'}.",
+                    flush=True,
+                )
             self._responde(HTTPStatus.OK, {"ok": True, "publicado": resultado})
 
     return Manejador

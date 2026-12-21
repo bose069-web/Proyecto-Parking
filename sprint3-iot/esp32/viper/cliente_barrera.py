@@ -334,6 +334,26 @@ def sincroniza_reloj(espera=10, hosts=None):
     return False
 
 
+def servidores_ntp(cfg):
+    """Servidores NTP a probar: primero la máquina del broker, luego NTP_HOSTS.
+
+    El portátil del broker siempre está en la misma red que la placa y tiene
+    la hora bien: con `tools/servidor_ntp.py` corriendo, da la hora aunque la
+    red no tenga Internet. Antes solo se probaban `192.168.128.90` (de otra
+    red) y `pool.ntp.org`; en `dlink` fallaban los dos, el RTC se quedaba en
+    2000 y el handshake TLS no terminaba.
+    """
+    lista = []
+    for host in cfg.get("hosts") or [cfg.get("host")]:
+        ip = resuelve_host(host)
+        if ip and ip not in lista:
+            lista.append(ip)
+    for host in cfg.get("ntp") or ["192.168.128.90", "pool.ntp.org"]:
+        if host and host not in lista:
+            lista.append(host)
+    return lista
+
+
 def config_de_argv(argv=None):
     """config.py primero, argumentos después. Devuelve un diccionario."""
     cfg = dict(CONFIG)
@@ -481,7 +501,7 @@ def main(cfg=None):
         # El certificado se emitió con fecha real: sin reloj correcto, mbedtls
         # lo declara "not yet valid" y el handshake falla. Se insiste hasta
         # tener hora; en el PC no hay ntptime y devuelve True a la primera.
-        while not sincroniza_reloj(hosts=cfg.get("ntp")):
+        while not sincroniza_reloj(hosts=servidores_ntp(cfg)):
             if caducado():
                 traza("[FIN] tiempo de prueba cumplido sin reloj")
                 return 2

@@ -510,8 +510,51 @@ final class AccessControl
      * Se desactiva dejando `mqtt.puente_url` vacío (es el valor por defecto en
      * el Sprint 2, donde no hay broker). En la VM se enciende desde el `.env`.
      *
-     * @return array{enviada:bool, configurada:bool, estado:string}
+     * @return array{enviada:bool, configurada:bool, estado:string, aviso?:string}
      */
+    /**
+     * Parkings con una barrera anunciada, según el puente (GET /salud).
+     *
+     * Devuelve null si no hay puente o no contesta en medio segundo: entonces
+     * la pantalla funciona como siempre. Sirve para proponer por defecto el
+     * parking donde está la placa y no el primero por orden alfabético.
+     *
+     * @return list<int>|null
+     */
+    public static function parkingsConBarrera(): ?array
+    {
+        $url = trim((string) app_config('mqtt.puente_url', ''));
+        if ($url === '' || !function_exists('curl_init')) {
+            return null;
+        }
+        $salud = preg_replace('#/obre/?$#', '', $url) . '/salud';
+
+        try {
+            $ch = curl_init($salud);
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER    => true,
+                CURLOPT_CONNECTTIMEOUT_MS => 300,
+                CURLOPT_TIMEOUT_MS        => 500,
+                CURLOPT_PROXY             => '',
+                CURLOPT_FOLLOWLOCATION    => false,
+            ]);
+            $respuesta = curl_exec($ch);
+            $codigo = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+            curl_close($ch);
+        } catch (Throwable) {
+            return null;
+        }
+        if ($respuesta === false || $codigo !== 200) {
+            return null;
+        }
+        $datos = json_decode((string) $respuesta, true);
+        if (!is_array($datos) || !is_array($datos['barreras'] ?? null)) {
+            return null;   // puente antiguo, sin la lista
+        }
+
+        return array_values(array_map('intval', array_keys($datos['barreras'])));
+    }
+
     private static function avisarBarrera(int $idParking, string $matricula): array
     {
         $url = trim((string) app_config('mqtt.puente_url', ''));
@@ -573,7 +616,50 @@ final class AccessControl
             return ['enviada' => false, 'configurada' => true, 'estado' => 'error'];
         }
 
-        return ['enviada' => true, 'configurada' => true, 'estado' => 'enviada'];
+        $nombre = static function (int $id): string {
+            $p = Parking::find($id);
+            return $p !== null ? (string) $p['nombre'] : 'parking ' . $id;
+        };
+
+        // El puente dice si en ese parking hay alguna barrera anunciada. Si no
+        // la hay, la orden llega al broker pero no la recibe nadie: pasaba al
+        // probar a mano en otro parking que el de la placa (la prueba
+        // automática siempre usa el 1). Un puente antiguo no manda el campo y
+        // se da por buena la orden, como antes.
+        $datos = json_decode((string) $respuesta, true);
+        $publicado = is_array($datos) && is_array($datos['publicado'] ?? null) ? $datos['publicado'] : [];
+        if (($publicado['barrera_en_parking'] ?? true) === false) {
+            $conBarrera = array_map(
+                static fn ($id): string => $nombre((int) $id),
+                is_array($publicado['parkings_con_barrera'] ?? null) ? $publicado['parkings_con_barrera'] : []
+            );
+            error_log(sprintf(
+                'Barrera parking=%d matricula=%s: no hay ninguna barrera en ese parking (las hay en: %s)',
+                $idParking,
+                $matricula,
+                $conBarrera === [] ? 'ninguno' : implode(', ', $conBarrera)
+            ));
+
+            return [
+                'enviada'     => false,
+                'configurada' => true,
+                'estado'      => 'sin_barrera',
+                'aviso'       => sprintf(
+                    'El movimiento se ha registrado, pero en %s no hay ninguna barrera conectada: la orden no la recibe nadie. %s',
+                    $nombre($idParking),
+                    $conBarrera === []
+                        ? 'Ahora mismo no hay ninguna barrera anunciada en ningún parking.'
+                        : 'La barrera está en ' . implode(', ', $conBarrera) . '.'
+                ),
+            ];
+        }
+
+        return [
+            'enviada'     => true,
+            'configurada' => true,
+            'estado'      => 'enviada',
+            'aviso'       => 'Orden de apertura enviada a la barrera de ' . $nombre($idParking) . '.',
+        ];
     }
 
     private static function registrar(
