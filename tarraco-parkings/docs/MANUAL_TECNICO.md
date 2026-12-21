@@ -373,8 +373,10 @@ docker compose up -d --build
 ### Cierre de reservas no presentadas
 
 El administrador tiene el botón «Cerrar reservas caducadas» en el panel. Hace
-dos cosas: marca como `NO_PRESENTADA` toda reserva `ACTIVA` cuya entrada
-prevista haya pasado hace más de 30 minutos y no tenga entrada real, y cancela
+dos cosas: marca como `NO_PRESENTADA` toda reserva `ACTIVA` cuya salida
+prevista ya haya pasado sin entrada real (el control de acceso deja entrar con
+retraso mientras la franja no termine, así que antes no se puede dar por
+perdida), y cancela
 las reservas `PENDIENTE_PAGO` abandonadas hace más de 15 minutos, marcando su
 pago como fallido. No se ejecuta solo: es una acción explícita y queda auditada.
 

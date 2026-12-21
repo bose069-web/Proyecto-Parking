@@ -84,10 +84,35 @@ final class Vehicle
         }
 
         $matricula = self::normalizarMatricula($data['matricula']);
-        $stmt = Database::connection()->prepare('SELECT 1 FROM VEHICULO WHERE matricula = :m LIMIT 1');
+        $stmt = Database::connection()->prepare('SELECT id_vehiculo, activo FROM VEHICULO WHERE matricula = :m LIMIT 1');
         $stmt->execute(['m' => $matricula]);
-        if ($stmt->fetchColumn()) {
+        $existente = $stmt->fetch();
+        if ($existente && (int) $existente['activo'] === 1) {
             throw new DomainException('La matrícula ' . $matricula . ' ya está registrada.');
+        }
+
+        // La matrícula es UNIQUE y la baja es lógica: el coche dado de baja
+        // sigue ocupando la matrícula. Sin esto, quien da de baja un coche (o
+        // el que lo compra después) no puede volver a registrarlo nunca. Se
+        // reactiva la fila con los datos nuevos; las reservas antiguas llevan
+        // su propio id_cliente, así que el histórico no cambia de dueño.
+        if ($existente) {
+            $stmt = Database::connection()->prepare(
+                'UPDATE VEHICULO
+                    SET id_cliente = :cliente, marca = :marca, modelo = :modelo, color = :color,
+                        tipo_vehiculo = :tipo, activo = 1
+                  WHERE id_vehiculo = :id AND activo = 0'
+            );
+            $stmt->execute([
+                'cliente' => $idCliente,
+                'marca'   => trim($data['marca'] ?? '') ?: null,
+                'modelo'  => trim($data['modelo'] ?? '') ?: null,
+                'color'   => trim($data['color'] ?? '') ?: null,
+                'tipo'    => $data['tipo_vehiculo'] ?? 'COCHE',
+                'id'      => (int) $existente['id_vehiculo'],
+            ]);
+
+            return (int) $existente['id_vehiculo'];
         }
 
         $stmt = Database::connection()->prepare(
@@ -108,7 +133,8 @@ final class Vehicle
 
     public static function update(int $id, int $idCliente, array $data): void
     {
-        if (self::find($id, $idCliente) === null) {
+        $actual = self::find($id, $idCliente);
+        if ($actual === null) {
             throw new DomainException('El vehículo no existe o no es tuyo.');
         }
 
@@ -118,6 +144,18 @@ final class Vehicle
         }
 
         $matricula = self::normalizarMatricula($data['matricula']);
+
+        // Con una reserva viva no se cambia ni la matrícula ni el tipo: el
+        // control de acceso busca por matrícula (un coche dentro no podría
+        // salir con la suya) y la plaza se asignó según el tipo.
+        $cambiaMatricula = $matricula !== (string) $actual['matricula'];
+        $cambiaTipo = ($data['tipo_vehiculo'] ?? 'COCHE') !== (string) $actual['tipo_vehiculo'];
+        if (($cambiaMatricula || $cambiaTipo) && self::tieneReservasVivas($id)) {
+            throw new DomainException(
+                'Este vehículo tiene reservas pendientes o en curso: no se puede cambiar su matrícula '
+                . 'ni su tipo hasta que terminen o se cancelen.'
+            );
+        }
         $stmt = Database::connection()->prepare(
             'SELECT 1 FROM VEHICULO WHERE matricula = :m AND id_vehiculo <> :id LIMIT 1'
         );
@@ -149,13 +187,7 @@ final class Vehicle
             throw new DomainException('El vehículo no existe o no es tuyo.');
         }
 
-        $stmt = Database::connection()->prepare(
-            "SELECT COUNT(*) FROM RESERVA
-              WHERE id_vehiculo = :id AND estado IN ('PENDIENTE_PAGO','ACTIVA','EN_CURSO')"
-        );
-        $stmt->execute(['id' => $id]);
-
-        if ((int) $stmt->fetchColumn() > 0) {
+        if (self::tieneReservasVivas($id)) {
             throw new DomainException(
                 'No se puede dar de baja un vehículo con reservas pendientes o en curso.'
             );
@@ -165,5 +197,16 @@ final class Vehicle
             'UPDATE VEHICULO SET activo = 0 WHERE id_vehiculo = :id AND id_cliente = :cliente'
         );
         $stmt->execute(['id' => $id, 'cliente' => $idCliente]);
+    }
+
+    private static function tieneReservasVivas(int $idVehiculo): bool
+    {
+        $stmt = Database::connection()->prepare(
+            "SELECT COUNT(*) FROM RESERVA
+              WHERE id_vehiculo = :id AND estado IN ('PENDIENTE_PAGO','ACTIVA','EN_CURSO')"
+        );
+        $stmt->execute(['id' => $idVehiculo]);
+
+        return (int) $stmt->fetchColumn() > 0;
     }
 }

@@ -64,7 +64,11 @@ except ImportError:  # pragma: no cover - depende del entorno
 CA_POR_DEFECTO = str(Path(__file__).resolve().parent.parent / "mqtt" / "mosquitto" / "certs" / "ca.crt")
 
 QOS_ORDEN = 1
-ESPERA_PUBLICACION = 10.0  # segundos que se espera el PUBACK antes de dar 503
+# Segundos que se espera el PUBACK antes de dar 503. Tiene que ser menor que
+# el plazo con el que llama la aplicación (CURLOPT_TIMEOUT_MS = 2000 en
+# AccessControl::avisarBarrera): con 10 s la aplicación se cansaba antes y
+# decía "el puente no ha confirmado" aunque la barrera se hubiera abierto.
+ESPERA_PUBLICACION = 1.5
 
 
 class ErrorPublicacion(Exception):
@@ -170,8 +174,11 @@ class ClienteBarreras:
 
     def publicar_orden(self, parking: int, matricula: str) -> dict[str, Any]:
         """Publica la orden de apertura y devuelve el JSON enviado."""
-        if self._cliente is None:
-            raise ErrorPublicacion("El cliente MQTT no está conectado.")
+        if self._cliente is None or not self._conectado.is_set():
+            # Sin conexión no se publica: paho guardaría la orden QoS 1 en su
+            # cola y la mandaría al reconectar, y la barrera se abriría sola
+            # minutos después, cuando la aplicación ya ha dicho que no.
+            raise ErrorPublicacion("El broker no está conectado; la orden no se envía.")
 
         tema = f"tarraco/barrera/{parking}/obre"
         orden = {"accion": "abrir", "matricula": matricula, "ts": marca_de_tiempo()}
@@ -189,7 +196,7 @@ class ClienteBarreras:
         if not info.is_published():
             raise ErrorPublicacion(
                 "Sin PUBACK del broker en "
-                f"{ESPERA_PUBLICACION:.0f} segundos. La orden no se ha entregado."
+                f"{ESPERA_PUBLICACION:.1f} segundos. La orden no se ha entregado."
             )
 
         return {"ok": True, "tema": tema, "qos": QOS_ORDEN, "orden": orden}

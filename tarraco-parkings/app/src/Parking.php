@@ -272,14 +272,23 @@ final class Parking
         return $hora >= $horario['apertura'] && $hora < $horario['cierre'];
     }
 
-    /** Tipos de plaza que puede usar cada tipo de vehículo. */
+    /**
+     * Tipos de plaza que puede usar cada tipo de vehículo, en orden de
+     * preferencia: plazaDisponible() agota el primero antes de pasar al
+     * siguiente.
+     *
+     * Un coche normal no ocupa plazas adaptadas: están reservadas a vehículos
+     * adaptados. Antes la lista del coche las incluía y, como se repartía por
+     * id de plaza, un coche podía quedarse la adaptada y dejar sin sitio al
+     * vehículo que la necesitaba.
+     */
     public static function tiposCompatibles(string $tipoVehiculo): array
     {
         return match ($tipoVehiculo) {
             'MOTO'     => ['MOTO'],
             'ADAPTADO' => ['ADAPTADA', 'ESTANDAR'],
             'CARGA'    => ['CARGA', 'ESTANDAR'],
-            default    => ['ESTANDAR', 'ADAPTADA', 'ELECTRICA'],
+            default    => ['ESTANDAR', 'ELECTRICA'],
         };
     }
 
@@ -371,16 +380,21 @@ final class Parking
 
         // Marcadores con nombre: el orden de los parámetros ya no puede
         // descolocarse respecto del orden del SQL.
+        // Con preparadas nativas un marcador no se puede repetir: el IN y el
+        // ORDER BY FIELD llevan cada uno los suyos.
         $marcadores = [];
+        $orden = [];
         $params = ['parking' => $idParking, 'desde' => $desde, 'hasta' => $hasta];
 
         foreach ($tipos as $i => $tipo) {
-            $clave = 'tipo' . $i;
-            $marcadores[] = ':' . $clave;
-            $params[$clave] = $tipo;
+            $marcadores[] = ':tipo' . $i;
+            $params['tipo' . $i] = $tipo;
+            $orden[] = ':orden' . $i;
+            $params['orden' . $i] = $tipo;
         }
 
         $in = implode(', ', $marcadores);
+        $preferencia = implode(', ', $orden);
 
         // Minutos que una reserva abandonada en el pago sigue ocupando su plaza.
         // Sale de config.php y se acota a un entero, porque se interpola.
@@ -403,7 +417,7 @@ final class Parking
                               OR r.fecha_creacion > NOW() - INTERVAL {$bloqueo} MINUTE
                           )
                    )
-                 ORDER BY p.id_plaza
+                 ORDER BY FIELD(p.tipo_plaza, $preferencia), p.id_plaza
                  LIMIT 1
                  FOR UPDATE";
 

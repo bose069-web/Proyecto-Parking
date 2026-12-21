@@ -56,6 +56,8 @@ final class User
         $documento = strtoupper(trim($data['documento_ident'] ?? ''));
         if (!preg_match('/^([0-9]{8}|[XYZ][0-9]{7})[A-Z]$/', $documento)) {
             $errors['documento_ident'] = 'El documento debe ser un DNI o NIE válido (por ejemplo, 12345678Z).';
+        } elseif (!self::letraDocumentoValida($documento)) {
+            $errors['documento_ident'] = 'La letra del DNI o NIE no corresponde al número. Revísalo.';
         } else {
             $stmt = Database::connection()->prepare(
                 'SELECT 1 FROM CLIENTE WHERE documento_ident = :doc LIMIT 1'
@@ -86,6 +88,20 @@ final class User
         }
 
         return $errors;
+    }
+
+    /**
+     * Letra de control del DNI/NIE: número módulo 23 en la tabla oficial. En
+     * el NIE, la X, Y o Z inicial vale 0, 1 o 2.
+     */
+    public static function letraDocumentoValida(string $documento): bool
+    {
+        $numero = strtr(substr($documento, 0, -1), ['X' => '0', 'Y' => '1', 'Z' => '2']);
+        if (!ctype_digit($numero)) {
+            return false;
+        }
+
+        return 'TRWAGMYFPDXBNJZSQVHLCKE'[(int) $numero % 23] === substr($documento, -1);
     }
 
     /** Da de alta un cliente y devuelve su identificador. */

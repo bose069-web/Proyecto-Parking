@@ -70,7 +70,8 @@ def matricula_unica() -> str:
 
 def dni_unico() -> str:
     n = int(time.time()) % 100000000
-    return f"{n:08d}X"
+    # Con la letra de control correcta: el alta la comprueba.
+    return f"{n:08d}" + "TRWAGMYFPDXBNJZSQVHLCKE"[n % 23]
 
 
 def proximo_dia(iso_dia: int, hora: str) -> str:

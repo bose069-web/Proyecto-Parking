@@ -2,11 +2,12 @@
 declare(strict_types=1);
 
 /**
- * Control de acceso SIMULADO.
+ * Control de acceso: decide si una matrícula puede entrar o salir.
  *
- * No hay lector de matrículas ni controlador de barrera: la matrícula se
- * teclea en un formulario y el sistema decide si el paso está autorizado.
- * Cada intento, autorizado o no, queda registrado en REGISTRO_ACCESO.
+ * La matrícula llega tecleada (access-control.php) o leída por la cámara
+ * (camara.php, ocr.php y api/acceso.php). Si el paso se autoriza, se avisa al
+ * puente MQTT para que abra la barrera (Sprint 3). Cada intento, autorizado o
+ * no, queda registrado en REGISTRO_ACCESO.
  */
 final class AccessControl
 {

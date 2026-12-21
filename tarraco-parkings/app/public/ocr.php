@@ -136,6 +136,11 @@ if (count($ventana) >= 120) {
 $ventana[] = $ahora;
 $_SESSION['_ocr_peticiones'] = $ventana;
 
+// La sesión se suelta antes de llamar al lector, que puede tardar hasta 15 s:
+// PHP bloquea el fichero de sesión mientras está abierta, y cualquier otra
+// petición del mismo usuario (el registro del acceso, otra pestaña) esperaría.
+session_write_close();
+
 $cuerpo = file_get_contents((string) $foto['tmp_name']);
 if ($cuerpo === false) {
     json_response(['ok' => false, 'motivo' => 'foto', 'mensaje' => 'No se ha podido leer la imagen.'], 400);
