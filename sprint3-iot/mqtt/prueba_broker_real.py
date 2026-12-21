@@ -131,10 +131,16 @@ def main() -> int:
     barrera.publicar("tarraco/barrera/1/estado",
                      '{"estado":"abierta","matricula":"4821KJM"}', qos=1, retain=True)
     atiende(app, 4)
+    # Al suscribirse llega primero el retenido que hubiera de antes (por
+    # ejemplo, el del simulador o el de una pasada anterior). El estado nuevo
+    # es el último o, como mínimo, uno de los recibidos: se busca por valor,
+    # no por posición.
     comprueba("el estado llega a la aplicación", len(estados) >= 1, str(estados))
-    if estados:
-        comprueba("el estado dice abierta",
-                  estados[0][1].get("estado") == "abierta", str(estados[0]))
+    abierta = next((e for e in estados if e[1].get("estado") == "abierta"), None)
+    comprueba("el estado dice abierta", abierta is not None, str(estados))
+    if abierta is not None:
+        comprueba("el estado abierta lleva la matrícula",
+                  abierta[1].get("matricula") == "4821KJM", str(abierta))
 
     # -- 3. Retenido para un suscriptor tardío -----------------------------
     print("\n== 3. El retenido se entrega al que llega después ==")
@@ -149,6 +155,11 @@ def main() -> int:
     if vistos:
         comprueba("y viene marcado como retenido", vistos[0][2] is True, str(vistos[0]))
     tarde.desconectar()
+
+    # Limpieza: la prueba deja un estado retenido "abierta" que no es real.
+    # Se borra el retenido (carga vacía con retain) para que el broker no
+    # enseñe un estado falso; la placa publicará el suyo al conectar.
+    barrera.publicar("tarraco/barrera/1/estado", b"", qos=1, retain=True)
 
     app.desconectar()
     barrera.desconectar()

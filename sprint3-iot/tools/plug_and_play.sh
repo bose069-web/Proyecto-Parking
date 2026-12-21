@@ -1,0 +1,322 @@
+#!/usr/bin/env bash
+# ---------------------------------------------------------------------------
+# plug_and_play.sh · deja el Sprint 3 listo y sube la placa cuando aparece
+#
+# En el portátil, con el ESP32 y el servo conectados por USB:
+#
+#   1. Arranca la VM sprint2-ubuntu si está apagada y levanta el stack
+#      (app, db, mqtt), el puente (8099) y el OCR (8098). Para el simulador.
+#   2. Arranca el respondedor mDNS (tarraco-mqtt.local -> IP del portátil).
+#   3. Espera a que aparezca /dev/ttyUSB0 (la placa).
+#   4. Sube el paquete de la placa con mpremote y la reinicia.
+#   5. Lee la consola hasta ver "[MQTT] estado publicado: cerrada" y
+#      comprueba que el estado retenido dice "barrera": "esp32".
+#   6. Lanza tools/prueba_cliente.py --comproba-barrera (entrada y salida,
+#      dos órdenes al servo).
+#
+# USO (desde sprint3-IOT):
+#   bash tools/plug_and_play.sh               # todo
+#   bash tools/plug_and_play.sh --solo-prueba # no sube nada; estado + prueba
+#   bash tools/plug_and_play.sh --sin-prueba  # todo menos la prueba cliente
+#   bash tools/plug_and_play.sh --estado      # solo dice cómo está cada pieza
+#
+# OPCIONES
+#   --puerto RUTA        /dev/ttyUSB0
+#   --espera SEGUNDOS    espera máxima a que aparezca la placa (600)
+#   --escucha SEGUNDOS   lectura máxima de la consola tras el reset (120)
+#   --paquete DIR        paquete de la placa
+#                        (por defecto Maquinas/_work/sprint3-placa/actualizacion-20261221)
+# ---------------------------------------------------------------------------
+set -uo pipefail
+
+ARREL="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$ARREL/../../.." && pwd)"
+MAQUINAS="$ROOT/Maquinas"
+VM="sprint2-ubuntu"
+PUERTO="${PUERTO:-/dev/ttyUSB0}"
+ESPERA="${ESPERA:-600}"
+ESCUCHA="${ESCUCHA:-120}"
+PAQUETE="${PAQUETE:-$MAQUINAS/_work/sprint3-placa/actualizacion-20261221}"
+LLAVE="$HOME/.ssh/id_ed25519_lab_ssd"
+FICHEROS="barrera.py boot.py ca.crt cliente_barrera.py config.py mqtt_min.py prueba_led.py prueba_servo.py main.py"
+
+modo="todo"
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --solo-prueba) modo="prueba" ;;
+        --sin-prueba)  modo="sin-prueba" ;;
+        --estado)      modo="estado" ;;
+        --puerto)      PUERTO="${2:-}"; shift ;;
+        --espera)      ESPERA="${2:-}"; shift ;;
+        --escucha)     ESCUCHA="${2:-}"; shift ;;
+        --paquete)     PAQUETE="${2:-}"; shift ;;
+        -h|--help)     sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        *) echo "Opción no conocida: $1 (usa --help)" >&2; exit 2 ;;
+    esac
+    shift
+done
+
+paso()  { printf '\n== %s ==\n' "$*"; }
+aviso() { printf '   %s\n' "$*"; }
+fallo() { printf '   ERROR: %s\n' "$*" >&2; }
+
+# ---------------------------------------------------------------------------
+ssh_vm() {
+    ssh -q -o IdentitiesOnly=yes -o StrictHostKeyChecking=no \
+        -o UserKnownHostsFile=/dev/null -o ConnectTimeout=8 \
+        -i "$LLAVE" -p 2222 pere@127.0.0.1 "$@"
+}
+
+vm_encendida() {
+    VBoxManage list runningvms 2>/dev/null | grep -q "\"$VM\""
+}
+
+espera_ssh() {
+    local i
+    for i in $(seq 1 90); do
+        (echo > /dev/tcp/127.0.0.1/2222) 2>/dev/null && return 0
+        sleep 2
+    done
+    return 1
+}
+
+prepara_llave() {
+    if [ ! -r "$LLAVE" ] && [ -r "$MAQUINAS/_keys/id_ed25519_lab" ]; then
+        mkdir -p "$HOME/.ssh"
+        cp "$MAQUINAS/_keys/id_ed25519_lab" "$LLAVE"
+        chmod 600 "$LLAVE"
+        aviso "copia de la clave en $LLAVE"
+    fi
+}
+
+servicios() {
+    paso "1. VM y servicios del Sprint 3"
+    prepara_llave
+    if ! vm_encendida; then
+        aviso "$VM está apagada; se arranca"
+        if ! systemd-run --user --unit="vbox-sprint2-$(date +%H%M%S)" --collect --quiet \
+                -p KillMode=process -p RemainAfterExit=yes \
+                VBoxManage startvm "$VM" --type headless >/dev/null 2>&1; then
+            VBoxManage startvm "$VM" --type headless >/dev/null 2>&1 || true
+        fi
+    else
+        aviso "$VM ya estaba encendida"
+    fi
+    if ! espera_ssh; then
+        fallo "el SSH de $VM (127.0.0.1:2222) no responde; ¿arrancó la VM?"
+        return 1
+    fi
+    ssh_vm 'cd /opt/tarraco-parkings && sudo docker compose up -d >/dev/null 2>&1; cd sprint3-iot/mqtt && sudo docker compose -f docker-compose.mqtt.yml up -d >/dev/null 2>&1' || true
+    ssh_vm 'cd /opt/tarraco-parkings/sprint3-iot && bash tools/arranca_simulador.sh atura >/dev/null 2>&1; bash tools/arranca_puente.sh arranca 2>&1 | tail -4; echo; bash tools/arranca_ocr.sh arranca 2>&1 | tail -3'
+    local salud
+    salud="$(ssh_vm 'cd /opt/tarraco-parkings/sprint3-iot && bash tools/arranca_puente.sh estat' 2>&1)"
+    echo "$salud" | sed 's/^/   /'
+    if ! echo "$salud" | grep -q 'conectado'; then
+        fallo "el puente no está conectado al broker"
+        return 1
+    fi
+    if ! curl -sk -o /dev/null -w '%{http_code}' https://127.0.0.1:9443/login.php 2>/dev/null | grep -q '200'; then
+        fallo "la aplicación no responde en https://127.0.0.1:9443"
+        return 1
+    fi
+    aviso "web 9443: 200"
+    return 0
+}
+
+mdns() {
+    paso "2. Respondedor mDNS del broker (tarraco-mqtt.local)"
+    if ! pgrep -f 'tools/descubre_broker.py' >/dev/null 2>&1; then
+        local log="$MAQUINAS/_work/sprint3-placa/descubre_broker.log"
+        mkdir -p "$(dirname "$log")"
+        (cd "$ARREL" && setsid nohup python3 -u tools/descubre_broker.py >> "$log" 2>&1 &)
+        sleep 1
+        aviso "arrancado (log: $log)"
+    else
+        aviso "ya estaba corriendo"
+    fi
+    local ip
+    ip="$(cd "$ARREL" && python3 tools/descubre_broker.py --probar 2>&1)"
+    echo "   $ip"
+    if ! echo "$ip" | grep -q '192\.168\.'; then
+        fallo "el respondedor mDNS no contesta"
+        return 1
+    fi
+    return 0
+}
+
+estado_broker() {
+    ssh_vm 'cd /opt/tarraco-parkings/sprint3-iot && . mqtt/credencials-laboratori.txt && sudo docker exec tarraco-mqtt mosquitto_sub -h localhost -p 8883 --cafile /mosquitto/config/certs/ca.crt -u admin-lab -P "$MQTT_PASS_ADMIN" -t tarraco/barrera/1/estado -C 1 -W 6 2>/dev/null' 2>/dev/null
+}
+
+estado() {
+    paso "Estado"
+    vm_encendida && aviso "VM $VM: encendida" || aviso "VM $VM: apagada"
+    if vm_encendida && espera_ssh; then
+        ssh_vm 'cd /opt/tarraco-parkings/sprint3-iot && bash tools/arranca_puente.sh estat' 2>&1 | sed 's/^/   /'
+        ssh_vm 'cd /opt/tarraco-parkings/sprint3-iot && bash tools/arranca_ocr.sh estat' 2>&1 | sed 's/^/   /'
+        aviso "estado retenido: $(estado_broker)"
+    fi
+    pgrep -f 'tools/descubre_broker.py' >/dev/null 2>&1 && aviso "mDNS: corriendo" || aviso "mDNS: PARADO"
+    if [ -e "$PUERTO" ]; then aviso "placa: $PUERTO presente"; else aviso "placa: $PUERTO NO está"; fi
+}
+
+espera_placa() {
+    paso "3. Esperando la placa en $PUERTO"
+    aviso "Enchufa el ESP32 con el servo y pulsa su botón (EN/RST)."
+    local fin=$(( $(date +%s) + ESPERA )) avisado=0
+    while [ ! -e "$PUERTO" ]; do
+        if [ "$(date +%s)" -ge "$fin" ]; then
+            fallo "no ha aparecido $PUERTO en $ESPERA s"
+            return 1
+        fi
+        if [ $(( $(date +%s) % 10 )) -lt 1 ] && [ "$avisado" -ne "$(date +%s)" ]; then
+            avisado=$(date +%s)
+            aviso "$(date +%H:%M:%S) ... esperando"
+        fi
+        sleep 1
+    done
+    aviso "placa encontrada: $PUERTO"
+    sleep 1
+    if command -v lsusb >/dev/null 2>&1; then
+        lsusb 2>/dev/null | grep -iE 'ch340|cp210|1a86|10c4|silicon' | sed 's/^/   /' || true
+    fi
+    return 0
+}
+
+sube_placa() {
+    paso "4. Subiendo el firmware a la placa"
+    if ! command -v mpremote >/dev/null 2>&1; then
+        fallo "no se encuentra mpremote en el PATH"
+        return 1
+    fi
+    if [ ! -d "$PAQUETE" ]; then
+        fallo "no existe el paquete $PAQUETE"
+        return 1
+    fi
+    aviso "paquete: $PAQUETE"
+    local f
+    for f in $FICHEROS; do
+        if [ ! -f "$PAQUETE/$f" ]; then
+            fallo "falta $PAQUETE/$f"
+            return 1
+        fi
+    done
+    local f intento ok
+    for f in $FICHEROS; do
+        ok=0
+        # El primer intento puede fallar si udev/ModemManager acaba de abrir
+        # el puerto: se reintenta un par de veces antes de rendirse.
+        for intento in 1 2 3 4 5; do
+            if mpremote connect "$PUERTO" fs cp "$PAQUETE/$f" ":$f" >/dev/null 2>&1; then
+                ok=1
+                break
+            fi
+            sleep 2
+        done
+        if [ "$ok" -eq 1 ]; then
+            printf '   subido  %s\n' "$f"
+        else
+            fallo "no se ha podido subir $f (¿otro programa tiene el puerto?)"
+            return 1
+        fi
+    done
+    return 0
+}
+
+reinicia_y_escucha() {
+    paso "5. Reiniciando y leyendo la consola (máx. $ESCUCHA s)"
+    python3 - "$PUERTO" "$ESCUCHA" <<'PY'
+import sys
+import time
+
+import serial
+
+puerto, segundos = sys.argv[1], float(sys.argv[2])
+p = serial.Serial(puerto, 115200, timeout=0.2)
+# Pulso de reset por RTS (EN), el mismo que serial_boot.py.
+p.dtr = False
+p.rts = True
+time.sleep(0.15)
+p.rts = False
+time.sleep(0.1)
+linea = b""
+t0 = time.time()
+ok = False
+while time.time() - t0 < segundos:
+    b = p.read(1)
+    if not b:
+        continue
+    if b == b"\n":
+        s = linea.decode("utf-8", "replace").rstrip("\r")
+        print("   " + s, flush=True)
+        linea = b""
+        if "[MQTT] estado publicado: cerrada" in s:
+            ok = True
+            break
+    else:
+        linea += b
+p.close()
+sys.exit(0 if ok else 1)
+PY
+}
+
+comprueba_estado() {
+    paso "6. Estado retenido en el broker"
+    local est i
+    for i in $(seq 1 10); do
+        est="$(estado_broker)"
+        if echo "$est" | grep -q '"barrera": "esp32"'; then
+            echo "   $est"
+            aviso "la placa es la barrera (esp32)"
+            return 0
+        fi
+        sleep 3
+    done
+    echo "   $est"
+    fallo "el estado retenido no dice esp32 (¿queda el simulador o la placa no publicó?)"
+    return 1
+}
+
+prueba_cliente() {
+    paso "7. Prueba de cliente: entrada y salida (dos órdenes al servo)"
+    (cd "$ARREL" && python3 tools/prueba_cliente.py --minutos 10 --espera autoriza --comproba-barrera)
+    local rc=$?
+    if [ $rc -eq 0 ]; then
+        aviso "prueba_cliente: 15 correctas, 0 fallos"
+    else
+        fallo "prueba_cliente ha fallado (código $rc)"
+    fi
+    return $rc
+}
+
+# ---------------------------------------------------------------------------
+case "$modo" in
+    estado)
+        estado
+        exit 0
+        ;;
+    prueba)
+        comprueba_estado || exit 1
+        prueba_cliente
+        exit $?
+        ;;
+    sin-prueba)
+        servicios || exit 1
+        mdns || exit 1
+        espera_placa || exit 1
+        sube_placa || exit 1
+        reinicia_y_escucha || aviso "sin '[MQTT] estado publicado: cerrada' en consola (se mira el broker)"
+        comprueba_estado
+        exit $?
+        ;;
+    todo)
+        servicios || exit 1
+        mdns || exit 1
+        espera_placa || exit 1
+        sube_placa || exit 1
+        reinicia_y_escucha || aviso "sin '[MQTT] estado publicado: cerrada' en consola (se mira el broker)"
+        comprueba_estado || exit 1
+        prueba_cliente
+        exit $?
+        ;;
+esac

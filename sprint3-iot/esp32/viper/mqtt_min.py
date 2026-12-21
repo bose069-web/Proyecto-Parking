@@ -33,6 +33,7 @@
 
 import select
 import socket
+import sys
 import time
 
 try:
@@ -180,8 +181,11 @@ class ClienteMQTT:
         # Una IPv4 literal no pasa por el DNS: en la placa, getaddrinfo()
         # con una IP seguia preguntando al router y podia tardar o fallar
         # (OSError -202) cuando el DNS de la red no respondia. La
-        # direccion se monta a mano y se salta getaddrinfo.
-        if _es_ipv4(self.host):
+        # direccion se monta a mano y se salta getaddrinfo. Solo en el ESP32:
+        # el puerto unix de MicroPython pide la sockaddr en bytes y connect()
+        # con una tupla lanza TypeError; ahi se sigue usando getaddrinfo(),
+        # que con una IP literal no pregunta a nadie.
+        if _es_ipv4(self.host) and getattr(sys, "platform", "") == "esp32":
             direcciones = [(socket.AF_INET, socket.SOCK_STREAM, 0, None,
                             (self.host, self.puerto))]
         else:
@@ -189,6 +193,12 @@ class ClienteMQTT:
                 direcciones = socket.getaddrinfo(self.host, self.puerto)
             except OSError as exc:
                 raise ErrorMQTT("no se puede resolver %s: %s" % (self.host, exc))
+            # getaddrinfo sin tipo devuelve también UDP y crudo. Solo sirve
+            # TCP: el UDP "conecta" siempre y luego recv() falla con
+            # ECONNREFUSED si no hay nada escuchando (medido el 21/12/2026:
+            # el error salía como "error leyendo del broker" en vez de
+            # "no se puede conectar").
+            direcciones = [d for d in direcciones if d[1] == socket.SOCK_STREAM]
         for familia, tipo, _proto, _canon, direccion in direcciones:
             intento = socket.socket(familia, tipo)
             intento.settimeout(espera)
@@ -385,7 +395,16 @@ class ClienteMQTT:
             self._buf += datos
             return
 
-        datos = self._lee_tls(max(1, int(espera * 1000)))
+        try:
+            datos = self._lee_tls(max(1, int(espera * 1000)))
+        except OSError as exc:
+            # En el SSLSocket de MicroPython, un error de socket que no sea
+            # un timeout (broker caído, cable, reset del AP) salía como
+            # OSError crudo y no como ErrorMQTT: el bucle del firmware solo
+            # atrapa ErrorMQTT y la placa se quedaba en el REPL. Medido el
+            # 21/12/2026 revisando el camino de `_lee_tls`.
+            self.cerrar()
+            raise ErrorMQTT("error leyendo del broker: %s" % exc)
         if datos:
             self._buf += datos
 
@@ -432,7 +451,10 @@ class ClienteMQTT:
                 datos += trozo
         finally:
             if self._crudo is not None:
-                self._crudo.setblocking(True)
+                try:
+                    self._crudo.setblocking(True)
+                except OSError:
+                    pass
         return datos
 
     def _siguiente_paquete(self):

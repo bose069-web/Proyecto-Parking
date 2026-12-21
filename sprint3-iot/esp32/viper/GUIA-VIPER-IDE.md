@@ -47,7 +47,7 @@ i la lògica d'arrencada (vegeu §8).
   funcionar igual, però les proves d'aquesta guia es van escriure per a 1.29.0.
 
 - **El `config.py` d'aquesta carpeta** ja porta els valors de l'última classe
-  (xarxes `pedro` i `dlink` a `WIFI_REDES`, broker pel nom `a204-102.local`
+  (xarxes `pedro` i `dlink` a `WIFI_REDES`, broker pel nom `tarraco-mqtt.local`
   amb la IP de respatller a `HOSTS`, usuari `barrera-sim`). Si la xarxa o el
   portàtil canvien, es toquen aquestes línies abans d'enganxar-lo. Si
   `config.py` no hi és (per exemple, perquè has clonat el repositori i el
@@ -184,8 +184,8 @@ WIFI_REDES = [
     ("pedro", "la-clave"),
     ("dlink", "la-clave"),
 ]
-HOST = "a204-102.local"     # el NOM del portàtil que fa de broker (mDNS), no la IP
-HOSTS = ["a204-102.local", "192.168.98.16"]   # en ordre; la IP només de respatller
+HOST = "tarraco-mqtt.local"     # el nom fix del broker (mDNS), no la IP
+HOSTS = ["tarraco-mqtt.local", "192.168.98.16"]   # en ordre; la IP només de respatller
 PUERTO = 8883
 USUARIO = "barrera-sim"
 TLS = True
@@ -200,15 +200,15 @@ si una està caiguda (per exemple `pedro`) no gasta l'espera i passa a la
 següent (`dlink`). El `config.py` antic, amb `WIFI_SSID` i `WIFI_PASS`,
 segueix valent per a una sola xarxa.
 
-Amb `HOST` i `HOSTS` el broker es busca pel **nom** del portàtil
-(`a204-102.local`, el que publica avahi; es pot comprovar amb
-`getent hosts a204-102.local`), no per la IP que el router dóna avui i que
-canvia quan canvia la xarxa (`pedro`, `dlink`, una altra...). El firmware
-resol el nom per mDNS, connecta a la IP que rep i verifica el certificat
-contra el nom (`server_hostname`): el SAN de `server.crt` ha de portar
-`DNS:a204-102.local` (el posa `crea-credencials.sh` amb
-`MQTT_BROKER_DNS`). Si el mDNS no respon, passa al següent de `HOSTS` (la IP
-de respatller).
+Amb `HOST` i `HOSTS` el broker es busca pel **nom**
+(`tarraco-mqtt.local`, el nom fix que contesta el respondedor mDNS del portàtil,
+`tools/descubre_broker.py`; avahi no contesta a aquestes consultes), no per la
+IP que el router dóna avui i que canvia quan canvia la xarxa (`pedro`, `dlink`,
+una altra...). El firmware resol el nom per mDNS, connecta a la IP que rep i
+verifica el certificat contra el nom (`server_hostname`): el SAN de
+`server.crt` ha de portar `DNS:tarraco-mqtt.local` (i `DNS:a204-102.local`, el
+nom del portàtil; el SAN el posa `crea-credencials.sh` amb `MQTT_BROKER_DNS`).
+Si el mDNS no respon, passa al següent de `HOSTS` (la IP de respatller).
 
 Les contrasenyes (`WIFI_REDES` i la del broker) ja hi són; no es copien a
 aquesta guia ni es pugen al repositori.
@@ -231,7 +231,7 @@ Ha de sortir, en aquest ordre:
 [RELOJ] sincronizado: ...
 [SERVO] en posicion cerrada
 [LED] en GPIO2, parpadeo de arranque hecho
-[MQTT] conectado a a204-102.local (192.168.98.16):8883 como barrera-sim
+[MQTT] conectado a tarraco-mqtt.local (192.168.98.16):8883 como barrera-sim
 [MQTT] suscrito a tarraco/barrera/1/obre
 [MQTT] estado publicado: cerrada
 ```
@@ -262,8 +262,9 @@ Per ordre:
    ```
 
 2. **El nom del certificat.** El certificat del broker ha de portar al SAN el
-   nom amb el qual es connecta la placa (`DNS:a204-102.local`, el del portàtil
-   que fa de broker, i el `tarraco-mqtt` de sempre). Si el portàtil canvia de
+   nom amb el qual es connecta la placa (`DNS:tarraco-mqtt.local`, el nom fix
+   del broker, i `DNS:a204-102.local`, el del portàtil; i el `tarraco-mqtt` de
+   sempre). Si el portàtil canvia de
    nom, s'ha de regenerar **només el certificat del servidor**, no la CA:
    s'edita `server.ext` a la carpeta de certificats de la VM, es crea una CSR
    nova amb `server.key` i es torna a signar amb `ca.crt`/`ca.key`
@@ -337,9 +338,11 @@ He provat això al PC l'11/12/2026, sense placa:
   firmware.
 - Les còpies del paquet són idèntiques als originals (sha256).
 - El firmware de la barrera i el client MQTT segueixen passant les proves que ja
-  passaven: 23/23 del servo, 2/2 del LED, 24/24 del broker i 14/14 de la
-  integració en CPython. La tria de xarxa WiFi (diverses xarxes a `WIFI_REDES`,
-  una de caiguda i una altra a la vista) és `prueba_wifi_en_pc.py`, 23/23.
+  passaven: 23/23 del servo, 2/2 del LED, 24/24 del broker i 44/44 de la
+  integració (TCP en MicroPython i en CPython, TLS verificat i CA aliena). La
+  tria de xarxa WiFi (diverses xarxes a `WIFI_REDES`, una de caiguda i una
+  altra a la vista) és `prueba_wifi_en_pc.py`, 49/49; els reintents de broker i
+  la reconnexió són `prueba_reconexion_en_pc.py`, 14/14 (21/12/2026).
 
 **No he pogut provar això** (necessita placa, navegador i xarxa de classe):
 
@@ -351,6 +354,13 @@ He provat això al PC l'11/12/2026, sense placa:
 
 La primera sessió de classe ha de començar per aquí. Els resultats s'apunten a
 `../../ESTAT.md`, a l'apartat del 15/12/2026.
+
+> **Actualització del 14 i el 18/12/2026.** El 14/12 es va pujar aquest paquet
+> amb Viper IDE i es van veure el LED i el servo amb MicroPython 1.29.0. El
+> 18/12 es va mesurar el TLS amb 1.29.0 i el certificat amb els noms nous
+> (`tarraco-mqtt.local` i `a204-102.local`). El 21/12 s'han afegit els reintents
+> de WiFi, relleu i broker (`tools/plug_and_play.sh` ho subeix tot sol quan la
+> placa apareix a `/dev/ttyUSB0`). Detall a `../../ESTAT.md`.
 
 ## 9. On és cada cosa
 

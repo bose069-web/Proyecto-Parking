@@ -201,13 +201,15 @@ propia, generada con las utilidades de OpenSSL Project (s. f.). El cliente
 verifica el certificado del servidor siempre:
 `require_certificate false` afecta al certificado del cliente, no a la
 verificación de la cadena. El certificado del servidor lleva
-`subjectAltName = DNS:localhost, DNS:tarraco-mqtt, DNS:a204-102.local, IP:127.0.0.1, IP:192.168.98.16`,
-así que vale tanto por nombre como por IP. El 18/12/2026 se añadió
-`DNS:a204-102.local` (el nombre mDNS del portátil que hace de broker) para que
-el ESP32 encuentre el broker por nombre sin depender de la IP, que cambia con
-la red (`pedro`, `dlink`, ...); el firmware resuelve el nombre por mDNS y
-verifica el certificado contra él (`server_hostname`). Se re-firmó el mismo
-`server.crt` con la CA que ya había: el `ca.crt` de la placa no cambió.
+`subjectAltName = DNS:localhost, DNS:tarraco-mqtt, DNS:tarraco-mqtt.local, DNS:a204-102.local, IP:127.0.0.1, IP:192.168.98.16`,
+así que vale tanto por nombre como por IP. El 18/12/2026 se añadieron
+`DNS:tarraco-mqtt.local` (el nombre fijo del broker; lo contesta el respondedor
+mDNS del portátil, `tools/descubre_broker.py`) y `DNS:a204-102.local` (el
+nombre del portátil) para que el ESP32 encuentre el broker por nombre sin
+depender de la IP, que cambia con la red (`pedro`, `dlink`, ...); el firmware
+resuelve el nombre por mDNS y verifica el certificado contra él
+(`server_hostname`). Se re-firmó el mismo `server.crt` con la CA que ya había:
+el `ca.crt` de la placa no cambió.
 
 El certificado de cliente se descarta a propósito: el ESP32 tendría que llevar
 una clave privada en su memoria y el proyecto no gana nada con eso. La identidad
@@ -233,7 +235,7 @@ El broker se levantó en la VM `sprint2-ubuntu` con `eclipse-mosquitto:2`
   contraseña mala falla (5), sin `--cafile` falla por TLS (14), con credenciales
   y CA el mensaje va y vuelve, y la ACL hace su trabajo: `barrera-sim` no puede
   publicar órdenes y `tarraco-app` no puede inventarse estados.
-- `mqtt/prueba_broker_real.py` · **12/12**, con el mismo cliente MQTT que va al
+- `mqtt/prueba_broker_real.py` · **13/13** (21/12/2026; 12/12 el 14/12), con el mismo cliente MQTT que va al
   ESP32 (`mqtt_min.py`): conecta por TLS con la CA del grupo, la orden llega a
   la barrera, el estado retenido llega a la aplicación, un suscriptor tardío
   recibe el retenido, una CA ajena se rechaza y sin usuario no se entra.
@@ -424,9 +426,9 @@ sha256, de modo que la placa se puede devolver a su estado anterior.
 
 > **Estas medidas son del firmware 1.26.1.** El 11/12/2026, al final de la
 > clase, la placa se borró y se reflasheó con MicroPython **1.29.0** para poder
-> verla en Viper IDE. El código de la barrera no se ha tocado, pero las
-> comprobaciones de esta tabla están pendientes de repetir con el firmware nuevo
-> (ver §6.7 y `CANVI-FIRMWARE-20261211.md` §8).
+> verla en Viper IDE. Con 1.29.0 se re-verificaron el LED y el servo el
+> 14/12/2026 (ver §6.7 y `ESTAT.md`); quedan pendientes de repetir la orden
+> desde la web y el TLS con el firmware de reintentos del 21/12/2026.
 
 ### 6.6 Cinco defectos que solo aparecen con hardware
 
@@ -950,6 +952,17 @@ aislamiento entre parkings. La prueba 9 usa un certificado propio generado con
 OpenSSL y conecta con `localhost`: si la CA no es la correcta, la conexión
 falla.
 
+**Repetido el 21/12/2026, tras los arreglos de reintentos del firmware**
+(`esp32/cliente_barrera.py` y `mqtt/mqtt_min.py`): `esp32/prueba_mqtt_en_pc.py`
+→ **44/44**; `esp32/prueba_wifi_en_pc.py` → **49/49**; `esp32/prueba_reconexion_en_pc.py`
+(nueva: el broker arranca tarde y el broker se cae a mitad de sesión) →
+**14/14**;
+`esp32/viper/prueba_pack_en_pc.py` → **63/63**; `esp32/prueba_en_pc.py`,
+`prueba_servo_en_pc.py` y `prueba_led_en_pc.py` en CPython y MicroPython → en verde;
+`mqtt/prueba_seguridad.sh` → **8/8**; `mqtt/prueba_broker_real.py` → **13/13**
+(añadida la comprobación de que el estado abierta lleva matrícula, y ya no
+falla cuando el broker entrega antes un retenido de una pasada anterior).
+
 ### 9.2 Lo que sigue pendiente
 
 | # | Prueba | Por qué no se ha hecho |
@@ -1058,16 +1071,20 @@ Wazuh, el tráfico va cifrado y son 4,8 GB más de VMs.
   y contraseña, no con certificado propio.
 - La contraseña del ESP32 vive en el código del dispositivo. En un despliegue
   real iría en almacenamiento seguro y se rotaría.
-- El puente no tiene autenticación propia porque escucha solo en local. Si se
-  publica en red, necesita un token.
+- El puente admite un token compartido (`PONT_TOKEN`, cabecera
+  `X-Tarraco-Token`) y el despliegue de la VM lo usa; sin token, y escuchando
+  solo en local, queda abierto a quien alcance el puerto.
 - La lectura de matrícula está resuelta sobre imagen fija (6 de 6 con
-  tipografías legibles), pero no se ha probado con cámara en vivo ni con letra
-  escrita a mano: es la parte más frágil del conjunto.
-- El firmware está probado en el PC con PWM falso y contra el broker mínimo.
-  No se ha ejecutado en la placa: el giro del servo y el LED físico siguen sin
-  verificarse.
-- El broker mínimo de laboratorio no tiene ACL ni persistencia. La seguridad
-  del despliegue se prueba con Mosquitto en la VM, y esa prueba está pendiente.
+  tipografías legibles). La cámara en vivo se probó el 15/12/2026 en Chrome y
+  Firefox (también móvil emulado, con cámara falsa); falta una webcam o un móvil
+  físicos y la letra escrita a mano: es la parte más frágil del conjunto.
+- El firmware está probado en el PC con PWM falso y contra el broker mínimo,
+  y en la placa: LED y servo el 11/12/2026 (1.26.1) y el 14/12/2026 (1.29.0),
+  con una orden desde la web el 11/12/2026. Queda repetir la pasada con el
+  firmware de reintentos del 21/12/2026.
+- El broker mínimo de laboratorio no tiene ACL ni persistencia; la seguridad
+  del despliegue se prueba con Mosquitto en la VM (`mqtt/prueba_seguridad.sh`
+  8/8 y `mqtt/prueba_broker_real.py` 13/13).
 - El servidor acepta un cuerpo de hasta 4096 bytes y un JSON simple: no hay
   control de versiones del mensaje.
 

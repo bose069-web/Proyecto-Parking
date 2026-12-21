@@ -21,7 +21,7 @@ IDE. Ver `esp32/viper/GUIA-VIPER-IDE.md`.
 | Puente HTTP → MQTT | VM, puerto 8099 | `bash tools/arranca_puente.sh estat` |
 | Lector de matrículas (OCR) | VM, puerto 8098 | `bash tools/arranca_ocr.sh estat` → `salud: {"ok": true, "tesseract": true}` |
 | Barrera: placa ESP32 **o** simulador | USB del portátil, o VM | placa: LED parpadea con `AUTARRANQUE = True`; simulador: `bash tools/arranca_simulador.sh estat` |
-| Red | portátil y placa en la misma red (`pedro` o `dlink`) | la placa debe tener IP `192.168.98.x`; el broker se busca por el nombre `a204-102.local` (`HOSTS`), no por la IP |
+| Red | portátil y placa en la misma red (`dlink`) | la placa debe tener IP `192.168.98.x`; el broker se busca por el nombre `tarraco-mqtt.local` (`HOSTS`), no por la IP; lo contesta el respondedor mDNS del portátil (`tools/descubre_broker.py`) |
 
 Sin placa a mano, el **simulador hace de ESP32**: se suscribe al mismo tema,
 mueve el servo simulado (0° → 90° → 0°) y publica el estado como `"barrera":
@@ -57,6 +57,12 @@ bash tools/arranca_ocr.sh estat           # "ok": true y "tesseract": true"
 bash tools/arranca_simulador.sh arranca
 bash tools/arranca_simulador.sh estat
 ```
+
+Con la placa y el servo enchufados por USB, `bash tools/plug_and_play.sh`
+hace todo lo anterior (VM, stack, puente, OCR y respondedor mDNS), espera a
+`/dev/ttyUSB0`, sube el paquete de la placa con `mpremote`, la reinicia, lee la
+consola hasta `[MQTT] estado publicado: cerrada`, comprueba que el estado
+retenido dice `"barrera": "esp32"` y lanza `tools/prueba_cliente.py`.
 
 Comprobación rápida de que la placa está viva, desde la VM:
 

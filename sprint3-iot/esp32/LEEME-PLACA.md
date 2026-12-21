@@ -214,17 +214,20 @@ El broker se busca por **nombre**, no por IP: la IP del portátil cambia con la
 red y el nombre no.
 
 ```python
-HOST = "a204-102.local"                      # nombre mDNS del portátil (avahi)
-HOSTS = ["a204-102.local", "192.168.98.16"]   # en orden; la IP de respaldo
+HOST = "tarraco-mqtt.local"                     # nombre fijo del broker (mDNS)
+HOSTS = ["tarraco-mqtt.local", "192.168.98.16"]  # en orden; la IP de respaldo
 ```
 
 El firmware resuelve el nombre por mDNS (consulta a `224.0.0.251:5353`, con el
-bit QU para que avahi conteste por unicast), conecta a la IP que recibe y
-verifica el certificado contra el nombre (`server_hostname`). Por eso el SAN
-de `server.crt` tiene que llevar `DNS:a204-102.local`; el 18/12/2026 se
-re-firmó el certificado del servidor con la CA de siempre para añadirlo. El
-SAN lo pone `crea-credencials.sh` (`MQTT_BROKER_DNS`, por defecto
-`a204-102.local`).
+bit QU para que la respuesta vaya por unicast), conecta a la IP que recibe y
+verifica el certificado contra el nombre (`server_hostname`). El nombre lo
+contesta el respondedor del portátil, `tools/descubre_broker.py` (avahi no
+contesta a estas consultas; el respondedor también atiende `a204-102.local`,
+el nombre del portátil). Por eso el SAN de `server.crt` tiene que llevar
+`DNS:tarraco-mqtt.local` (y `DNS:a204-102.local`); el 18/12/2026 se re-firmó el
+certificado del servidor con la CA de siempre para añadirlos. El SAN lo pone
+`crea-credencials.sh` (`tarraco-mqtt.local` siempre; `MQTT_BROKER_DNS`, por
+defecto `a204-102.local`, como nombre extra).
 
 ## 5. Primera prueba, por orden
 

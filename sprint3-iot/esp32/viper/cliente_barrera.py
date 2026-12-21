@@ -145,7 +145,7 @@ def _redes_a_la_vista(wlan):
     return nombres
 
 
-def conecta_wifi(ssid, clave=None, espera=15):
+def conecta_wifi(ssid, clave=None, espera=15, intentos=3, al_paso=None):
     """Conecta el WiFi probando, en orden, las redes de config.py.
 
     Se puede llamar con una sola red, como antes:
@@ -159,6 +159,10 @@ def conecta_wifi(ssid, clave=None, espera=15):
     Si el escáner ve alguna de las redes de la lista, se prueban primero esas
     (en el orden de config.py) y una red caída no gasta la espera; después se
     prueban las demás. En el PC no hay módulo network y se salta.
+
+    `al_paso` es una función opcional que se llama cada medio segundo mientras
+    se espera la asociación: el bucle principal la usa para cerrar el servo a
+    su hora aunque la reconexión lo tenga ocupado.
     """
     if isinstance(ssid, (list, tuple)):
         redes = _lista_de_redes(ssid)
@@ -173,7 +177,7 @@ def conecta_wifi(ssid, clave=None, espera=15):
         import network
     except ImportError:
         traza("[WIFI] este MicroPython no tiene network; se sigue sin WiFi")
-        return False
+        return True
 
     wlan = network.WLAN(network.STA_IF)
     wlan.active(True)
@@ -193,7 +197,7 @@ def conecta_wifi(ssid, clave=None, espera=15):
         clave_red = red[1] or ""
         # El AP de clase llega flojo (-77 dBm) y la asociación falla a ratos:
         # se reintenta. Medido el 18/12/2026: conectó en el 5.º intento.
-        for intento in range(1, 4):
+        for intento in range(1, max(1, int(intentos)) + 1):
             traza("[WIFI] conectando a %s (%d de %d, intento %d)..." % (
                 nombre, numero, len(orden), intento))
             try:
@@ -214,10 +218,32 @@ def conecta_wifi(ssid, clave=None, espera=15):
                 if wlan.isconnected():
                     traza("[WIFI] conectado: %s" % (wlan.ifconfig()[0],))
                     return True
+                if al_paso is not None:
+                    try:
+                        al_paso()
+                    except Exception:
+                        pass
                 time.sleep(0.5)
             traza("[WIFI] %s no responde en %d s" % (nombre, espera))
     traza("[WIFI] ninguna de las %d redes ha funcionado" % len(orden))
     return False
+
+
+def wifi_conectado():
+    """True si la placa ya tiene red (o si esto es el PC, sin módulo network).
+
+    Sirve para no volver a escanear cuando lo que se ha caído es solo el
+    broker. En CPython y en el puerto unix de MicroPython no hay `network`:
+    se responde True y la red la pone el sistema.
+    """
+    try:
+        import network
+    except ImportError:
+        return True
+    try:
+        return bool(network.WLAN(network.STA_IF).isconnected())
+    except Exception:
+        return False
 
 
 def resuelve_host(nombre):
@@ -382,6 +408,30 @@ def tema_obre(parking):
     return "tarraco/barrera/%d/obre" % parking
 
 
+def candidatos_broker(hosts):
+    """Parejas (nombre_para_el_certificado, direccion) a probar, en orden.
+
+    Primero cada nombre tal cual (se resuelve por mDNS o por el DNS del
+    router). Si un nombre no resuelve, se prueba con cada IPv4 de HOSTS: el
+    socket va a la IP pero el certificado se verifica contra el nombre, que
+    es lo que mbedtls acepta seguro. Verificar con una IP literal como
+    server_hostname puede dar «CN mismatch» (medido con el MicroPython del PC
+    el 21/12/2026). Al final, las IPv4 tal cual, por si el certificado las
+    lleva en el SAN.
+    """
+    nombres = [h for h in hosts if h and not mqtt_min._es_ipv4(h)]
+    ips = [h for h in hosts if h and mqtt_min._es_ipv4(h)]
+    pares = []
+    for nombre in nombres:
+        pares.append((nombre, nombre))
+    for nombre in nombres:
+        for ip in ips:
+            pares.append((nombre, ip))
+    for ip in ips:
+        pares.append((ip, ip))
+    return pares
+
+
 def publica(cliente, parking, sufijo, datos, retain):
     carga = json.dumps(datos)
     cliente.publicar("tarraco/barrera/%d/%s" % (parking, sufijo), carga, qos=1, retain=retain)
@@ -411,12 +461,32 @@ def main(cfg=None):
         traza("[ERROR] falta la contraseña MQTT. Ponla en config.py o con --contrasena.")
         return 2
 
-    conecta_wifi(cfg.get("wifi_redes"))
+    inicio = _ahora_ms()
+    limite_ms = int(float(cfg.get("tiempo_limite") or 0) * 1000)
+
+    def caducado():
+        return limite_ms > 0 and _ms_desde(_ahora_ms(), inicio) >= limite_ms
+
+    # WiFi: al arrancar se insiste hasta conectar. Sin red no se puede hacer
+    # nada más; antes se hacía un solo intento y, si fallaba, la placa se
+    # quedaba en el REPL hasta que alguien la reseteara.
+    while not conecta_wifi(cfg.get("wifi_redes")):
+        if caducado():
+            traza("[FIN] tiempo de prueba cumplido sin WiFi")
+            return 2
+        traza("[WIFI] sin red; se vuelve a intentar en 3 s")
+        time.sleep(3)
 
     if cfg["tls"]:
         # El certificado se emitió con fecha real: sin reloj correcto, mbedtls
-        # lo declara "not yet valid" y el handshake falla.
-        sincroniza_reloj(hosts=cfg.get("ntp"))
+        # lo declara "not yet valid" y el handshake falla. Se insiste hasta
+        # tener hora; en el PC no hay ntptime y devuelve True a la primera.
+        while not sincroniza_reloj(hosts=cfg.get("ntp")):
+            if caducado():
+                traza("[FIN] tiempo de prueba cumplido sin reloj")
+                return 2
+            traza("[RELOJ] sin hora válida; se vuelve a intentar en 3 s")
+            time.sleep(3)
 
     servo = Servo(int(cfg["pin"]))
     barrera = Barrera(servo, parking, float(cfg["segundos"]))
@@ -478,12 +548,15 @@ def main(cfg=None):
         nombre (`server_hostname`), que es lo que lleva el SAN del servidor.
         """
         ultimo = None
-        for nombre in cfg["hosts"]:
+        for nombre, direccion in candidatos_broker(cfg["hosts"]):
             gc.collect()
-            ip = resuelve_host(nombre)
+            if mqtt_min._es_ipv4(direccion):
+                ip = direccion
+            else:
+                ip = resuelve_host(direccion)
             if not ip:
-                traza("[MQTT] no se puede resolver %s" % nombre)
-                ultimo = mqtt_min.ErrorMQTT("no se puede resolver %s" % nombre)
+                traza("[MQTT] no se puede resolver %s" % direccion)
+                ultimo = mqtt_min.ErrorMQTT("no se puede resolver %s" % direccion)
                 continue
             cliente.host = ip
             cliente.server_hostname = nombre
@@ -491,7 +564,18 @@ def main(cfg=None):
                 gc.collect()
                 cliente.conectar(espera=10)
                 cliente.suscribir(tema_obre(parking), qos=1)
+                # El estado se publica enseguida para que la aplicación sepa
+                # que la placa está viva. Si el PUBACK no llega, se cierra y
+                # se prueba el siguiente broker.
+                publica(cliente, parking, "estado", {
+                    "barrera": "esp32",
+                    "parking": parking,
+                    "estado": barrera.estado,
+                    "matricula": ultima[0] if barrera.estado == "abierta" else None,
+                    "ts": marca_de_tiempo(),
+                }, retain=True)
             except mqtt_min.ErrorMQTT as exc:
+                cliente.cerrar()
                 traza("[MQTT] %s (%s): %s" % (nombre, ip, exc))
                 ultimo = exc
                 continue
@@ -501,37 +585,59 @@ def main(cfg=None):
                 traza("[MQTT] conectado a %s (%s):%d como %s" % (
                     nombre, ip, int(cfg["puerto"]), cfg["usuario"]))
             traza("[MQTT] suscrito a %s" % tema_obre(parking))
-            publica(cliente, parking, "estado", {
-                "barrera": "esp32",
-                "parking": parking,
-                "estado": barrera.estado,
-                "matricula": ultima[0] if barrera.estado == "abierta" else None,
-                "ts": marca_de_tiempo(),
-            }, retain=True)
             traza("[MQTT] estado publicado: %s" % barrera.estado)
             return
         raise mqtt_min.ErrorMQTT("ningun broker responde (%s)" % ultimo)
 
-    try:
-        conecta()
-    except mqtt_min.ErrorMQTT as exc:
-        traza("[ERROR] %s" % exc)
-        return 2
+    def atiende_servo():
+        """Cierra el servo si toca y actualiza el LED; deja el aviso en `pendiente`."""
+        cerrada = barrera.comprobar_cierre()
+        if cerrada:
+            pendiente[0] = ("cerrada", ultima[0])
+        if led is not None:
+            if barrera.estado == "abierta":
+                led.encender()
+            else:
+                led.apagar()
+        return cerrada
 
-    inicio = _ahora_ms()
-    proximo_intento = None
+    # El bucle no se rinde al primer fallo: si el WiFi o el broker se caen, se
+    # reintenta cada 3 s. Antes el único reintento estaba dentro del `except`;
+    # si ese intento fallaba, `cliente.conectado` quedaba en False, `bucle()`
+    # volvía sin hacer nada y la placa se quedaba desconectada hasta el
+    # siguiente reset.
+    REINTENTO_MS = 3000
+    proximo_intento = _ahora_ms()
+    conectado_alguna_vez = False
+
     try:
         while True:
-            try:
-                cliente.bucle(0.2)
-            except mqtt_min.ErrorMQTT as exc:
-                traza("[MQTT] conexion perdida: %s" % exc)
-                if proximo_intento is None or _ms_desde(_ahora_ms(), proximo_intento) >= 0:
-                    proximo_intento = _ahora_ms() + 3000
+            if cliente.conectado:
+                try:
+                    cliente.bucle(0.2)
+                except mqtt_min.ErrorMQTT as exc:
+                    traza("[MQTT] conexion perdida: %s" % exc)
+                    cliente.cerrar()
+                    proximo_intento = _ahora_ms() + REINTENTO_MS
+            elif _ms_desde(_ahora_ms(), proximo_intento) >= 0:
+                if not wifi_conectado():
+                    traza("[WIFI] red caida; reconectando...")
+                    conecta_wifi(cfg.get("wifi_redes"), al_paso=atiende_servo)
+                if wifi_conectado():
                     try:
                         conecta()
-                    except mqtt_min.ErrorMQTT as segundo:
-                        traza("[MQTT] reintento fallido: %s" % segundo)
+                        conectado_alguna_vez = True
+                    except mqtt_min.ErrorMQTT as exc:
+                        traza("[MQTT] reintento fallido: %s" % exc)
+                        proximo_intento = _ahora_ms() + REINTENTO_MS
+                else:
+                    proximo_intento = _ahora_ms() + REINTENTO_MS
+            else:
+                time.sleep(0.2)
+
+            # La barrera se cierra a su hora aunque esta vuelta se haya pasado
+            # esperando la red.
+            atiende_servo()
 
             if pendiente[0] is not None and cliente.conectado:
                 estado, matricula = pendiente[0]
@@ -556,38 +662,15 @@ def main(cfg=None):
                 else:
                     traza("[BARRERA] cerrada")
 
-            if led is not None:
-                if barrera.estado == "abierta":
-                    led.encender()
-                else:
-                    led.apagar()
-
-            cerrada = barrera.comprobar_cierre()
-            if cerrada and cliente.conectado:
-                if publica_seguro(cliente, parking, "estado", {
-                    "barrera": "esp32",
-                    "parking": parking,
-                    "estado": "cerrada",
-                    "matricula": ultima[0],
-                    "ts": marca_de_tiempo(),
-                }, retain=True):
-                    traza("[MQTT] estado publicado: cerrada")
-                publica_seguro(cliente, parking, "evento", {
-                    "barrera": "esp32",
-                    "parking": parking,
-                    "evento": "cerrada",
-                    "matricula": ultima[0],
-                    "ts": marca_de_tiempo(),
-                }, retain=False)
-                traza("[BARRERA] cerrada")
-
-            if cfg["tiempo_limite"] and _ms_desde(_ahora_ms(), inicio) >= int(float(cfg["tiempo_limite"]) * 1000):
+            if caducado():
                 traza("[FIN] tiempo de prueba cumplido")
                 break
     finally:
         cliente.desconectar()
         servo.suelta()
-    return 0
+    # Si había tiempo límite y nunca se llegó a conectar (p. ej. TLS con una
+    # CA ajena), el código de salida es de error para que las pruebas lo vean.
+    return 0 if conectado_alguna_vez else 2
 
 
 if __name__ == "__main__":

@@ -91,7 +91,7 @@ class WLANFalso:
         return ("192.168.98.65", "255.255.255.0", "192.168.98.1", "192.168.98.1")
 
 
-def ejecuta(redes, wlan, clave=None, espera=1):
+def ejecuta(redes, wlan, clave=None, espera=1, intentos=3, al_paso=None):
     """Llama a conecta_wifi con el módulo network falso puesto."""
     modulo = types.ModuleType("network")
     modulo.STA_IF = 0
@@ -102,7 +102,8 @@ def ejecuta(redes, wlan, clave=None, espera=1):
         import cliente_barrera
         salida = io.StringIO()
         with redirect_stdout(salida):
-            resultado = cliente_barrera.conecta_wifi(redes, clave, espera=espera)
+            resultado = cliente_barrera.conecta_wifi(
+                redes, clave, espera=espera, intentos=intentos, al_paso=al_paso)
         return resultado, salida.getvalue()
     finally:
         sys.modules.pop("network", None)
@@ -242,6 +243,59 @@ def main() -> int:
     cfg = config_de_prueba('HOST = "192.168.98.16"\n')
     comprueba("sin NTP_HOSTS, cfg['ntp'] es None (se usa la lista por defecto)",
               cfg.get("ntp") is None, repr(cfg.get("ntp")))
+
+    print("\n== 11. wifi_conectado() y modo PC sin módulo network ==")
+    import cliente_barrera
+    wlan = WLANFalso(visibles=["dlink"], claves={"dlink": ""})
+    modulo = types.ModuleType("network")
+    modulo.STA_IF = 0
+    modulo.WLAN = lambda _modo: wlan
+    sys.modules["network"] = modulo
+    try:
+        comprueba("sin asociar, wifi_conectado() es False",
+                  cliente_barrera.wifi_conectado() is False,
+                  repr(cliente_barrera.wifi_conectado()))
+        wlan.conectado = True
+        comprueba("asociada, wifi_conectado() es True",
+                  cliente_barrera.wifi_conectado() is True,
+                  repr(cliente_barrera.wifi_conectado()))
+    finally:
+        sys.modules.pop("network", None)
+    comprueba("sin módulo network (modo PC) es True",
+              cliente_barrera.wifi_conectado() is True)
+    salida = io.StringIO()
+    with redirect_stdout(salida):
+        resultado = cliente_barrera.conecta_wifi([("dlink", "")])
+    comprueba("sin módulo network, conecta_wifi deja seguir (True)",
+              resultado is True, f"{resultado!r} {salida.getvalue()}")
+
+    print("\n== 12. conecta_wifi: intentos y al_paso mientras espera ==")
+    wlan = WLANFalso(visibles=["dlink"], claves={})
+    pasos = []
+    resultado, salida = ejecuta([("dlink", "mala")], wlan, espera=1, intentos=1,
+                                al_paso=lambda: pasos.append(1))
+    comprueba("con intentos=1 solo prueba la red una vez",
+              salida.count("[WIFI] conectando a dlink") == 1, salida)
+    comprueba("devuelve False si no conecta", resultado is False, repr(resultado))
+    comprueba("al_paso se llama durante la espera", len(pasos) >= 2, str(len(pasos)))
+
+    print("\n== 13. candidatos_broker: nombre sobre IP cuando el mDNS no resuelve ==")
+    pares = cliente_barrera.candidatos_broker(["tarraco-mqtt.local", "192.168.98.16"])
+    comprueba("primero el nombre por su nombre",
+              pares[0] == ("tarraco-mqtt.local", "tarraco-mqtt.local"), str(pares))
+    comprueba("luego el nombre contra la IP de HOSTS",
+              ("tarraco-mqtt.local", "192.168.98.16") in pares, str(pares))
+    comprueba("al final la IP tal cual",
+              pares[-1] == ("192.168.98.16", "192.168.98.16"), str(pares))
+    comprueba("la IP de respaldo va despues del nombre con IP",
+              pares.index(("tarraco-mqtt.local", "192.168.98.16")) < pares.index(("192.168.98.16", "192.168.98.16")),
+              str(pares))
+    comprueba("una sola IP literal: un solo candidato",
+              cliente_barrera.candidatos_broker(["127.0.0.1"]) == [("127.0.0.1", "127.0.0.1")],
+              str(cliente_barrera.candidatos_broker(["127.0.0.1"])))
+    comprueba("un solo nombre: un solo candidato",
+              cliente_barrera.candidatos_broker(["localhost"]) == [("localhost", "localhost")],
+              str(cliente_barrera.candidatos_broker(["localhost"])))
 
     print("\n== Resumen ==")
     if fallos:

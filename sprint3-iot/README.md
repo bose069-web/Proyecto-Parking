@@ -22,7 +22,7 @@ vacaciones solo quedan documentación, presentación y revisión.
 | `docs/` | Documentación técnica, en español, con los huecos marcados | No |
 | `pla/` | Planificación del sprint, Gantt en CSV y PNG, y el generador que los valida | No |
 | `siem/` | Wazuh: decoders, reglas, despliegue y lo que se vigila | No |
-| `tools/` | `recursos_sprint3.sh` (qué encender para no quedarse sin RAM), `arranca_puente.sh` (el puente HTTP→MQTT), `arranca_simulador.sh` (hace de ESP32 sin placa), `arranca_ocr.sh` (el servicio de lectura) y las pruebas de cliente | No |
+| `tools/` | `recursos_sprint3.sh` (qué encender para no quedarse sin RAM), `arranca_puente.sh` (el puente HTTP→MQTT), `arranca_simulador.sh` (hace de ESP32 sin placa), `arranca_ocr.sh` (el servicio de lectura), `descubre_broker.py` (respondedor mDNS para `tarraco-mqtt.local`), `plug_and_play.sh` (deja los servicios, sube la placa y lanza la prueba) y las pruebas de cliente | No |
 | `enunciat/` | El enunciado original del Sprint 3 | No |
 | Placa ESP32 + servo SG90 | Fases 1 y 2 | **Hecho el 11/12/2026**: LED en GPIO2 y servo en GPIO13, los dos confirmados a ojo |
 | Cámara | La captura de la fase 3: `camara.php` usa la webcam del dispositivo que abre la web (Chrome y Firefox, PC y móvil) | **Hecho el 15/12/2026** con cámara falsa en Chrome y Firefox; falta probarlo con una cámara física |
@@ -58,8 +58,11 @@ python3 ocr/prueba_servidor_ocr.py --token prueba
 # 8. El mismo lector con las fotos reales del móvil (criterio de T06: 8 de 10)
 python3 matriculas/prueba_lee_matricula.py --fotos /ruta/a/las/fotos
 
-# 8.b WiFi con varias redes y broker por nombre (mDNS): 41 comprobaciones
+# 8.b WiFi con varias redes y broker por nombre (mDNS): 49 comprobaciones
 python3 esp32/prueba_wifi_en_pc.py
+
+# 8.c Reintentos: broker que arranca tarde y que se cae a mitad: 14 comprobaciones
+python3 esp32/prueba_reconexion_en_pc.py
 ```
 
 Con la VM encendida y el broker levantado, dos pruebas más:
@@ -68,7 +71,7 @@ Con la VM encendida y el broker levantado, dos pruebas más:
 # 9. La seguridad del broker de verdad (T04): 8 comprobaciones
 cd mqtt && ./prueba_seguridad.sh
 
-# 10. El cliente del ESP32 contra Mosquitto por TLS: 12 comprobaciones
+# 10. El cliente del ESP32 contra Mosquitto por TLS: 13 comprobaciones
 MQTT_HOST=192.168.98.16 MQTT_CA=/ruta/a/ca.crt \
   MQTT_PASS_APP=... MQTT_PASS_BARRERA=... \
   python3 mqtt/prueba_broker_real.py
@@ -165,8 +168,10 @@ Wazuh que costaron encontrarlas, y por qué no se usa Snort aquí.
 
 ## Lo que queda
 
-- **Re-verificar la placa con MicroPython 1.29.0**: pegar el paquete de
-  `esp32/viper/` en Viper IDE, LED, servo, TLS y orden desde la web.
+- **Repetir la pasada con la placa** tras los arreglos de reintentos del
+  21/12/2026: `bash tools/plug_and_play.sh` (sube el paquete, reinicia, lee la
+  consola y lanza `tools/prueba_cliente.py`). El LED y el servo ya se vieron con
+  1.29.0 el 14/12; falta la orden desde la web con este firmware.
 - **Cámara**: capturar en vivo y leer letra escrita a mano.
 - **Vídeo** de la barrera moviéndose (T11).
 
@@ -176,8 +181,8 @@ Con `False` (el valor por defecto desde el 11/12/2026) se queda en el REPL y
 la barrera se arranca a mano desde Viper IDE. Para la prueba de las fases 1 y 2
 sin broker, `esp32/prueba_visual.py` hace LED y servo en un minuto.
 
-**Pendiente de re-verificar con 1.29.0:** el LED, el servo, el TLS y una orden
-desde la web. Lo medido con 1.26.1 está en `ESTAT.md`; el cambio de firmware y
+**Medido con 1.29.0:** LED y servo el 14/12/2026; TLS y resolución mDNS el
+18/12/2026. Lo medido con 1.26.1 está en `ESTAT.md`; el cambio de firmware y
 el nuevo despliegue, en `docs/CANVI-FIRMWARE-20261211.md`.
 
 El estado completo, con lo medido el 11/12/2026 en la placa, está en `ESTAT.md`.

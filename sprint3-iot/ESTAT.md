@@ -1,4 +1,4 @@
-# Sprint 3 · IOT (tarea 86928) — estado, 18/12/2026
+# Sprint 3 · IOT (tarea 86928) — estado, 21/12/2026
 
 **Entrega: viernes 8/1/2027 a las 23:59**, según el plan replanificado del repo
 (`pla/PLANIFICACION.md`, rama `sprint3-planificacion`). El aviso anterior de esta
@@ -10,36 +10,90 @@ La regla que ordena el trabajo: **todo lo que necesita hardware (ESP32, servo,
 cámara) se hace y se graba antes del 21/12**; en vacaciones solo quedan
 documentación, presentación y revisión.
 
+## 21/12/2026: la placa ya no se queda sin conexión (y se sube con una orden)
+
+El 18/12 la placa no llegó a mover el servo: `dlink` llega floja y el firmware
+hacía **un solo intento** de WiFi y de broker al arrancar; si fallaba,
+`main()` devolvía 2 y la placa se quedaba en el REPL. Y si la conexión se caía
+en marcha, el único reintento vivía dentro del `except`; si ese intento
+fallaba, `bucle()` volvía sin hacer nada y la placa quedaba desconectada hasta
+el siguiente reset.
+
+**Lo que cambia en el firmware:**
+- `cliente_barrera.py`: `main()` insiste en WiFi y en reloj (NTP) hasta que
+  hay; el bucle principal reconecta cada 3 s **fuera** del `except`
+  (`wifi_conectado()` + `conecta()`), y `conecta()` publica el estado dentro
+  para que un PUBACK perdido cuente como intento fallido. `conecta_wifi()`
+  acepta `intentos` y `al_paso`, y el servo sigue cerrando a su hora aunque
+  la reconexión esté esperando.
+- `cliente_barrera.py` · `candidatos_broker()` (nuevo): si un nombre de
+  `HOSTS` no resuelve (mDNS caído), se prueba la IPv4 de `HOSTS` como dirección
+  pero con el **nombre** en `server_hostname`: así el TLS contra el certificado
+  por nombre no depende de que mbedtls acepte una IP en el SAN (verificado en el
+  PC: con la IP en `server_hostname` da «CN mismatch» en el MicroPython unix).
+- `mqtt_min.py`: en el ESP32 la IPv4 literal se sigue saltando `getaddrinfo`
+  (como el 18/12); en el puerto unix/PC se usa `getaddrinfo` y se filtran solo
+  las direcciones **TCP** (el `getaddrinfo` sin tipo devolvía UDP, que «conecta»
+  siempre y luego fallaba al leer).
+- `tools/plug_and_play.sh` (nuevo): en el portátil arranca la VM/stack, el
+  puente, el OCR y el respondedor mDNS; espera a `/dev/ttyUSB0`; sube el
+  paquete `Maquinas/_work/sprint3-placa/actualizacion-20261221` con `mpremote`;
+  reinicia la placa; lee la consola hasta `[MQTT] estado publicado: cerrada`;
+  comprueba que el estado retenido dice `"barrera": "esp32"` y lanza
+  `tools/prueba_cliente.py --comproba-barrera`.
+
+**Medido (PC, sin placa):** `esp32/prueba_wifi_en_pc.py` → **49/49**;
+`esp32/prueba_mqtt_en_pc.py` → **44/44**; `esp32/prueba_reconexion_en_pc.py` →
+**14/14** (nuevo: broker que arranca tarde, broker que se cae a mitad y un OSError de socket que llega como ErrorMQTT);
+`esp32/viper/prueba_pack_en_pc.py` → **63/63**; `esp32/prueba_en_pc.py`,
+`prueba_servo_en_pc.py` y `prueba_led_en_pc.py` (CPython y MicroPython),
+`mqtt/prueba_mini_broker.py` 24/24, `matriculas/prueba_lee_matricula.py` 6/6,
+`pont/circuito_local.py` circuito completo. Cadena web → puente, con el
+simulador parado: `tools/prueba_cliente.py --minutos 10 --espera autoriza
+--comproba-barrera` → **15/15** (dos órdenes publicadas en `tarraco/barrera/1/obre`).
+**Ensayo general en el PC** con `micropython esp32/arranca_en_pc.py` y el
+`config.py` de la placa contra el Mosquitto de la VM: conecta por TLS (primero
+`tarraco-mqtt.local` por mDNS si contesta; si no, con el nombre y la IP de
+`HOSTS`), recibe las dos órdenes de `prueba_cliente.py` y el PWM falso marca
+1.500.000 ns (90°) y 500.000 ns (0°).
+
+**Pendiente (17:00, con el servo delante):** subir el paquete nuevo con
+`bash tools/plug_and_play.sh` y repetir `prueba_cliente.py` para ver el servo
+0° → 90° → 0° dos veces.
+
 ## 18/12/2026: la red pasa a `dlink` y el broker se busca por nombre
 
 **Lo que cambió:** `pedro` ya no está; ahora hay otra red llamada `dlink`
 (abierta, sin contraseña). Como la IP del portátil cambia con la red
 (`192.168.98.16` hoy), el broker ya no se busca por IP sino por el **nombre
-mDNS** del portátil, `a204-102.local`: el firmware resuelve el nombre, conecta
+mDNS** del portátil, `tarraco-mqtt.local`: el firmware resuelve el nombre, conecta
 a la IP que contesta y verifica el certificado contra el nombre
 (`server_hostname`).
 
 | Fichero | Cambio |
 |---|---|
-| `esp32/config.py`, `esp32/viper/config.py` | `WIFI_REDES = [("pedro", ...), ("dlink", "")]`; `HOST = "a204-102.local"` y `HOSTS = ["a204-102.local", "192.168.98.16"]` |
+| `esp32/config.py`, `esp32/viper/config.py` | `WIFI_REDES = [("pedro", ...), ("dlink", "")]`; `HOST = "tarraco-mqtt.local"` y `HOSTS = ["tarraco-mqtt.local", "192.168.98.16"]` |
 | `esp32/cliente_barrera.py` | `conecta_wifi()` con `WIFI_REDES` (escanea y prueba primero las visibles); `resuelve_host()` (DNS del router y mDNS para `.local`) y `conecta()` recorriendo `HOSTS` |
 | `mqtt/mqtt_min.py` | `ClienteMQTT(..., server_hostname=...)`: el socket va a la IP y el TLS verifica el nombre |
-| VM, `server.crt` | re-firmado con la misma CA: SAN `DNS:localhost, DNS:tarraco-mqtt, DNS:a204-102.local, IP:127.0.0.1, IP:192.168.98.16`; `tarraco-mqtt` reiniciado |
-| `mqtt/crea-credencials.sh` | `MQTT_BROKER_DNS` (por defecto `a204-102.local`) añadido al SAN |
+| VM, `server.crt` | re-firmado con la misma CA: SAN `DNS:localhost, DNS:tarraco-mqtt, DNS:tarraco-mqtt.local, DNS:a204-102.local, IP:127.0.0.1, IP:192.168.98.16`; `tarraco-mqtt` reiniciado |
+| `mqtt/crea-credencials.sh` | `MQTT_BROKER_DNS` (por defecto `a204-102.local`) añadido al SAN, además de `tarraco-mqtt.local` que ya iba fijo |
 
 **Medido:**
-- `python3 esp32/prueba_wifi_en_pc.py` → **41/41** (redes, mDNS, HOSTS, server_hostname).
+- `python3 esp32/prueba_wifi_en_pc.py` → **36/36** (redes, mDNS, HOSTS, server_hostname).
 - `python3 esp32/prueba_mqtt_en_pc.py` → **44/44**; `esp32/viper/prueba_pack_en_pc.py` → **63/63**.
-- TLS contra Mosquitto por IP con `-servername a204-102.local` y
-  `-verify_hostname a204-102.local` → `Verification: OK`; el cliente `mqtt_min`
-  conecta con `server_hostname="a204-102.local"` y recibe el estado retenido.
-- El mDNS de `a204-102.local` contesta `192.168.98.16` (avahi del portátil).
+- TLS contra Mosquitto por IP con `-servername tarraco-mqtt.local` y
+  `-verify_hostname tarraco-mqtt.local` → `Verification: OK`; el cliente `mqtt_min`
+  conecta con `server_hostname="tarraco-mqtt.local"` y recibe el estado retenido.
+- El mDNS de `tarraco-mqtt.local` lo contesta el respondedor del portátil
+  (`tools/descubre_broker.py`) con `192.168.98.16`; avahi no contesta a estas
+  consultas. El respondedor también atiende `a204-102.local` (el nombre del
+  portátil), que es el otro nombre que va en el SAN.
 
 **Pendiente (hasta liberar `/dev/ttyUSB0`, que tiene Chrome/Viper):** subir a
 la placa `cliente_barrera.py`, `mqtt_min.py` y `config.py` (los tres: el
 `cliente_barrera.py` viejo no entiende `WIFI_REDES` ni `HOSTS`), reiniciar y
 comprobar `[WIFI] conectando a dlink` → `[WIFI] conectado` →
-`[MQTT] conectado a a204-102.local (192.168.98.16):8883 como barrera-sim` →
+`[MQTT] conectado a tarraco-mqtt.local (192.168.98.16):8883 como barrera-sim` →
 estado retenido `"barrera": "esp32"`. Después, `tools/prueba_cliente.py
 --comproba-barrera` (parking 1) para ver el servo abrir.
 
