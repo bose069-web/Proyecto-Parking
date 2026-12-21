@@ -92,6 +92,38 @@ def _es_ipv4(texto):
     return True
 
 
+def _recoge_basura():
+    """gc.collect() si existe: deja hueco antes de pedir memoria a mbedtls."""
+    try:
+        import gc
+        gc.collect()
+    except ImportError:
+        pass
+
+
+def memoria():
+    """Texto con la memoria libre, para las trazas.
+
+    En el ESP32 lo que cuenta para el TLS es el montículo de ESP-IDF (de ahí
+    saca mbedtls sus ~35 KB), no `gc.mem_free()`: se da el bloque libre más
+    grande de IDF. En el PC solo hay el de gc.
+    """
+    partes = []
+    try:
+        import gc
+        partes.append("gc libre=%d" % gc.mem_free())
+    except (ImportError, AttributeError):
+        pass
+    try:
+        import esp32
+        regiones = esp32.idf_heap_info(esp32.HEAP_DATA)
+        partes.append("IDF libre=%d bloque mayor=%d" % (
+            sum(r[1] for r in regiones), max(r[2] for r in regiones)))
+    except (ImportError, AttributeError, ValueError):
+        pass
+    return ", ".join(partes) or "sin datos"
+
+
 def _es_timeout(exc):
     codigo = exc.args[0] if exc.args else None
     if codigo in _ESPERAS:
@@ -165,6 +197,11 @@ class ClienteMQTT:
 
         self._sock = None
         self._crudo = None   # socket TCP de debajo del TLS
+        # Contexto TLS con la CA ya cargada. Se crea una vez y se reutiliza en
+        # cada reconexión: crearlo cada vez parsea la CA de nuevo en el
+        # montículo de ESP-IDF y lo fragmenta, y ese montículo es justo el que
+        # mbedtls necesita para el handshake (issue #7).
+        self._contexto = None
         self._buf = b""
         self._pid = 0
         self._puback = None
@@ -249,6 +286,26 @@ class ClienteMQTT:
         self.ultimo_envio = _ahora_ms()
         self.ultimo_recibido = self.ultimo_envio
 
+    def prepara_tls(self):
+        """Crea el contexto TLS y carga la CA, si no estaba ya.
+
+        Se puede llamar pronto (al arrancar, antes de la WiFi y de importar
+        el resto) para que la CA se parsee con el montículo aún entero. Lanza
+        ErrorMQTT si no hay ssl, CA o memoria.
+        """
+        if self._contexto is not None or ssl is None or not hasattr(ssl, "SSLContext"):
+            return
+        if not self.ca:
+            raise ErrorMQTT("TLS activado sin CA: no se puede verificar el servidor")
+        _recoge_basura()
+        try:
+            contexto = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+            contexto.verify_mode = ssl.CERT_REQUIRED
+            contexto.load_verify_locations(self.ca)
+        except (OSError, ValueError) as exc:
+            raise ErrorMQTT("no se puede cargar la CA %s: %s" % (self.ca, exc))
+        self._contexto = contexto
+
     def _envuelve_tls(self, sock):
         if ssl is None:
             raise ErrorMQTT("este firmware de MicroPython no trae módulo ssl")
@@ -256,9 +313,13 @@ class ClienteMQTT:
             raise ErrorMQTT("TLS activado sin CA: no se puede verificar el servidor")
         try:
             if hasattr(ssl, "SSLContext"):
-                contexto = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-                contexto.verify_mode = ssl.CERT_REQUIRED
-                contexto.load_verify_locations(self.ca)
+                try:
+                    self.prepara_tls()
+                except ErrorMQTT:
+                    sock.close()
+                    raise
+                contexto = self._contexto
+                _recoge_basura()
                 # El SSLSocket de MicroPython no siempre expone settimeout.
                 # El plazo se pone en el socket crudo, que es el que lee
                 # mbedtls por debajo.

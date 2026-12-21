@@ -16,7 +16,9 @@ Uso:
 from __future__ import annotations
 
 import argparse
+import html
 import re
+from html.parser import HTMLParser
 import string
 import sys
 import time
@@ -95,6 +97,86 @@ def registrar_cliente(s, base: str, email: str, clave: str) -> None:
                      "_csrf": token},
                timeout=20, allow_redirects=True)
     check("el registro crea la cuenta", "Cuenta creada" in r.text or "Entrar" in r.text)
+
+
+class _Formulario(HTMLParser):
+    """Valores de los formularios de una página, como los mandaría el navegador.
+
+    `formularios` tiene una lista de pares (nombre, valor) por cada <form>
+    que apunta a `accion`.
+    """
+
+    def __init__(self, accion: str):
+        super().__init__()
+        self.accion, self.dentro, self.datos = accion, False, []
+        self.formularios = []
+        self._select = None
+        self._area = None
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "form":
+            self.dentro = a.get("action", "").endswith(self.accion) and a.get("method", "").lower() == "post"
+            self.datos = []
+        if not self.dentro:
+            return
+        if tag == "input" and a.get("name"):
+            tipo = a.get("type", "text")
+            if tipo in ("checkbox", "radio") and "checked" not in a:
+                return
+            if tipo not in ("submit", "button"):
+                self.datos.append((a["name"], a.get("value", "")))
+        elif tag == "select":
+            self._select = a.get("name")
+        elif tag == "option" and self._select and "selected" in a:
+            self.datos.append((self._select, a.get("value", "")))
+        elif tag == "textarea":
+            self._area = a.get("name")
+            self.datos.append((self._area, ""))
+
+    def handle_data(self, data):
+        if self._area and self.datos and self.datos[-1][0] == self._area:
+            self.datos[-1] = (self._area, self.datos[-1][1] + data)
+
+    def handle_endtag(self, tag):
+        if tag == "form":
+            if self.dentro:
+                self.formularios.append(self.datos)
+            self.dentro = False
+        elif tag == "select":
+            self._select = None
+        elif tag == "textarea":
+            self._area = None
+
+
+def desactiva_parkings_de_prueba(adm, base: str) -> int:
+    """Deja inactivos los parkings que crea esta prueba.
+
+    Antes se quedaban activos: tras unas cuantas pasadas había 17 «Parking
+    E2E», «Parking Horario» y «Parking <b>XSS</b>» en los desplegables de
+    reserva y de la cámara, y desde fuera parecía que el parking 1 se había
+    llenado de parkings (issue #7).
+    """
+    r = adm.get(base + "/admin/parkings.php", timeout=15)
+    ids = set()
+    for fila in re.findall(r"<tr>.*?</tr>", r.text, re.S):
+        nombre = html.unescape(re.sub(r"<[^>]+>", "", fila))
+        m = re.search(r"/admin/parkings\.php\?edit=(\d+)", fila)
+        if m and "Activo" in fila and re.search(r"Parking (E2E|Horario|<b>\"XSS\"</b>) \d+", nombre):
+            ids.add(int(m.group(1)))
+    hechos = 0
+    for id_parking in sorted(ids):
+        r = adm.get(f"{base}/admin/parkings.php?edit={id_parking}", timeout=15)
+        f = _Formulario("/admin/parkings.php")
+        f.feed(r.text)
+        editar = [d for d in f.formularios if ("accion", "actualizar") in d]
+        if not editar:
+            continue
+        datos = [(k, v) for k, v in editar[0] if k != "activo"]
+        r = adm.post(base + "/admin/parkings.php", data=datos, timeout=20, allow_redirects=True)
+        if "Parking actualizado" in r.text:
+            hechos += 1
+    return hechos
 
 
 def login_admin(base: str, email: str, clave: str):
@@ -918,6 +1000,15 @@ def main() -> int:
     r = inj.get(base + "/uploads/", timeout=15)
     check("el listado de uploads no está permitido",
           r.status_code in (403, 404), f"rebut {r.status_code}")
+
+    # ------------------------------------------- limpieza
+    print("\nLimpieza: parkings de prueba")
+    desactivados = desactiva_parkings_de_prueba(adm, base)
+    r = adm.get(base + "/admin/parkings.php", timeout=15)
+    quedan = [f for f in re.findall(r"<tr>.*?</tr>", r.text, re.S)
+              if "Activo" in f and re.search(r"Parking (E2E|Horario|&lt;b&gt;)", f)]
+    check(f"los parkings de prueba quedan inactivos ({desactivados} desactivados)", quedan == [],
+          f"siguen activos {len(quedan)}")
 
     print(f"\nRESULTADO: {OK}/{OK + FALLOS} comprobaciones correctas.")
     return 0 if FALLOS == 0 else 1

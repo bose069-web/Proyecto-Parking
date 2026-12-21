@@ -532,6 +532,14 @@ def main(cfg=None):
         ca=cfg["ca"],
         server_hostname=cfg["host"],
     )
+    if cfg["tls"]:
+        # La CA se carga una sola vez y el contexto se reutiliza en cada
+        # reconexión (antes se creaba y se parseaba en cada intento).
+        try:
+            cliente.prepara_tls()
+            traza("[TLS] CA cargada; %s" % mqtt_min.memoria())
+        except mqtt_min.ErrorMQTT as exc:
+            traza("[TLS] %s (se reintenta al conectar)" % exc)
 
     # El callback solo cambia el estado. Publicar aquí dentro anidaría la
     # espera del PUBACK con la lectura del mensaje: se publica en el bucle.
@@ -582,6 +590,7 @@ def main(cfg=None):
             cliente.server_hostname = nombre
             try:
                 gc.collect()
+                traza("[MEM] antes del TLS: %s" % mqtt_min.memoria())
                 cliente.conectar(espera=10)
                 cliente.suscribir(tema_obre(parking), qos=1)
                 # El estado se publica enseguida para que la aplicación sepa
