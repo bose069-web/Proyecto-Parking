@@ -42,7 +42,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             redirect('/profile.php');
         }
     } catch (DomainException $e) {
-        remember_old($_POST);
+        // Solo los datos del perfil: las contraseñas no se guardan nunca en la
+        // sesión (antes quedaban en claro en el fichero de sesión del servidor).
+        remember_old(array_diff_key($_POST, array_flip(['actual', 'nueva', '_csrf'])));
         flash('danger', $e->getMessage());
         redirect('/profile.php');
     }

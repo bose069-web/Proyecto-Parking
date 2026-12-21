@@ -159,7 +159,8 @@ class ClienteMQTT:
 
         self.al_recibir = None       # funcion(tema, carga, qos, retain)
         self.conectado = False
-        self.ultimo_envio = 0.0
+        self.ultimo_envio = 0
+        self.ultimo_recibido = 0
 
         self._sock = None
         self._crudo = None   # socket TCP de debajo del TLS
@@ -193,7 +194,15 @@ class ClienteMQTT:
             intento = socket.socket(familia, tipo)
             intento.settimeout(espera)
             try:
-                intento.connect(direccion)
+                try:
+                    intento.connect(direccion)
+                except TypeError:
+                    # El puerto unix de MicroPython no acepta la tupla
+                    # (ip, puerto): quiere el sockaddr codificado que da
+                    # getaddrinfo. Con una IPv4 literal no pregunta al DNS.
+                    # En el ESP32 la tupla vale y no se llega aquí.
+                    direccion = socket.getaddrinfo(self.host, self.puerto)[0][-1]
+                    intento.connect(direccion)
             except OSError as exc:
                 errores.append(str(exc))
                 try:
@@ -228,6 +237,7 @@ class ClienteMQTT:
             raise ErrorMQTT("el broker rechaza la conexión: %s" % _motivo_connack(codigo))
         self.conectado = True
         self.ultimo_envio = _ahora_ms()
+        self.ultimo_recibido = self.ultimo_envio
 
     def _envuelve_tls(self, sock):
         if ssl is None:
@@ -383,11 +393,13 @@ class ClienteMQTT:
                 self.cerrar()
                 raise ErrorMQTT("el broker ha cerrado la conexión")
             self._buf += datos
+            self.ultimo_recibido = _ahora_ms()
             return
 
         datos = self._lee_tls(max(1, int(espera * 1000)))
         if datos:
             self._buf += datos
+            self.ultimo_recibido = _ahora_ms()
 
     def _lee_tls(self, espera_ms):
         """Lee de un SSLSocket de MicroPython, sin timeouts a medias.
@@ -543,7 +555,15 @@ class ClienteMQTT:
     def _latido(self):
         if self.keepalive <= 0:
             return
-        if _ms_desde(_ahora_ms(), self.ultimo_envio) >= self.keepalive * 750:
+        ahora = _ahora_ms()
+        # Sin nada del broker en 1,5 keepalives (ni el PINGRESP), la conexión
+        # está muerta aunque el socket no lo diga: pasa al cortarse la WiFi o
+        # al reiniciar el broker sin FIN. Se cierra para que el llamante
+        # reconecte; si no, la barrera se quedaría sorda sin saberlo.
+        if _ms_desde(ahora, self.ultimo_recibido) >= self.keepalive * 1500:
+            self.cerrar()
+            raise ErrorMQTT("el broker no contesta en %d s" % int(self.keepalive * 1.5))
+        if _ms_desde(ahora, self.ultimo_envio) >= self.keepalive * 750:
             self._envia(bytes((PINGREQ << 4, 0)))
 
     def _siguiente_pid(self):

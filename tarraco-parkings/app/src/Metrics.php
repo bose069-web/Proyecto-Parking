@@ -69,6 +69,35 @@ final class Metrics
         ];
     }
 
+    /**
+     * Redes que pueden leer /metrics.php: loopback y las privadas de Docker
+     * (172.16.0.0/12 y 10.0.0.0/8). La red del aula (192.168.x) queda fuera a
+     * propósito: desde ahí cualquiera podría ver los ingresos.
+     */
+    public static function origenPermitido(string $ip): bool
+    {
+        if ($ip === '::1') {
+            return true;
+        }
+        // Apache en doble pila puede dar la IPv4 como ::ffff:a.b.c.d.
+        if (str_starts_with(strtolower($ip), '::ffff:')) {
+            $ip = substr($ip, 7);
+        }
+        $n = ip2long($ip);
+        if ($n === false) {
+            return false;
+        }
+        foreach (['127.0.0.0/8', '172.16.0.0/12', '10.0.0.0/8'] as $red) {
+            [$base, $bits] = explode('/', $red);
+            $mascara = -1 << (32 - (int) $bits);
+            if (($n & $mascara) === (ip2long($base) & $mascara)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /** Formato de exposición de Prometheus (text/plain; version=0.0.4). */
     public static function render(): string
     {

@@ -522,16 +522,30 @@ def main(cfg=None):
     proximo_intento = None
     try:
         while True:
-            try:
-                cliente.bucle(0.2)
-            except mqtt_min.ErrorMQTT as exc:
-                traza("[MQTT] conexion perdida: %s" % exc)
+            if cliente.conectado:
+                try:
+                    cliente.bucle(0.2)
+                except mqtt_min.ErrorMQTT as exc:
+                    traza("[MQTT] conexion perdida: %s" % exc)
+                    proximo_intento = None   # se reintenta ya, en esta vuelta
+            if not cliente.conectado:
+                # Se reintenta cada 3 s mientras no haya conexion, no solo una
+                # vez: antes, si el primer reintento fallaba (broker
+                # reiniciandose, WiFi caida un momento), bucle() volvia en
+                # silencio con la conexion cerrada y la barrera se quedaba
+                # desconectada para siempre.
                 if proximo_intento is None or _ms_desde(_ahora_ms(), proximo_intento) >= 0:
                     proximo_intento = _ahora_ms() + 3000
+                    # Si lo que se ha caido es la WiFi, sin esto no se
+                    # resuelve ni conecta nada. Con la WiFi viva vuelve al
+                    # momento.
+                    conecta_wifi(cfg.get("wifi_redes"))
                     try:
                         conecta()
                     except mqtt_min.ErrorMQTT as segundo:
                         traza("[MQTT] reintento fallido: %s" % segundo)
+                else:
+                    time.sleep(0.2)
 
             if pendiente[0] is not None and cliente.conectado:
                 estado, matricula = pendiente[0]

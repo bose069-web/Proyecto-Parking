@@ -292,17 +292,23 @@ final class Reservation
         });
     }
 
-    /** Reservas que ya deberían haber entrado y no lo han hecho. */
-    public static function marcarNoPresentadas(int $margenMin = 30): int
+    /**
+     * Reservas cuya franja ha terminado sin que el coche entrara.
+     *
+     * Se mira la salida prevista y no la entrada: el control de acceso deja
+     * entrar con retraso mientras la franja no haya acabado
+     * (AccessControl::reservaParaEntrada). Con la regla anterior (30 min
+     * después de la entrada prevista), pulsar el botón del panel dejaba sin
+     * reserva a un cliente que llegaba 40 minutos tarde con la plaza pagada.
+     */
+    public static function marcarNoPresentadas(): int
     {
-        $margen = max(0, min(1440, $margenMin));
-
         $stmt = Database::connection()->prepare(
             "UPDATE RESERVA
                 SET estado = 'NO_PRESENTADA'
               WHERE estado = 'ACTIVA'
                 AND fecha_hora_entrada_real IS NULL
-                AND fecha_hora_entrada_prevista < NOW() - INTERVAL {$margen} MINUTE"
+                AND fecha_hora_salida_prevista < NOW()"
         );
         $stmt->execute();
 

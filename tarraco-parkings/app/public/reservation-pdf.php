@@ -28,6 +28,12 @@ if ($id <= 0) {
 }
 
 $reserva = Reservation::find($id, $esAdmin ? null : (int) Auth::idCliente());
+// Un administrador de parking solo ve las reservas de sus parkings, como en
+// el panel: sin esto, cambiando el id se descargaba el resguardo (nombre,
+// correo, matrícula y pagos) de cualquier reserva de otro parking.
+if ($reserva !== null && $esAdmin && !Auth::tieneParking((int) $reserva['id_parking'])) {
+    $reserva = null;
+}
 if ($reserva === null) {
     http_response_code(404);
     exit('No existe ninguna reserva con ese identificador.');

@@ -334,8 +334,9 @@ entrar con una y la otra se quedaría pagada y sin usar. Con vehículos
 distintos sí, y la misma plaza tampoco se asigna dos veces en la misma franja.
 
 **¿Qué pasa si llego tarde?**
-Tienes 30 minutos de margen para entrar. Pasado ese tiempo, la reserva puede
-marcarse como no presentada.
+Puedes entrar mientras tu franja no haya terminado: la plaza es tuya hasta la
+hora de salida prevista. Si la franja acaba sin que hayas entrado, la reserva
+puede marcarse como no presentada.
 
 **¿Qué pasa si salgo tarde?**
 Se cobra el exceso por horas completas o fracción, con 15 minutos de gracia.
