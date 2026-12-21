@@ -150,3 +150,36 @@ cierto que el parking 1 tenga plazas ni reservas de otros**. Los números:
   ningún sitio que fuerce `id_parking = 1` salvo la configuración del
   simulador, de la placa y de `tools/prueba_cliente.py` (que elige el 1 a
   propósito: es el de la demo).
+
+## Medidas de memoria añadidas (17:35)
+
+Tras el reset limpio (REPL, sin la barrera): `gc.mem_free()` **151 904**.
+Con WiFi asociada: **125 008**. Tras importar `json`, `config`, `mqtt_min`,
+`barrera` y `cliente_barrera`: **103 984**; tras `config_de_argv`: 104 384;
+tras `resuelve_host`: 112 272 (baja al recolectar). Un `bytearray(32768)`
+cabe sin problema en un REPL recién reseteado.
+
+En las pruebas por el REPL, con la WiFi ya asociada y ~103 000–105 000 bytes
+libres, `ctx.wrap_socket(s, server_hostname='tarraco-mqtt.local')` ha dado,
+según la pasada:
+
+```
+OSError: (-20864, 'MBEDTLS_ERR_MD_ALLOC_FAILED')     # mbedtls no consigue el buffer del MD
+OSError: [Errno 12] ENOMEM                          # creando SSLContext después de abrir el socket
+```
+
+y otras veces simplemente se queda bloqueado (Ctrl-C lo corta). Es decir, el
+cuadro es **memoria/fragmentación del heap del ESP32**, no el broker ni el
+certificado: con ~100 KB «libres» mbedtls no encuentra un bloque contiguo
+para el handshake. También hemos visto `getaddrinfo('tarraco-mqtt.local')`
+devolver `-259` inmediatamente después de que la WiFi asocie (a los pocos
+segundos vuelve a resolver en 15 ms): parece que el grupo multicast aún no
+está listo.
+
+Cambios que probaríamos nosotros (por si a alguien le suena):
+
+- `gc.collect()` justo antes de `SSLContext(...)` y antes de `wrap_socket()`,
+  y `import esp; esp.osdebug(None)`.
+- reducir las estructuras vivas antes del TLS (borrar listas de config,
+  `del` de lo que no haga falta, no guardar `scan()`).
+- ¿`gc.threshold()` o reservar un bloque contiguo para el handshake?
