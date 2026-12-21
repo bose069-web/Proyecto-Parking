@@ -12,6 +12,17 @@ documentación, presentación y revisión.
 
 ## 21/12/2026: la placa ya no se queda sin conexión (y se sube con una orden)
 
+**Prueba orgánica completa (19:20, desde otro PC): OK.** En https://192.168.98.55
+(VM en modo puente), parking 1, matrícula `1234JKL`: `pont.log` con dos órdenes
+(18:20:14 y 18:20:17 UTC), consola de la placa `[ORDEN] abrir matricula=1234JKL`
+×2 → `[BARRERA] abierta` ×2 → `[MQTT] estado publicado: cerrada` a los 5 s;
+broker con `estado`/`evento` abierta ×2 y cerrada. La placa quedó suscrita a
+`tarraco/barrera/+/obre` (obedece cualquier parking) y con `wlan.config(pm=0)`,
+solo redes visibles y reintento rápido en AUTH_FAIL/NO_AP_FOUND (dlink a
+−78…−84 dBm). Tras el cierre la placa se reinicia una vez: es el brownout del
+SG90 alimentado del 5 V de la placa (MicroPython lo da como `PWRON_RESET`);
+se reconecta sola. Para evitarlo: 5 V externo para el servo con GND común.
+
 **Petición de ayuda abierta (21/12, 17:30):** la placa conecta por TCP al 8883
 pero `ssl.wrap_socket` se queda colgado antes del ClientHello (ver
 `docs/ASISTENCIA-20261221.md`, con lo medido, lo descartado y lo que ha
